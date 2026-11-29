@@ -53,6 +53,24 @@ _RESTART = (
 )
 
 
+_FINISH_REQUEST = (
+    r"\bket thuc\b", r"\bdung huong dan\b", r"\bdung tai day\b",
+    r"\bngung huong dan\b", r"\bkhong hoi (?:them|nua)\b",
+    r"\bchot bai\b", r"\bhoan tat phan huong dan\b",
+)
+
+
+def finish_requested(student_step: str) -> bool:
+    """Detect the student's explicit request to end tutoring; not a correctness check."""
+    current = _norm(student_step)
+    if re.search(
+        r"\b(?:khong|chua)\s+(?:muon\s+)?(?:ket thuc|dung huong dan|dung tai day|chot bai)\b",
+        current,
+    ):
+        return False
+    return _has(current, _FINISH_REQUEST)
+
+
 def _student_turns(messages: Sequence[Mapping[str, Any]] | None) -> list[str]:
     turns: list[str] = []
     for m in messages or []:
@@ -112,6 +130,7 @@ def analyze_pedagogical_state(
         "student_claims_conclusion": bool(claimed_any or (claimed_now and not uncertain_now)),
         "student_draft_detected": bool(started_draft),
         "conclusion_verified": False,
+        "completion_requested": finish_requested(student_step),
         "reason": ("Yêu cầu hỗ trợ diễn đạt/trình bày hoặc đang ở T3" if stage == STAGE_WRITING
                    else "Đã xuất hiện kết luận cần kiểm chứng" if stage == STAGE_CONCLUDED
                    else "Đang tìm hiểu hướng giải"),
@@ -137,7 +156,10 @@ def pedagogy_instruction(state: Mapping[str, Any]) -> str:
                 "không cần giải lại. Ghi nhận những ý đã có, chỉ ra bố cục ngắn gọn, "
                 "yêu cầu học sinh tự viết CÂU TIẾP THEO (ví dụ bắt đầu 'Ta có ...'). "
                 "Nếu học sinh đã gửi một câu dự thảo, góp ý câu đó rồi yêu cầu câu kế tiếp. "
-                "Không quay lại hỏi công thức/số liệu đã nêu, trừ khi học sinh làm sai. ")
+                "Không quay lại hỏi công thức/số liệu đã nêu, trừ khi học sinh làm sai. "
+                "Nếu học sinh yêu cầu kết thúc, chỉ xác nhận hoàn thành khi đã đủ bằng chứng "
+                "toán học và có bài trình bày; sau đó DỪNG, không hỏi hoặc gợi bài mới. "
+                "Nếu thiếu bằng chứng, nói rõ chưa thể xác nhận hoàn chỉnh. ")
     
     if stage == STAGE_CONCLUDED:
         return (common +
