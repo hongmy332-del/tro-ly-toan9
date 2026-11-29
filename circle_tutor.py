@@ -259,6 +259,16 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
 def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
     """Complete a B17 writing task only when the student's evidence can be checked."""
     current = normalize(student_step)
+    # Đánh giá nội dung toán học TRƯỚC kiểm tra hình thức lời giải.
+    # Nếu kết luận sai, không được báo chung chung là "thiếu kết luận".
+    checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
+    if checked is not None and not checked.startswith("Kết luận của em chính xác."):
+        return (
+            checked + " Kết luận hiện chưa đúng nên chưa thể xác nhận bài hoàn thành. "
+            "Em hãy tự viết lại câu kết luận theo điều kiện vị trí tương đối thích hợp.",
+            False,
+        )
+
     wrong_claims = (
         "cat nhau tai hai diem", "hai diem phan biet", "hai diem chung",
         "tiep xuc trong", "khong co diem chung",
@@ -281,7 +291,6 @@ def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tu
         )
 
     # Reuse the independently checked B17 data, not the model's own praise.
-    checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
     if checked is None:
         return (
             "Mình chưa đối chiếu được đủ hai bán kính và khoảng cách hai tâm "
