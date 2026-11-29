@@ -1,7 +1,7 @@
 """Chạy bằng: python -m unittest -v test_khkt_v53.py"""
 import unittest
 from khkt_v53 import classify_b17, apply_v53
-from circle_tutor import _t2_check_b17, _validate_ai_reply, _extract_response, ask_tutor
+from circle_tutor import _t2_check_b17, _validate_ai_reply, _extract_response, _completion_b17, ask_tutor
 import json
 
 
@@ -102,6 +102,78 @@ class TestV53Rules(unittest.TestCase):
         self.assertIn("Kết luận của em chính xác", reply)
         self.assertEqual(source, "Kiểm chứng theo dữ kiện đề bài")
         self.assertEqual(meta["learning"]["pedagogy_state"]["stage"], "concluded")
+
+
+    def test_t3_finish_verified_with_complete_student_history(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm."
+        first = "Em tính được R + r = 5 + 3 = 8 cm và OO' = 8 cm. Hai đường tròn tiếp xúc ngoài."
+        draft = 'Em viết tiếp: "Ta có R + r = 5 + 3 = 8 (cm). Do đó OO\' = R + r."'
+        final = ("Em đã sửa kết luận: Vì OO' = R + r nên hai đường tròn tiếp xúc ngoài "
+                 "và có đúng một điểm chung. Thầy cô hãy xác nhận và kết thúc hướng dẫn.")
+        messages = [
+            {"role": "student", "text": first},
+            {"role": "assistant", "text": "Em hãy trình bày lại lời giải."},
+            {"role": "student", "text": draft},
+            {"role": "student", "text": final},
+        ]
+        reply, source, meta = ask_tutor(
+            problem, final, "b17", messages, 3, False,
+            learner_model={"pedagogy_state": {"stage": "writing"}},
+        )
+        self.assertEqual(meta["learning"]["pedagogy_state"]["stage"], "writing")
+        self.assertTrue(meta["lesson_completed"])
+        self.assertTrue(meta["session_closed"])
+        self.assertTrue(meta["learning"]["lesson_completed"])
+        self.assertIn("Bài này đã hoàn thành", reply)
+        self.assertNotIn("?", reply)
+        self.assertNotIn("bài toán khác", reply)
+        self.assertEqual(source, "Đánh giá kết thúc bài học")
+
+    def test_t3_rejects_wrong_conclusion_but_stops_on_explicit_request(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm."
+        step = ("Vì OO' = R + r nên hai đường tròn cắt nhau tại hai điểm phân biệt. "
+                "Em muốn kết thúc phần hướng dẫn.")
+        reply, _, meta = ask_tutor(
+            problem, step, "b17", [{"role": "student", "text": step}], 2, False,
+            learner_model={"pedagogy_state": {"stage": "writing"}},
+        )
+        self.assertFalse(meta["lesson_completed"])
+        self.assertTrue(meta["session_closed"])
+        self.assertIn("mâu thuẫn", reply)
+        self.assertNotIn("đã hoàn thành", reply)
+
+    def test_t3_conditional_finish_without_proof_is_not_completed_or_closed(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm."
+        step = ("Vì OO' = R + r nên hai đường tròn tiếp xúc ngoài và có đúng một điểm chung. "
+                "Nếu đúng, hãy xác nhận và kết thúc phần hướng dẫn.")
+        reply, _, meta = ask_tutor(
+            problem, step, "b17", [{"role": "student", "text": step}], 1, False,
+            learner_model={"pedagogy_state": {"stage": "writing"}},
+        )
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+        self.assertIn("chưa thấy đủ bước tính", reply)
+
+    def test_t3_finish_not_triggered_without_explicit_end(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm."
+        step = "Em muốn viết tiếp câu cuối: Vì OO' = R + r nên hai đường tròn tiếp xúc ngoài."
+        _, _, meta = ask_tutor(
+            problem, step, "b17", [{"role": "student", "text": step}], 2, False,
+            learner_model={"pedagogy_state": {"stage": "writing"}},
+        )
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+
+    def test_t3_finish_rejects_conflicting_problem_data(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm, OO' = 7 cm."
+        history = [
+            {"role": "student", "text": "Em viết Ta có R + r = 5 + 3 = 8 cm."},
+        ]
+        final = ("Vì OO' = R + r nên hai đường tròn tiếp xúc ngoài và có một điểm chung. "
+                 "Em muốn kết thúc phần hướng dẫn.")
+        reply, completed = _completion_b17(problem, final, history)
+        self.assertFalse(completed)
+        self.assertNotIn("Bài này đã hoàn thành", reply)
 
 
 if __name__ == "__main__":
