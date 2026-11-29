@@ -177,11 +177,91 @@ def fallback_response(problem: str, step: str, lesson_id: str|None, turn:int,
     return response,diagnostic,model
 
 
-def _validate_ai_reply(value: Any, student_step: str) -> str | None:
+def _t2_check_b17(problem: str, student_step: str) -> str | None:
+    """Kiểm chứng kết luận tiếp xúc ngoài chỉ khi đọc được R, r, d từ đề."""
+    n = normalize(student_step)
+    if "tiep xuc ngoai" not in n or not any(
+        x in n for x in ("kiem tra", "chinh xac", "dung khong", "nhan xet")
+    ):
+        return None
+
+    number = r"(\d+(?:[.,]\d+)?)"
+    radius_R = re.findall(r"\bR\s*=\s*" + number + r"\s*cm\b", problem)
+    radius_r = re.findall(r"\br\s*=\s*" + number + r"\s*cm\b", problem)
+    if len(radius_R) == len(radius_r) == 1:
+        radius_values = (radius_R[0], radius_r[0])
+    else:
+        pairs = re.findall(
+            r"bán kính(?: lần lượt)?(?: là| bằng)?\s*" + number +
+            r"\s*cm\s*và\s*" + number + r"\s*cm",
+            problem, flags=re.IGNORECASE,
+        )
+        if len(pairs) != 1:
+            return None
+        radius_values = pairs[0]
+
+    distances = (
+        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", problem)
+        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", problem)
+    )
+    if not distances:
+        return None
+    try:
+        R, r = (float(x.replace(",", ".")) for x in radius_values)
+        d_values = [float(x.replace(",", ".")) for x in distances]
+    except ValueError:
+        return None
+    if R <= 0 or r <= 0 or any(d < 0 for d in d_values):
+        return None
+    d = d_values[0]
+    if any(abs(d - x) > 1e-6 for x in d_values[1:]):
+        return None  # Dữ kiện mâu thuẫn: không tự xác nhận.
+
+    student_distances = (
+        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", student_step)
+        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", student_step)
+    )
+    for student_d in student_distances:
+        if abs(float(student_d.replace(",", ".")) - d) > 1e-6:
+            return (
+                f"Em cần đối chiếu lại khoảng cách hai tâm: đề cho OO' = {d:g} cm, "
+                f"nhưng em ghi {student_d} cm. Hãy sửa dữ kiện này trước khi kiểm chứng kết luận."
+            )
+
+    student_sum = re.search(
+        r"R\s*\+\s*r\s*=\s*" + number + r"\s*\+\s*" + number +
+        r"\s*=\s*" + number, student_step
+    )
+    if student_sum:
+        a, b, total = (float(x.replace(",", ".")) for x in student_sum.groups())
+        if (sorted((a, b)) != sorted((R, r)) or abs(a + b - total) > 1e-6):
+            return (
+                f"Em cần kiểm tra lại phép tính tổng hai bán kính theo đề: "
+                f"R + r = {R:g} + {r:g} = {R+r:g} cm."
+            )
+
+    from math_tools import classify_two_circles
+    relationship, _ = classify_two_circles(R, r, d)
+    if relationship == "Tiếp xúc ngoài":
+        return (
+            f"Kết luận của em chính xác. Theo đề, R = {R:g} cm, r = {r:g} cm "
+            f"và OO' = {d:g} cm. Vì OO' = R + r = {R+r:g} cm, "
+            "hai đường tròn tiếp xúc ngoài và có đúng một điểm chung."
+        )
+    return (
+        f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
+        f"còn R + r = {R+r:g} cm. Em hãy đối chiếu thêm với |R-r| "
+        "để xác định vị trí tương đối phù hợp."
+    )
+
+
+def _validate_ai_reply(value: Any, student_step: str, stage: str = "exploring") -> str | None:
     if not isinstance(value, str):
         return None
     v = value.strip().strip("'\"")
-    if not 25 <= len(v) <= 500 or "?" not in v or v.count("?") > 2 or "\n\n" in v:
+    if not 25 <= len(v) <= 500 or v.count("?") > 2 or "\n\n" in v:
+        return None
+    if "?" not in v and stage != "concluded":
         return None
     if re.search(r"(?im)^\s*(?:bước\s+\d+|lời giải|đáp án|kết quả cuối)",v):
         return None
@@ -190,14 +270,14 @@ def _validate_ai_reply(value: Any, student_step: str) -> str | None:
     return v
 
 
-def _extract_response(raw: str, student_step:str) -> tuple[str|None,dict]:
+def _extract_response(raw: str, student_step:str, stage: str = "exploring") -> tuple[str|None,dict]:
     try:
         obj=json.loads(raw)
     except (ValueError,TypeError):
         return None,{}
     if not isinstance(obj,dict):
         return None,{}
-    response=_validate_ai_reply(obj.get("reply"),student_step)
+    response=_validate_ai_reply(obj.get("reply"),student_step,stage)
     observed=obj.get("observed", [])
     if not isinstance(observed,list): observed=[]
     state={
@@ -497,6 +577,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["ai_used"] = False
             return reply, "Hướng dẫn kiểm tra hình vẽ", meta
 
+    # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
+    # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
+    if lesson_id == "b17" and pedagogy_state.get("stage") == "concluded":
+        checked = _t2_check_b17(problem, student_step)
+        if checked is not None:
+            meta["diagnostic"] = "Kiểm chứng T2 theo dữ kiện đề bài"
+            meta["support_level"] = "Kiểm chứng toán học T2"
+            return checked, "Kiểm chứng theo dữ kiện đề bài", meta
+
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
         return fallback,'Học liệu giáo viên · dự phòng thích ứng',meta
@@ -518,6 +607,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'nguồn_học_liệu_được_duyệt_không_chứa_đáp_án':safe_teacher_context(problem,lesson_id),
         'gợi_ý_dự_phòng_để_tham_khảo':fallback,
         'quyet_dinh_v53_can_kiem_chung':plan.get('khkt_v53', {}),
+        'trang_thai_su_pham':pedagogy_state.get('stage', 'exploring'),
 
     }
     system=(
@@ -527,7 +617,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Đọc hội thoại trước khi hỏi; không hỏi lại thao tác học sinh đã trình bày. '
         'Quyết định V5.3 chỉ là dấu hiệu tạm thời cần kiểm chứng; dùng để lựa chọn câu hỏi gợi mở, không khẳng định học sinh đúng hoặc sai khi chưa đủ bằng chứng. '
 
-        'Mỗi lượt: ghi nhận một nội dung có căn cứ, nêu một gợi ý ngắn nếu cần, đặt DUY NHẤT MỘT câu hỏi mới vừa sức. '
+        'Mỗi lượt ghi nhận điều học sinh đã làm; T1/T3 đặt tối đa MỘT câu hỏi gợi mở vừa sức. T2 ưu tiên kiểm chứng trực tiếp và không bắt buộc đặt câu hỏi nếu đã đủ căn cứ. '
         'Phản hồi như người bạn đồng hành, không thuyết giảng và không giải nguyên bài. '
         'Mức 1: chỉ hỏi định hướng. Mức 2: chia bước nhỏ hoặc liên hệ hình. Mức 3: giải thích MỘT kiến thức nền/ví dụ tương tự KHÔNG trùng đề, rồi hỏi bước kế tiếp. '
         'Nếu em nói chưa hiểu qua nhiều lượt: PHẢI đổi phương thức gợi mở, không chỉ thay vài từ. '
@@ -538,12 +628,12 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             'Nếu chưa được xem ảnh hình vẽ, không khẳng định học sinh vẽ đúng hay sai. Có thể yêu cầu gửi ảnh để cùng kiểm tra. '
   
         'Nếu em đã nêu d bằng hiệu bán kính, đừng yêu cầu em tính hiệu lại; chuyển sang vị trí/số điểm chung. '
-        'Nếu S2: hỏi căn cứ định lý, điều kiện áp dụng, phản biện một lỗi; không tiết lộ kết quả mới. '
+        'Nếu S2 và đang T1: hỏi căn cứ định lý hoặc điều kiện áp dụng. Nếu đang T2 và đủ căn cứ: kiểm chứng đúng/sai, giải thích ngắn; chỉ hỏi khi thiếu căn cứ. '
         'Nếu em yêu cầu giải hộ, từ chối nhẹ và dẫn trở lại một bước có thể tự làm. '
         'Nếu học sinh phản bác nhận định AI, thừa nhận có thể mình hiểu nhầm, hỏi em muốn sửa phần nào. '
         'Không nói chắc về hình vẽ chưa kiểm tra, không đưa đáp số trước khi học sinh tự đưa ra, không chấm điểm, không hỏi dữ liệu cá nhân. '
         'Phạm vi ngoài chủ đề: khuyên hỏi giáo viên. Trả về JSON object, không markdown, '
-        'gồm "reply" (25–90 từ, 1 câu hỏi với 1 dấu ?), '
+        'gồm "reply" (25–90 từ; T1/T3 có một câu hỏi với dấu ?; T2 được không có dấu ? khi đủ căn cứ), '
         '"evidence_quote" (chuỗi con nguyên văn NGẮN từ lời học sinh mới nhất, hoặc chuỗi rỗng), '
         '"needs_work" (giả thuyết điểm cần hỗ trợ ngắn), "misconception" (giả thuyết sai lầm, nếu chưa rõ thì rỗng), '
         '"ready_to_check" (boolean). Không tự bịa chứng cứ hoặc suy đoán trình độ HS.'
@@ -557,7 +647,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         config=types.GenerateContentConfig(system_instruction=system,response_mime_type='application/json',max_output_tokens=1100)
         result=client.models.generate_content(model=secret_value('GEMINI_MODEL') or 'gemini-2.5-flash',
                                               contents=json.dumps(payload,ensure_ascii=False),config=config)
-        answer, extracted=_extract_response((result.text or '').strip(),student_step)
+        answer, extracted=_extract_response((result.text or '').strip(),student_step,pedagogy_state.get('stage', 'exploring'))
         raw=json.loads((result.text or '').strip()) if result.text else {}
         previous_assistant=[m.get('text','') for m in messages[-12:] if m.get('role')=='assistant']
         is_repeated=bool(answer) and any(
