@@ -1,7 +1,7 @@
 import unittest
 from pedagogical_controller import (
     analyze_pedagogical_state, pedagogy_instruction,
-    STAGE_EXPLORING, STAGE_CONCLUDED, STAGE_WRITING,
+    STAGE_EXPLORING, STAGE_CONCLUDED, STAGE_WRITING, finish_requested,
 )
 
 class PedagogyTests(unittest.TestCase):
@@ -44,6 +44,22 @@ class PedagogyTests(unittest.TestCase):
 
     def test_unverified(self):
         self.assertFalse(self.state("Hai đường tròn tiếp xúc ngoài")['conclusion_verified'])
+
+    def test_finish_after_writing_stays_t3(self):
+        prior = {"stage": STAGE_WRITING}
+        answer = self.state(
+            "Em sửa kết luận rồi. Thầy cô xác nhận và kết thúc phần hướng dẫn bài này.",
+            previous_state=prior,
+        )
+        self.assertEqual(answer["stage"], STAGE_WRITING)
+        self.assertTrue(answer["completion_requested"])
+        self.assertFalse(answer["conclusion_verified"])
+        self.assertNotIn("completed", answer["stage"])
+
+    def test_finish_negation_not_a_request(self):
+        self.assertFalse(finish_requested("Em chưa muốn kết thúc bài này"))
+        self.assertFalse(finish_requested("Em không muốn kết thúc bài này"))
+        self.assertTrue(finish_requested("Nếu đúng xin xác nhận và kết thúc phần hướng dẫn bài này"))
 
     def test_instruction(self):
         p = pedagogy_instruction(self.state("Em muốn trình bày lời giải"))
