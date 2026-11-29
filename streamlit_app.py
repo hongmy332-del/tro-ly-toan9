@@ -1156,6 +1156,9 @@ def circle_topic_tutor():
                     ss["use_ai"], chosen_exercise=ss.get("chosen_exercise"),
                     learner_model=ss.get("learner_model", {}), style=ss["style"], phase=ss["phase"]) 
             
+            ped = (meta.get("learning") or {}).get("pedagogy_state", {})
+            st.info(f"[T1T3_CHECK] stage={ped.get('stage', 'missing') if isinstance(ped, dict) else 'missing'}")
+
             st.session_state["v53_debug"] = (
                 f"use_ai={ss.get('use_ai')} | "
                 f"ready={ai_is_enabled()} | "
