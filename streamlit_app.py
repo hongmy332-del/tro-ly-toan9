@@ -1157,7 +1157,11 @@ def circle_topic_tutor():
                     learner_model=ss.get("learner_model", {}), style=ss["style"], phase=ss["phase"]) 
             
             ped = (meta.get("learning") or {}).get("pedagogy_state", {})
-            st.info(f"[T1T3_CHECK] stage={ped.get('stage', 'missing') if isinstance(ped, dict) else 'missing'}")
+            
+            st.session_state["t1t3_stage"] = (
+                ped.get("stage", "missing")
+                if isinstance(ped, dict) else "missing"
+            )
 
             st.session_state["v53_debug"] = (
                 f"use_ai={ss.get('use_ai')} | "
@@ -1265,6 +1269,12 @@ with st.sidebar:
     st.caption("🟢 Chế độ: " + label)
     st.caption("Không đăng nhập bằng họ tên thật")
     st.caption("Phiên bản 5.2 · Công cụ học Toán tương tác")
+
+    if selected == "Gia sư Đường tròn":
+        st.sidebar.info(
+            "Trạng thái T1–T3: "
+            + st.session_state.get("t1t3_stage", "chưa có")
+        )
 
 if selected == "Trang chủ": home()
 elif selected == "Gia sư Đường tròn": circle_topic_tutor()
