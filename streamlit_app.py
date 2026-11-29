@@ -820,12 +820,20 @@ def circle_topic_tutor():
                     "messages": [{"role":"assistant", "text":"Mình đã nhận đề của em. Trước khi gợi ý, em đã thử cách nào? Em có thể viết một bước, kể cả khi chưa đúng nhé.", "source":"Khởi động S0"}],
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
                     "started_at":now(), "answered_practice_id":None, "learner_model":{}, "style":"Gợi mở vừa sức", "last_source":"Khởi động S0", "support_log":[],
+                    "lesson_completed":False, "session_closed":False,
                 }
                 st.rerun()
         with st.expander("📚 Xem kiến thức được chuẩn bị trong Chương V"):
             for lid, content in LESSONS.items():
                 st.write(f"**{content['title']}** — {content['summary']}")
         return
+
+    # Kết thúc lượt hướng dẫn là cờ riêng, không thêm trạng thái T4 hay tự chuyển S3.
+    if ss.get("session_closed"):
+        if ss.get("lesson_completed"):
+            st.success("✅ Bài học đã hoàn thành sau khi đối chiếu dữ kiện và lời giải.")
+        else:
+            st.info("Đã dừng hướng dẫn theo yêu cầu. Bài giải chưa được xác nhận hoàn chỉnh.")
 
     # V5.1: tiếp tục giao diện V5.0; hồ sơ hỗ trợ được mở khi cần, không tạo thêm cột.
     lid = ss.get("selected_lesson")
@@ -865,9 +873,10 @@ def circle_topic_tutor():
                 "Hỏi gia sư hoặc đính kèm ảnh đề / ảnh bài làm…",
                 key=f"v5_chat_input_{ss['id']}",
                 accept_file=True, file_type=["jpg", "jpeg", "png", "webp"],
-                max_chars=1400, disabled=bool(ss.get("pending_image")),
+                max_chars=1400, disabled=bool(ss.get("pending_image")) or bool(ss.get("session_closed")),
             )
-            st.caption("Enter để gửi · Gia sư nhớ bước em đã làm · Ảnh đề hoặc bài giải phải được xác nhận · Không nhập thông tin cá nhân")
+            st.caption("Hướng dẫn đã kết thúc; chọn Đổi đề để bắt đầu lượt học mới." if ss.get("session_closed")
+                       else "Enter để gửi · Gia sư nhớ bước em đã làm · Ảnh đề hoặc bài giải phải được xác nhận · Không nhập thông tin cá nhân")
         elif ss["phase"] == "S3":
             st.info("**S3 – Bài vận dụng độc lập:** Gia sư tạm dừng để em tự làm.")
             with st.container(border=True):
@@ -999,7 +1008,7 @@ def circle_topic_tutor():
                 if not model:
                     st.caption('Sau lượt trả lời đầu tiên, gia sư sẽ ghi nhận lời em đã viết.')
             st.markdown('**Khi cần gợi ý thêm**')
-            can_request = ss["phase"] != "S0" and not ss.get("pending_image")
+            can_request = ss["phase"] != "S0" and not ss.get("pending_image") and not ss.get("session_closed")
             if st.button("💡 Hỏi dễ hơn", key=f"easier_{ss['id']}",
                          use_container_width=True, disabled=not can_request):
                 quick_message = "Em vẫn chưa hiểu. Hãy hỏi một bước nhỏ hơn, không lặp lại điều em đã làm đúng."
@@ -1140,7 +1149,9 @@ def circle_topic_tutor():
             incoming = typed
     elif isinstance(incoming_from_chat, str):
         incoming = incoming_from_chat
-    if incoming and ss["phase"] in ("S0", "S1", "S2"):
+    if incoming and ss.get("session_closed"):
+        st.info("Phiên hướng dẫn đã kết thúc. Chọn Đổi đề để bắt đầu lượt mới.")
+    elif incoming and ss["phase"] in ("S0", "S1", "S2"):
         if len(incoming.strip()) < 3:
             st.warning("Em hãy viết rõ hơn một chút nhé.")
         else:
@@ -1172,6 +1183,8 @@ def circle_topic_tutor():
                 f"reason={meta.get('fallback_reason', 'none')}"
             )
 
+            ss["lesson_completed"] = bool(meta.get("lesson_completed", False))
+            ss["session_closed"] = bool(meta.get("session_closed", False))
             if meta.get("learning"):
                 # V5.1: bộ xử lý đã xây dựng hồ sơ tạm tích lũy bằng chứng từ các lượt.
                 ss["learner_model"] = meta["learning"]
@@ -1193,6 +1206,7 @@ def circle_topic_tutor():
               "lesson":title,"problem":ss["problem"],"problem_from_image":ss.get("problem_from_image",False),"s0":ss["s0"],"conversation":ss["messages"],
               "s2":ss.get("s2",""),"s3_problem":ss["s3_problem"],"s3_answer":ss["s3_answer"],
               "highest_hint_level":ss["highest_hint"], "number_of_tutor_questions":ss["turns"], "learner_model_tentative":ss.get("learner_model", {}), "support_log":ss.get("support_log",[]), "record_status":ss["phase"],
+              "lesson_completed":bool(ss.get("lesson_completed", False)), "session_closed":bool(ss.get("session_closed", False)),
               "notes":"Dữ liệu lượt thử lưu trong phiên trình duyệt; không thay cho minh chứng có xác thực."}
     with st.expander("💾 Tải nhật ký và lưu kết quả thử nghiệm", expanded=False):
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
@@ -1275,6 +1289,10 @@ with st.sidebar:
             "Trạng thái T1–T3: "
             + st.session_state.get("t1t3_stage", "chưa có")
         )
+        if isinstance(active, dict) and active.get("lesson_completed"):
+            st.sidebar.success("✅ Bài học đã hoàn thành")
+        elif isinstance(active, dict) and active.get("session_closed"):
+            st.sidebar.caption("Hướng dẫn đã dừng · chưa xác nhận hoàn thành")
 
 if selected == "Trang chủ": home()
 elif selected == "Gia sư Đường tròn": circle_topic_tutor()
