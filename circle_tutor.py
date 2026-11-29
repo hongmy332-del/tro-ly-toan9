@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import logging
 import re
 from typing import Any
 
@@ -449,7 +450,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     )
 
     plan["pedagogy_state"] = pedagogy_state
-    print("[T1T3_CHECK] stage=", pedagogy_state.get("stage"), flush=True)
+    logging.warning("[T1T3_CHECK] stage=%s", pedagogy_state.get("stage"))
 
     if lesson_id=='b17':
         problem_n=normalize(problem)
