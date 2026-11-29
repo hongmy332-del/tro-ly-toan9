@@ -164,6 +164,26 @@ class TestV53Rules(unittest.TestCase):
         self.assertFalse(meta["lesson_completed"])
         self.assertFalse(meta["session_closed"])
 
+    def test_t3_wrong_external_tangency_gets_specific_math_feedback(self):
+        problem = ("Cho hai đường tròn có bán kính lần lượt là 5 cm và 3 cm, "
+                   "khoảng cách giữa hai tâm OO' = 7 cm.")
+        step = ("Em viết kết luận: Vì OO' = 7 cm nên hai đường tròn tiếp xúc ngoài "
+                "và có đúng một điểm chung. Em đã hoàn thành bài giải. "
+                "Thầy/cô hãy kiểm tra, nếu đúng thì xác nhận và kết thúc hướng dẫn.")
+        reply, source, meta = ask_tutor(
+            problem, step, "b17", [
+                {"role": "student", "text": "Em muốn trình bày lời giải tự luận."},
+                {"role": "student", "text": step},
+            ], 2, False, learner_model={"pedagogy_state": {"stage": "writing"}}
+        )
+        self.assertEqual(source, "Đánh giá kết thúc bài học")
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+        self.assertIn("chưa đúng", reply)
+        self.assertIn("R + r = 8", reply)
+        self.assertIn("OO' = 7", reply)
+        self.assertNotIn("chưa thấy đủ câu kết luận", reply)
+
     def test_t3_finish_rejects_conflicting_problem_data(self):
         problem = "Hai đường tròn có R = 5 cm, r = 3 cm, OO' = 7 cm."
         history = [
