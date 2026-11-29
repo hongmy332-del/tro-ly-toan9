@@ -19,6 +19,7 @@ from khkt_v53 import apply_v53
 from pedagogical_controller import (
     analyze_pedagogical_state,
     pedagogy_instruction,
+    finish_requested,
 )
 
   
@@ -252,6 +253,83 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
         f"còn R + r = {R+r:g} cm. Em hãy đối chiếu thêm với |R-r| "
         "để xác định vị trí tương đối phù hợp."
+    )
+
+
+def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
+    """Complete a B17 writing task only when the student's evidence can be checked."""
+    current = normalize(student_step)
+    wrong_claims = (
+        "cat nhau tai hai diem", "hai diem phan biet", "hai diem chung",
+        "tiep xuc trong", "khong co diem chung",
+    )
+    if any(term in current for term in wrong_claims):
+        return (
+            "Câu kết luận hiện còn chứa nhận định mâu thuẫn về số điểm chung "
+            "hoặc dạng tiếp xúc. Em hãy sửa lại câu kết luận trước khi xác nhận hoàn thành.",
+            False,
+        )
+    if not (
+        "tiep xuc ngoai" in current
+        and any(term in current for term in ("mot diem chung", "1 diem chung"))
+        and re.search(r"OO\s*['’′]\s*=\s*R\s*\+\s*r", student_step, re.I)
+    ):
+        return (
+            "Mình chưa thấy đủ câu kết luận, hệ thức OO' = R + r và số điểm chung "
+            "trong phần em vừa gửi, nên chưa thể xác nhận bài giải đã hoàn chỉnh.",
+            False,
+        )
+
+    # Reuse the independently checked B17 data, not the model's own praise.
+    checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
+    if checked is None:
+        return (
+            "Mình chưa đối chiếu được đủ hai bán kính và khoảng cách hai tâm "
+            "từ đề bài, nên chưa thể xác nhận toàn bộ lời giải.",
+            False,
+        )
+    if not checked.startswith("Kết luận của em chính xác."):
+        return (checked + " Bài giải chưa được xác nhận hoàn thành.", False)
+
+    previous_steps = [
+        m.get("text", "") for m in messages
+        if isinstance(m, dict) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    ]
+    if previous_steps and previous_steps[-1].strip() == student_step.strip():
+        previous_steps.pop()
+    has_writing = any(
+        any(phrase in normalize(text) for phrase in (
+            "em viet", "ta co", "trinh bay", "cau dau tien", "cau tiep theo"
+        ))
+        for text in previous_steps
+    )
+    sum_pattern = (
+        r"R\s*\+\s*r\s*=\s*\d+(?:[.,]\d+)?\s*\+\s*"
+        r"\d+(?:[.,]\d+)?\s*=\s*\d+(?:[.,]\d+)?"
+    )
+    valid_calculation = any(
+        re.search(sum_pattern, text, re.I)
+        and (
+            _t2_check_b17(
+                problem, text + " Em kết luận hai đường tròn tiếp xúc ngoài. Kiểm tra."
+            ) or ""
+        ).startswith("Kết luận của em chính xác.")
+        for text in previous_steps
+    )
+    if not (has_writing and valid_calculation):
+        return (
+            "Câu kết luận của em đúng theo dữ kiện đề bài. Tuy nhiên, "
+            "mình chưa thấy đủ bước tính và phần trình bày do em tự viết "
+            "để xác nhận cả bài giải đã hoàn chỉnh.",
+            False,
+        )
+    return (
+        "Câu kết luận em đã sửa là chính xác: vì OO' = R + r, "
+        "hai đường tròn tiếp xúc ngoài và có đúng một điểm chung. "
+        "Các bước tính và trình bày em đã gửi phù hợp với dữ kiện đề bài. "
+        "Bài này đã hoàn thành. Mình kết thúc hướng dẫn tại đây.",
+        True,
     )
 
 
@@ -542,7 +620,8 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     fallback=_adaptive_fallback(problem,student_step,lesson_id,messages,plan,basic,phase)
     meta={'lesson':lesson_id,'diagnostic':plan['needs_work'] or diagnostic,'ai_used':False,
           'confidence':confidence,'learning':plan,'hint_level':plan['hint_level'],
-          'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False}
+          'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
+          'lesson_completed':False,'session_closed':False}
     
     # Can thiep su pham: phat hien hinh ve sai khoang cach hai tam
     if lesson_id == "b17":
@@ -576,6 +655,37 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["diagnostic"] = "Khoảng cách hai tâm trên hình không đúng dữ kiện"
             meta["ai_used"] = False
             return reply, "Hướng dẫn kiểm tra hình vẽ", meta
+
+    # Explicit lesson-end intent is separate from the T1–T3 tutoring stages.
+    # Never turn a student's claim of success into an unverified grade.
+    if finish_requested(student_step):
+        conditional = bool(re.search(
+            r"\bneu\s+(?:dung|chinh xac|da hoan chinh)\b",
+            normalize(student_step),
+        ))
+        if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
+            ending_reply, completed = _completion_b17(problem, student_step, messages)
+        else:
+            completed = False
+            ending_reply = (
+                "Mình ghi nhận yêu cầu kết thúc của em. Chưa có đủ căn cứ "
+                "để tự động xác nhận toàn bộ bài giải là đúng hoặc hoàn chỉnh."
+            )
+
+        session_closed = completed or not conditional
+        if not completed and session_closed:
+            ending_reply += " Mình sẽ dừng hướng dẫn theo yêu cầu của em."
+        meta["lesson_completed"] = completed
+        meta["session_closed"] = session_closed
+        plan["lesson_completed"] = completed
+        plan["session_closed"] = session_closed
+        if completed:
+            pedagogy_state["conclusion_verified"] = True
+            meta["support_level"] = "Hoàn thành bài học · đã kiểm chứng"
+            meta["diagnostic"] = "Hoàn thành bài B17 sau khi đối chiếu các bước"
+        else:
+            meta["diagnostic"] = "Chưa đủ căn cứ xác nhận hoàn thành bài học"
+        return ending_reply, "Đánh giá kết thúc bài học", meta
 
     # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
     # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
@@ -617,7 +727,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Đọc hội thoại trước khi hỏi; không hỏi lại thao tác học sinh đã trình bày. '
         'Quyết định V5.3 chỉ là dấu hiệu tạm thời cần kiểm chứng; dùng để lựa chọn câu hỏi gợi mở, không khẳng định học sinh đúng hoặc sai khi chưa đủ bằng chứng. '
 
-        'Mỗi lượt ghi nhận điều học sinh đã làm; T1/T3 đặt tối đa MỘT câu hỏi gợi mở vừa sức. T2 ưu tiên kiểm chứng trực tiếp và không bắt buộc đặt câu hỏi nếu đã đủ căn cứ. '
+        'Mỗi lượt ghi nhận điều học sinh đã làm; T1/T3 đặt tối đa MỘT câu hỏi gợi mở vừa sức. T2 ưu tiên kiểm chứng trực tiếp và không bắt buộc đặt câu hỏi nếu đã đủ căn cứ. Nếu học sinh yêu cầu kết thúc, không mở bài toán mới hay hỏi tiếp. '
         'Phản hồi như người bạn đồng hành, không thuyết giảng và không giải nguyên bài. '
         'Mức 1: chỉ hỏi định hướng. Mức 2: chia bước nhỏ hoặc liên hệ hình. Mức 3: giải thích MỘT kiến thức nền/ví dụ tương tự KHÔNG trùng đề, rồi hỏi bước kế tiếp. '
         'Nếu em nói chưa hiểu qua nhiều lượt: PHẢI đổi phương thức gợi mở, không chỉ thay vài từ. '
@@ -633,7 +743,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Nếu học sinh phản bác nhận định AI, thừa nhận có thể mình hiểu nhầm, hỏi em muốn sửa phần nào. '
         'Không nói chắc về hình vẽ chưa kiểm tra, không đưa đáp số trước khi học sinh tự đưa ra, không chấm điểm, không hỏi dữ liệu cá nhân. '
         'Phạm vi ngoài chủ đề: khuyên hỏi giáo viên. Trả về JSON object, không markdown, '
-        'gồm "reply" (25–90 từ; T1/T3 có một câu hỏi với dấu ?; T2 được không có dấu ? khi đủ căn cứ), '
+        'gồm "reply" (25–90 từ; T1/T3 thường có một câu hỏi với dấu ?; T2 có thể không có dấu ? khi đủ căn cứ; kết thúc bài phải dừng, không hỏi thêm), '
         '"evidence_quote" (chuỗi con nguyên văn NGẮN từ lời học sinh mới nhất, hoặc chuỗi rỗng), '
         '"needs_work" (giả thuyết điểm cần hỗ trợ ngắn), "misconception" (giả thuyết sai lầm, nếu chưa rõ thì rỗng), '
         '"ready_to_check" (boolean). Không tự bịa chứng cứ hoặc suy đoán trình độ HS.'
