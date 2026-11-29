@@ -138,12 +138,17 @@ def pedagogy_instruction(state: Mapping[str, Any]) -> str:
                 "yêu cầu học sinh tự viết CÂU TIẾP THEO (ví dụ bắt đầu 'Ta có ...'). "
                 "Nếu học sinh đã gửi một câu dự thảo, góp ý câu đó rồi yêu cầu câu kế tiếp. "
                 "Không quay lại hỏi công thức/số liệu đã nêu, trừ khi học sinh làm sai. ")
+    
     if stage == STAGE_CONCLUDED:
         return (common +
-                "TRẠNG THÁI T2 — KIỂM CHỨNG: Học sinh đã NÊU một kết luận (chưa đồng nghĩa đúng). "
-                "Kiểm tra cơ sở của kết luận, yêu cầu học sinh nói rõ định lý hoặc "
-                "mối quan hệ quyết định; không yêu cầu tính lại dữ kiện đã đúng. "
-                "Khi em yêu cầu giúp trình bày, lập tức chuyển sang T3. ")
+            "TRẠNG THÁI T2 – KIỂM CHỨNG: Học sinh đã nêu kết luận, nhưng kết luận có thể đúng hoặc sai. "
+            "Khi học sinh yêu cầu kiểm tra, phải đối chiếu ngay với dữ kiện và định lý của bài toán. "
+            "Nếu đủ cơ sở, xác nhận rõ kết luận đúng hay sai và giải thích ngắn gọn bằng hệ thức toán học cụ thể. "
+            "Nếu thiếu cơ sở, nêu rõ điểm chưa đủ và đặt duy nhất MỘT câu hỏi gợi mở đúng chỗ thiếu. "
+            "Không hỏi lại phép tính, dữ kiện, định lý hoặc kết luận học sinh đã trình bày đúng. "
+            "Không đặt câu hỏi vòng vo thay cho việc kiểm chứng. "
+            "Nếu học sinh yêu cầu hỗ trợ viết lời giải, chuyển ngay sang T3. ")
+
     return (common +
             "TRẠNG THÁI T1 — TÌM HƯỚNG: Hỏi một câu ngắn giúp học sinh xác định "
             "dữ kiện hoặc kiến thức cần dùng; chỉ thêm gợi ý nhỏ nếu em mắc kẹt. ")
