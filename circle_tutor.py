@@ -249,10 +249,15 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
             f"và OO' = {d:g} cm. Vì OO' = R + r = {R+r:g} cm, "
             "hai đường tròn tiếp xúc ngoài và có đúng một điểm chung."
         )
+    if relationship == "Cắt nhau":
+        return (
+            f"Kết luận tiếp xúc ngoài chưa đúng. Vì |R-r| = {abs(R-r):g} cm "
+            f"< OO' = {d:g} cm < R + r = {R+r:g} cm, hai đường tròn "
+            "cắt nhau tại hai điểm phân biệt, không phải tiếp xúc ngoài."
+        )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
-        f"còn R + r = {R+r:g} cm. Em hãy đối chiếu thêm với |R-r| "
-        "để xác định vị trí tương đối phù hợp."
+        f"còn R + r = {R+r:g} cm. Vị trí tương đối theo dữ kiện là: {relationship}."
     )
 
 
