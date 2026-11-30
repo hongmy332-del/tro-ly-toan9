@@ -1,7 +1,7 @@
 """Chạy bằng: python -m unittest -v test_khkt_v53.py"""
 import unittest
 from khkt_v53 import classify_b17, apply_v53
-from circle_tutor import _t2_check_intersection_b17, _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
+from circle_tutor import _repeats_answered_circle_question, _t2_check_intersection_b17, _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
 import json
 
 
@@ -80,6 +80,41 @@ class TestV53Rules(unittest.TestCase):
         reply = "Đáp án đúng là hai đường tròn tiếp xúc ngoài. Em hãy chép vào vở."
         self.assertEqual(_ai_reply_validation_reason(reply, "writing"), "possible_full_solution")
         self.assertIsNone(_validate_ai_reply(reply, "", stage="writing"))
+
+    def test_b17_no_repeat_number_after_student_has_concluded(self):
+        student = ("Em tính được R + r = 5 + 3 = 8 cm và R - r = 5 - 3 = 2 cm. "
+                   "Vì 2 < 7 < 8, em nghĩ hai đường tròn cắt nhau tại hai điểm "
+                   "phân biệt. Thầy/cô hãy kiểm tra lập luận của em.")
+        self.assertTrue(_repeats_answered_circle_question(
+            "Hai đường tròn có bao nhiêu điểm chung?", student))
+        self.assertTrue(_repeats_answered_circle_question(
+            "Em hãy cho biết vị trí tương đối và số điểm chung?", student))
+        self.assertFalse(_repeats_answered_circle_question(
+            "Em hãy tự viết câu kết luận vào lời giải.", student))
+        self.assertFalse(_repeats_answered_circle_question(
+            "Em đã thử cách nào?", "Em chưa biết làm bài toán."))
+
+    def test_b17_verify_exact_student_text_despite_wrong_prior_state(self):
+        problem = ("Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), "
+                   "biết OO' = 7 cm. Xác định vị trí tương đối "
+                   "của hai đường tròn và số điểm chung của chúng.")
+        student = ("Em tính được R + r = 5 + 3 = 8 cm và R - r = 5 - 3 = 2 cm. "
+                   "Khoảng cách hai tâm OO' = 7 cm nên 2 < 7 < 8. "
+                   "Em nghĩ hai đường tròn cắt nhau tại hai điểm phân biệt. "
+                   "Thầy/cô hãy kiểm tra lập luận của em.")
+        for prior in ("exploring", "concluded", "writing"):
+            with self.subTest(prior=prior):
+                reply, source, meta = ask_tutor(
+                    problem, student, "b17",
+                    [{"role": "assistant", "text": "Em thử so sánh d với tổng hiệu."},
+                     {"role": "student", "text": student}],
+                    2, False, learner_model={"pedagogy_state": {"stage": prior}},
+                )
+                self.assertEqual(source, "Kiểm chứng theo dữ kiện đề bài")
+                self.assertIn("kết luận hai điểm chung của em đúng", reply)
+                self.assertNotIn("có bao nhiêu điểm chung", reply.lower())
+                self.assertTrue(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+                self.assertFalse(meta["lesson_completed"])
 
     def test_t2_b17_two_points_student_already_concluded(self):
         problem = "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO'=7 cm."
