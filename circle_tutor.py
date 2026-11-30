@@ -347,19 +347,50 @@ def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tu
     )
 
 
-def _validate_ai_reply(value: Any, student_step: str, stage: str = "exploring") -> str | None:
+def _clean_ai_reply(value: Any) -> str:
+    """Keep a short plain-text tutor response, tolerating harmless line breaks."""
     if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", " ", value.strip().strip("'\"")).strip()
+
+
+def _ai_reply_validation_reason(value: Any, stage: str = "exploring") -> str | None:
+    """Log only a rejection category, never raw student or AI content."""
+    if not isinstance(value, str):
+        return "missing_reply"
+    v = _clean_ai_reply(value)
+    if len(v) < 25:
+        return "reply_too_short"
+    if len(v) > 500:
+        return "reply_too_long"
+    if v.count("?") > 2:
+        return "too_many_questions"
+    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", v):
+        return "solution_format"
+    if any(term in v.lower() for term in (
+        "lời giải hoàn chỉnh", "đáp án đúng là", "đáp án cuối cùng", "do đó đáp số",
+    )):
+        return "possible_full_solution"
+    if "?" not in v:
+        if stage == "exploring":
+            return "missing_question_T1"
+        if stage == "writing":
+            # T3: a concrete next action is also pedagogically valid without '?'.
+            action = normalize(v)
+            if not any(phrase in action for phrase in (
+                "em hay", "em thu", "hay viet", "thu viet", "em co the",
+                "em can", "em nen", "tiep theo", "viet tiep",
+                "em tu viet", "em xem", "em kiem tra", "sua lai",
+                "bo sung", "chinh sua", "thu trinh bay",
+            )):
+                return "missing_next_action_T3"
+    return None
+
+
+def _validate_ai_reply(value: Any, student_step: str, stage: str = "exploring") -> str | None:
+    if _ai_reply_validation_reason(value, stage) is not None:
         return None
-    v = value.strip().strip("'\"")
-    if not 25 <= len(v) <= 500 or v.count("?") > 2 or "\n\n" in v:
-        return None
-    if "?" not in v and stage != "concluded":
-        return None
-    if re.search(r"(?im)^\s*(?:bước\s+\d+|lời giải|đáp án|kết quả cuối)",v):
-        return None
-    if any(s in v.lower() for s in ("lời giải hoàn chỉnh", "đáp án đúng là", "đáp án cuối cùng", "do đó đáp số")):
-        return None
-    return v
+    return _clean_ai_reply(value)
 
 
 def _extract_response(raw: str, student_step:str, stage: str = "exploring") -> tuple[str|None,dict]:
@@ -776,7 +807,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         previous_assistant=[m.get('text','') for m in messages[-12:] if m.get('role')=='assistant']
         is_repeated=bool(answer) and any(
             difflib.SequenceMatcher(None,normalize(answer),normalize(p)).ratio()>.79 for p in previous_assistant)
-        if answer and not is_repeated and _non_leaking_reply(answer,lesson_id,messages,student_step):
+        # Diagnostic category is deliberately specific, while logging no student text.
+        rejected_by_format = _ai_reply_validation_reason(
+            raw.get("reply") if isinstance(raw, dict) else None,
+            pedagogy_state.get("stage", "exploring"),
+        )
+        violates_non_leaking = bool(answer) and not _non_leaking_reply(
+            answer, lesson_id, messages, student_step
+        )
+        if answer and not is_repeated and not violates_non_leaking:
             evidence=raw.get('evidence_quote','') if isinstance(raw,dict) else ''
             # Chỉ lưu trích dẫn nếu thực sự có trong câu HS vừa gửi.
             if isinstance(evidence,str) and evidence.strip() and normalize(evidence) in normalize(student_step):
@@ -791,8 +830,13 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta.update({'ai_used':True,'learning':plan,'diagnostic':plan['needs_work'],
                          'support_level':f"AI · gợi mở mức {plan['hint_level']}/3"})
             return answer,'Gia sư AI Gemini · gợi mở thích ứng',meta
-        meta['api_error']=True
-        meta['fallback_reason']='Phản hồi AI chưa đạt quy tắc gợi mở hoặc lặp câu hỏi'
+        meta['api_error']=False  # Model returned; safety/quality validation rejected it.
+        meta['fallback_reason'] = (
+            rejected_by_format
+            or ("repeated_reply" if is_repeated else None)
+            or ("non_leaking_guard" if violates_non_leaking else None)
+            or "unclassified_quality_rejection"
+        )
     except Exception as exc:
         meta['api_error']=True
         
