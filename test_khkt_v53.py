@@ -1,7 +1,7 @@
 """Chạy bằng: python -m unittest -v test_khkt_v53.py"""
 import unittest
 from khkt_v53 import classify_b17, apply_v53
-from circle_tutor import _t2_check_b17, _validate_ai_reply, _extract_response, _completion_b17, ask_tutor
+from circle_tutor import _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
 import json
 
 
@@ -51,6 +51,35 @@ class TestV53Rules(unittest.TestCase):
         self.assertIsNone(_validate_ai_reply(result, "", stage="exploring"))
         parsed, _ = _extract_response(json.dumps({"reply": result}), "", "concluded")
         self.assertEqual(parsed, result)
+
+    def test_t3_actionable_statement_without_question_is_accepted(self):
+        reply = ("Câu mở đầu của em đã đủ dữ kiện. Tiếp theo, em hãy tự viết "
+                 "phép so sánh các bán kính với khoảng cách giữa hai tâm.")
+        self.assertEqual(_validate_ai_reply(reply, "", stage="writing"), reply)
+        self.assertIsNone(_ai_reply_validation_reason(reply, "writing"))
+        self.assertEqual(_ai_reply_validation_reason(reply, "exploring"), "missing_question_T1")
+
+    def test_t3_declarative_without_action_is_rejected(self):
+        reply = "Bài này có nhiều thông tin và cần suy nghĩ thật kỹ trước khi làm."
+        self.assertEqual(_ai_reply_validation_reason(reply, "writing"), "missing_next_action_T3")
+        self.assertIsNone(_validate_ai_reply(reply, "", stage="writing"))
+
+    def test_t3_valid_question_is_still_accepted(self):
+        reply = "Em đã nhận diện các bán kính rồi. Vậy em sẽ so sánh khoảng cách hai tâm với tổng nào?"
+        self.assertEqual(_validate_ai_reply(reply, "", stage="writing"), reply)
+
+    def test_t3_multiline_action_is_normalized(self):
+        reply = "Câu của em đã ghi đủ dữ kiện.\\nEm hãy tự trình bày tiếp phép tính."
+        reply = reply.replace("\\n", "\n")
+        self.assertEqual(
+            _validate_ai_reply(reply, "", stage="writing"),
+            "Câu của em đã ghi đủ dữ kiện. Em hãy tự trình bày tiếp phép tính."
+        )
+
+    def test_full_solution_still_blocked_in_t3(self):
+        reply = "Đáp án đúng là hai đường tròn tiếp xúc ngoài. Em hãy chép vào vở."
+        self.assertEqual(_ai_reply_validation_reason(reply, "writing"), "possible_full_solution")
+        self.assertIsNone(_validate_ai_reply(reply, "", stage="writing"))
 
     def test_t2_confirm_external_tangency_from_problem(self):
         problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm. Xét vị trí tương đối."
