@@ -712,6 +712,29 @@ def _adaptive_fallback(problem:str, student_step:str, lesson_id:str|None,
     return candidate
 
 
+
+def _repeats_answered_circle_question(response: str, student_step: str) -> bool:
+    """Reject a repeated count/position question after an explicit B17 claim.
+
+    This check does not certify the student's claim as mathematically correct.
+    """
+    answer = normalize(response)
+    student = normalize(student_step)
+    has_claim = any(marker in student for marker in (
+        "cat nhau tai hai diem", "hai duong tron cat nhau",
+        "hai diem phan biet", "hai diem chung", "2 diem chung",
+        "tiep xuc ngoai", "tiep xuc trong", "mot diem chung", "1 diem chung"
+    ))
+    if not has_claim:
+        return False
+    return any(marker in answer for marker in (
+        "bao nhieu diem chung", "may diem chung", "so diem chung",
+        "co may diem", "co bao nhieu diem", "vi tri tuong doi la gi",
+        "vi tri tuong doi gi", "vi tri tuong doi nao",
+    ))
+
+
+
 def _non_leaking_reply(response:str, lesson_id:str|None, messages:list[dict], student_step:str) -> bool:
     """Lọc một số kiểu 'giải thay' rõ ràng; không phải bộ chứng minh toán học."""
     normalized = normalize(response)
@@ -859,12 +882,17 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
 
     # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
     # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
-    if lesson_id == "b17" and pedagogy_state.get("stage") == "concluded":
+    if lesson_id == "b17":
+        # Verification intent is explicit inside each checker. Run it even if
+        # an earlier state classifier mislabels this turn as T1 or T3.
         checked = (_t2_check_b17(problem, student_step)
                    or _t2_check_intersection_b17(problem, student_step))
         if checked is not None:
             meta["diagnostic"] = "Kiểm chứng T2 theo dữ kiện đề bài"
             meta["support_level"] = "Kiểm chứng toán học T2"
+            if pedagogy_state.get("stage") == "exploring":
+                pedagogy_state["stage"] = "concluded"
+                pedagogy_state["stage_label"] = "T2 – Kiểm chứng kết luận"
             pedagogy_state["conclusion_verified"] = checked.startswith(
                 ("Kết luận của em chính xác.", "Lập luận về vị trí tương đối"))
             return checked, "Kiểm chứng theo dữ kiện đề bài", meta
@@ -946,7 +974,11 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         violates_non_leaking = bool(answer) and not _non_leaking_reply(
             answer, lesson_id, messages, student_step
         )
-        if answer and not is_repeated and not violates_non_leaking:
+        repeats_student_answer = (
+            lesson_id == "b17" and bool(answer)
+            and _repeats_answered_circle_question(answer, student_step)
+        )
+        if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer:
             evidence=raw.get('evidence_quote','') if isinstance(raw,dict) else ''
             # Chỉ lưu trích dẫn nếu thực sự có trong câu HS vừa gửi.
             if isinstance(evidence,str) and evidence.strip() and normalize(evidence) in normalize(student_step):
@@ -965,6 +997,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta['fallback_reason'] = (
             rejected_by_format
             or ("repeated_reply" if is_repeated else None)
+            or ("repeated_student_answer" if repeats_student_answer else None)
             or ("non_leaking_guard" if violates_non_leaking else None)
             or "unclassified_quality_rejection"
         )
@@ -975,6 +1008,14 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
 
     
     print("[KHKT V5.3] Gemini fallback:", meta.get("fallback_reason", "unknown"))
+    if lesson_id == "b17" and _repeats_answered_circle_question(
+        fallback, student_step
+    ):
+        fallback = (
+            "Em đã nêu kết luận về số điểm chung, nên mình không hỏi lại. "
+            "Để kiểm chứng, em hãy chỉ ra mối quan hệ giữa khoảng cách "
+            "hai tâm với tổng và hiệu hai bán kính trong đề?"
+        )
     return fallback,'Học liệu giáo viên · dự phòng thích ứng',meta
 
 
