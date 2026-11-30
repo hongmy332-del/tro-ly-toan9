@@ -1,7 +1,7 @@
 """Chạy bằng: python -m unittest -v test_khkt_v53.py"""
 import unittest
 from khkt_v53 import classify_b17, apply_v53
-from circle_tutor import _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
+from circle_tutor import _t2_check_intersection_b17, _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
 import json
 
 
@@ -80,6 +80,38 @@ class TestV53Rules(unittest.TestCase):
         reply = "Đáp án đúng là hai đường tròn tiếp xúc ngoài. Em hãy chép vào vở."
         self.assertEqual(_ai_reply_validation_reason(reply, "writing"), "possible_full_solution")
         self.assertIsNone(_validate_ai_reply(reply, "", stage="writing"))
+
+    def test_t2_b17_two_points_student_already_concluded(self):
+        problem = "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO'=7 cm."
+        step = ("Em tính được R + r = 5 + 3 = 8 cm và R − r = 5 − 3 = 2 cm. "
+                "Vì 2 < 7 < 8 em nghĩ hai đường tròn cắt nhau tại hai điểm "
+                "phân biệt. Thầy cô hãy kiểm tra lập luận của em.")
+        msg = [{"role": "student", "text": step}]
+        response, source, meta = ask_tutor(problem, step, "b17", msg, 2, False)
+        self.assertEqual(meta["learning"]["pedagogy_state"]["stage"], "concluded")
+        self.assertEqual(source, "Kiểm chứng theo dữ kiện đề bài")
+        self.assertTrue(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+        self.assertIn("kết luận hai điểm chung của em đúng", response)
+        self.assertNotIn("có bao nhiêu điểm chung?", response)
+        self.assertFalse(meta["lesson_completed"])
+
+    def test_t2_b17_intersection_rejects_wrong_arithmetic(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 7 cm."
+        step = ("Em tính R + r = 5 + 3 = 9 cm và kết luận hai đường tròn "
+                "cắt nhau tại hai điểm. Hãy kiểm tra giúp em.")
+        reply = _t2_check_intersection_b17(problem, step)
+        self.assertIn("sửa phép tính tổng", reply)
+        self.assertNotIn("kết luận hai điểm chung của em đúng", reply)
+
+    def test_t2_b17_intersection_does_not_certify_ambiguous_data(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm, OO'=7 cm, d=8 cm."
+        step = "Em kết luận hai đường tròn cắt nhau tại hai điểm. Kiểm tra giúp em."
+        self.assertIsNone(_t2_check_intersection_b17(problem, step))
+
+    def test_t2_b17_intersection_does_not_certify_uncertain_student(self):
+        problem = "Hai đường tròn có R = 5 cm, r = 3 cm, OO'=7 cm."
+        step = "Em chưa hiểu tại sao hai đường tròn cắt nhau tại hai điểm. Kiểm tra giúp em."
+        self.assertIsNone(_t2_check_intersection_b17(problem, step))
 
     def test_t2_confirm_external_tangency_from_problem(self):
         problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm. Xét vị trí tương đối."
