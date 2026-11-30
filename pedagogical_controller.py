@@ -38,6 +38,7 @@ _CONCLUSION = (
     r"\bem (?:da |nghi )?xac dinh duoc\b",
     r"\bsuy ra\b", r"\bdo do\b", r"\bvi vay\b",
     r"\btiep xuc ngoai\b", r"\btiep xuc trong\b",
+    r"\bcat nhau tai hai diem\b", r"\bhai duong tron cat nhau\b",
     r"\bco (?:mot|1|hai|2|khong|0) diem chung\b",
     r"\bnghiem (?:la|bang)\b", r"\bket qua (?:la|bang)\b",
 )
