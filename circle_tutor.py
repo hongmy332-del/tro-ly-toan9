@@ -368,9 +368,76 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     )
 
 
+def _complete_intersecting_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
+    """Verify the student's complete two-intersection proof, not their self-rating."""
+    n = normalize(student_step)
+    if any(t in n for t in ("tiep xuc", "khong cat nhau", "mot diem chung", "1 diem chung")):
+        return "Kết luận của em còn mâu thuẫn về số điểm chung. Hãy sửa lại trước khi kết thúc.", False
+
+    checked = _t2_check_intersection_b17(
+        problem, student_step + " Thầy/cô hãy kiểm tra lập luận của em."
+    )
+    if checked is None:
+        return "Chưa đủ dữ kiện có thể kiểm chứng từ đề để xác nhận hoàn thành.", False
+    if not checked.startswith("Lập luận về vị trí tương đối"):
+        return checked + " Chưa thể xác nhận hoàn thành bài học.", False
+
+    number = r"(\d+(?:[.,]\d+)?)"
+    sum_m = re.search(r"R\s*\+\s*r\s*=\s*" + number + r"\s*\+\s*" +
+                      number + r"\s*=\s*" + number, student_step, re.I)
+    diff_m = re.search(r"\|?\s*R\s*[-−–]\s*r\s*\|?\s*=\s*\|?\s*" +
+                       number + r"\s*[-−–]\s*" + number +
+                       r"\s*\|?\s*=\s*" + number, student_step, re.I)
+    dist_m = re.search(r"OO\s*['’′]\s*=\s*" + number, student_step, re.I)
+    if not all((sum_m, diff_m, dist_m)):
+        return "Kết luận đúng, nhưng lời giải còn thiếu phép tính hoặc khoảng cách hai tâm.", False
+
+    val = lambda v: float(v.replace(",", "."))
+    a,b,total = map(val, sum_m.groups())
+    c,d,diff = map(val, diff_m.groups())
+    dist = val(dist_m.group(1))
+    if any((abs(c-a)>1e-6, abs(d-b)>1e-6,
+            abs(total-a-b)>1e-6, abs(diff-abs(a-b))>1e-6)):
+        return "Em hãy sửa lại phép tính tổng hoặc hiệu bán kính trước khi kết thúc.", False
+
+    # A correct conclusion alone is not enough: verify the inequality
+    # that the student actually wrote in the solution.
+    pairs = re.findall(r"([^<>\n.;]{0,80})<([^<>\n.;]{0,80})<([^<>\n.;]{0,80})", student_step)
+    consistent = False
+    for left,middle,right in pairs:
+        cols = [re.findall(number, part) for part in (left,middle,right)]
+        if all(cols):
+            x,y,z = [val(col[-1]) for col in cols]
+            if abs(x-diff)<1e-6 and abs(y-dist)<1e-6 and abs(z-total)<1e-6 and x<y<z:
+                consistent = True
+    if not consistent:
+        return "Em cần viết đúng phép so sánh |R−r| < OO' < R+r rồi mới xác nhận hoàn thành.", False
+
+    students = [m.get("text","") for m in messages
+                if isinstance(m,dict) and m.get("role")=="student"
+                and isinstance(m.get("text"),str)]
+    if students and students[-1].strip()==student_step.strip():
+        students.pop()
+    has_given = any("oo" in normalize(t) and
+                    ("hai duong tron" in normalize(t) or "ta co" in normalize(t))
+                    for t in students)
+    if not has_given and not any(w in n for w in ("theo de", "cho hai duong tron")):
+        return "Phần chứng minh đúng, nhưng em hãy nêu rõ giả thiết trong lời giải trước khi kết thúc.", False
+
+    return ("Em đã trình bày đủ giả thiết, tính đúng tổng và hiệu hai bán kính, "
+            "so sánh đúng với khoảng cách hai tâm và kết luận hai đường tròn "
+            "cắt nhau tại hai điểm phân biệt. Bài này đã hoàn thành. "
+            "Mình kết thúc hướng dẫn tại đây.", True)
+
+
 def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
     """Complete a B17 writing task only when the student's evidence can be checked."""
     current = normalize(student_step)
+    if any(t in current for t in (
+        "cat nhau tai hai diem", "hai diem phan biet",
+        "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
+    )):
+        return _complete_intersecting_b17(problem, student_step, messages)
     # Đánh giá nội dung toán học TRƯỚC kiểm tra hình thức lời giải.
     # Nếu kết luận sai, không được báo chung chung là "thiếu kết luận".
     checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
