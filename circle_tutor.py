@@ -380,7 +380,7 @@ def _complete_intersecting_b17(problem: str, student_step: str, messages: list[d
     if checked is None:
         return "Chưa đủ dữ kiện có thể kiểm chứng từ đề để xác nhận hoàn thành.", False
     if not checked.startswith("Lập luận về vị trí tương đối"):
-        return checked + " Chưa thể xác nhận hoàn thành bài học.", False
+        return checked + " Kết luận mâu thuẫn với dữ kiện đề bài nên chưa thể xác nhận hoàn thành bài học.", False
 
     number = r"(\d+(?:[.,]\d+)?)"
     sum_m = re.search(r"R\s*\+\s*r\s*=\s*" + number + r"\s*\+\s*" +
