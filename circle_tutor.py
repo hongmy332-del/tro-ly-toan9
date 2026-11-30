@@ -16,6 +16,7 @@ from circle_curriculum import LESSONS, EXERCISES, guess_lesson, safe_teacher_con
 from tutor_engine import ai_is_enabled, secret_value, scrub_private
 from khkt_v53 import apply_v53
 
+from geometry_evidence import geometry_insight, geometry_next_prompt
 from pedagogical_controller import (
     analyze_pedagogical_state,
     pedagogy_instruction,
@@ -653,6 +654,22 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     )
 
     plan["pedagogy_state"] = pedagogy_state
+    # Only explicitly checked predictions can affect the scaffold. They never
+    # certify correctness of an independently written mathematical argument.
+    geo = (geometry_insight(learner_model.get("geometry_observations", []))
+           if lesson_id == "b17" and isinstance(learner_model, dict) else {})
+    if geo:
+        plan["geometry_insight"] = geo
+        plan["hint_level"] = max(plan["hint_level"], geo["support_floor"])
+        if geo["wrong_streak"] >= 2:
+            plan["support_mode"] = "hình dung"
+            plan["needs_work"] = "Quan sát vị trí giao điểm khi d chạy giữa hai mốc"
+        elif geo["wrong_streak"] >= 1:
+            plan["support_mode"] = "chia nhỏ"
+            plan["needs_work"] = "So sánh d với |R-r| và R+r từ hình học động"
+        else:
+            plan["needs_work"] = "Yêu cầu học sinh giải thích căn cứ dự đoán đúng"
+        plan["geometry_observations"] = list(learner_model.get("geometry_observations", []))[-30:]
     logging.warning("[T1T3_CHECK] stage=%s", pedagogy_state.get("stage"))
 
     if lesson_id=='b17':
@@ -663,6 +680,8 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             plan['needs_work']='Lập khoảng giá trị d thỏa điều kiện hai điểm chung'
     basic,diagnostic,_=fallback_response(problem,student_step,lesson_id,turn,messages,chosen_exercise,style)
     fallback=_adaptive_fallback(problem,student_step,lesson_id,messages,plan,basic,phase)
+    if geo and "hình học động" in student_step.lower():
+        fallback = geometry_next_prompt(geo)
     meta={'lesson':lesson_id,'diagnostic':plan['needs_work'] or diagnostic,'ai_used':False,
           'confidence':confidence,'learning':plan,'hint_level':plan['hint_level'],
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
@@ -762,6 +781,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'nguồn_học_liệu_được_duyệt_không_chứa_đáp_án':safe_teacher_context(problem,lesson_id),
         'gợi_ý_dự_phòng_để_tham_khảo':fallback,
         'quyet_dinh_v53_can_kiem_chung':plan.get('khkt_v53', {}),
+        'du_doan_hinh_hoc_da_kiem_chung':geo,
         'trang_thai_su_pham':pedagogy_state.get('stage', 'exploring'),
 
     }
@@ -776,6 +796,8 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Phản hồi như người bạn đồng hành, không thuyết giảng và không giải nguyên bài. '
         'Mức 1: chỉ hỏi định hướng. Mức 2: chia bước nhỏ hoặc liên hệ hình. Mức 3: giải thích MỘT kiến thức nền/ví dụ tương tự KHÔNG trùng đề, rồi hỏi bước kế tiếp. '
         'Nếu em nói chưa hiểu qua nhiều lượt: PHẢI đổi phương thức gợi mở, không chỉ thay vài từ. '
+        'Nếu có dự đoán hình học đã kiểm chứng, dựa vào kết quả này để đổi cách gợi mở: sai thì giúp đối chiếu hình và hai mốc; đúng thì yêu cầu tự giải thích. '
+        'Dự đoán đúng KHÔNG phải chứng nhận em hiểu bài hay bài làm tự luận đúng. Không tự động chuyển S2/T2 hay xác nhận hoàn thành chỉ vì dự đoán đúng. '
       
             'Khi học sinh làm sai, phải xác định loại sai lầm trước khi hướng dẫn. '
             'Nếu học sinh nói đã vẽ hình nhưng thấy kết quả sai, ưu tiên kiểm tra từng dữ kiện trên hình, không kể ví dụ khác để thay thế. '
