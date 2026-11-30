@@ -58,6 +58,7 @@ _FINISH_REQUEST = (
     r"\bket thuc\b", r"\bdung huong dan\b", r"\bdung tai day\b",
     r"\bngung huong dan\b", r"\bkhong hoi (?:them|nua)\b",
     r"\bchot bai\b", r"\bhoan tat phan huong dan\b",
+    r"\bxac nhan(?: em)? da hoan thanh (?:bai hoc|bai giai)\b",
 )
 
 
