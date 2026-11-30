@@ -703,7 +703,7 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.2 · Hình động & học đa phương thức</div>
+        <div class="v5-subbrand">Gia sư Chương V · V5.4 · Dự đoán và gợi mở thích ứng</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
@@ -1043,7 +1043,7 @@ def circle_topic_tutor():
                         st.write(concepts[selected_concept][1])
                 else:
                     st.caption("Chưa nhận diện chắc mạch kiến thức. Em có thể hỏi giáo viên.")
-            st.markdown('**🧰 Công cụ học Toán V5.2**')
+            st.markdown('**🧰 Công cụ học Toán V5.4**')
             with st.expander("📐 Hình học động – tự kéo để quan sát", expanded=False):
                 default_model = LESSON_DEFAULT.get(ss.get("selected_lesson"), "circle_circle")
                 st.caption("Di chuyển thanh trượt và dự đoán trước khi mở nhận xét. Mô hình là ví dụ kiến thức nền, không tự vẽ hình riêng của đề.")
@@ -1350,7 +1350,7 @@ with st.sidebar:
         label = "Học liệu dự phòng · chưa dùng Gemini"
     st.caption("🟢 Chế độ: " + label)
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("Phiên bản 5.2 · Công cụ học Toán tương tác")
+    st.caption("Phiên bản 5.4 · Công cụ học Toán tương tác")
 
     if selected == "Gia sư Đường tròn":
         st.sidebar.info(
