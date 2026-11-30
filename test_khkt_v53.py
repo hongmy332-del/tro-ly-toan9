@@ -200,6 +200,45 @@ class TestV53Rules(unittest.TestCase):
         self.assertEqual(meta["learning"]["pedagogy_state"]["stage"], "concluded")
 
 
+    def test_t3_finish_two_intersections_with_history(self):
+        problem = "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO'=7 cm."
+        given = "Ta có hai đường tròn (O; 5 cm) và (O'; 3 cm), với OO'=7 cm."
+        solution = ("Ta có R + r = 5 + 3 = 8 cm và |R − r| = |5 − 3| = 2 cm. "
+                    "Vì |R − r| = 2 < OO' = 7 < R + r = 8 nên hai đường tròn "
+                    "(O) và (O') cắt nhau tại hai điểm phân biệt. "
+                    "Đây là lời giải hoàn chỉnh của em. Nếu đúng, xác nhận em đã hoàn thành bài học.")
+        messages = [{"role":"student","text":given},{"role":"student","text":solution}]
+        reply, source, meta = ask_tutor(
+            problem, solution, "b17", messages, 3, False,
+            learner_model={"pedagogy_state":{"stage":"writing"}})
+        self.assertEqual(source,"Đánh giá kết thúc bài học")
+        self.assertTrue(meta["lesson_completed"])
+        self.assertTrue(meta["session_closed"])
+        self.assertIn("Bài này đã hoàn thành",reply)
+
+    def test_t3_finish_two_intersections_wrong_sum_is_not_completed(self):
+        problem = "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO'=7 cm."
+        text = ("R + r = 5 + 3 = 9 cm và |R−r| = |5−3| = 2 cm. "
+                "Vì |R−r| = 2 < OO'=7 < R+r=9 nên hai đường tròn "
+                "cắt nhau tại hai điểm phân biệt. Nếu đúng hãy xác nhận em đã hoàn thành bài học.")
+        reply, _, meta = ask_tutor(problem,text,"b17",
+            [{"role":"student","text":"Ta có hai đường tròn O và O', OO'=7 cm."},
+             {"role":"student","text":text}],3,False,
+            learner_model={"pedagogy_state":{"stage":"writing"}})
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+        self.assertNotIn("Bài này đã hoàn thành",reply)
+
+    def test_t3_finish_two_intersections_missing_proof(self):
+        problem = "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO'=7 cm."
+        text = ("Hai đường tròn cắt nhau tại hai điểm phân biệt. "
+                "Nếu đúng, xác nhận em đã hoàn thành bài học.")
+        reply, _, meta = ask_tutor(problem,text,"b17",
+            [{"role":"student","text":text}],2,False,
+            learner_model={"pedagogy_state":{"stage":"writing"}})
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+
     def test_t3_finish_verified_with_complete_student_history(self):
         problem = "Hai đường tròn có R = 5 cm, r = 3 cm và OO' = 8 cm."
         first = "Em tính được R + r = 5 + 3 = 8 cm và OO' = 8 cm. Hai đường tròn tiếp xúc ngoài."
