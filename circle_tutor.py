@@ -262,6 +262,112 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     )
 
 
+def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
+    """Check a student's *stated* two-intersection conclusion using explicit problem data.
+
+    Works only when all three measurements can be read unambiguously. This is
+    not a certificate that the student's complete written solution is correct.
+    """
+    n = normalize(student_step)
+    claimed = (
+        "cat nhau tai hai diem" in n
+        or "hai duong tron cat nhau" in n
+        or "hai diem chung" in n
+        or "2 diem chung" in n
+    )
+    if not claimed or any(x in n for x in (
+        "khong cat nhau", "chua biet", "chua hieu", "khong chac", "chua the ket luan"
+    )):
+        return None
+    if not any(x in n for x in (
+        "kiem tra", "nhan xet", "chinh xac", "dung khong", "dung chua"
+    )):
+        return None
+
+    number = r"(\d+(?:[.,]\d+)?)"
+    radii = None
+    R_values = re.findall(r"\bR\s*=\s*" + number + r"\s*cm\b", problem)
+    r_values = re.findall(r"\br\s*=\s*" + number + r"\s*cm\b", problem)
+    if len(R_values) == len(r_values) == 1:
+        radii = (R_values[0], r_values[0])
+    else:
+        m = re.findall(
+            r"bán kính(?: lần lượt)?(?: là| bằng)?\s*" + number
+            + r"\s*cm\s*và\s*" + number + r"\s*cm",
+            problem, flags=re.IGNORECASE,
+        )
+        if len(m) == 1:
+            radii = m[0]
+        else:
+            pair = re.findall(
+                r"\(\s*O\s*;\s*" + number + r"\s*cm\s*\)\s*và\s*"
+                r"\(\s*O\s*['’′]\s*;\s*" + number + r"\s*cm\s*\)",
+                problem, flags=re.IGNORECASE,
+            )
+            if len(pair) == 1:
+                radii = pair[0]
+    if radii is None:
+        return None
+    distances = (
+        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", problem)
+        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", problem)
+    )
+    if not distances:
+        return None
+    R, r = [float(x.replace(",", ".")) for x in radii]
+    ds = [float(x.replace(",", ".")) for x in distances]
+    d = ds[0]
+    if R <= 0 or r <= 0 or d < 0 or any(abs(x - d) > 1e-6 for x in ds):
+        return None
+
+    # Check explicit calculations before accepting a conclusion; never ignore
+    # a wrong numerical step because the verbal conclusion happens to be right.
+    sum_match = re.search(
+        r"R\s*\+\s*r\s*=\s*" + number + r"\s*\+\s*" + number
+        + r"\s*=\s*" + number, student_step, re.I,
+    )
+    diff_match = re.search(
+        r"R\s*[-−–]\s*r\s*=\s*" + number + r"\s*[-−–]\s*" + number
+        + r"\s*=\s*" + number, student_step, re.I,
+    )
+    if sum_match:
+        a, b, total = [float(x.replace(",", ".")) for x in sum_match.groups()]
+        if (abs(a - R) > 1e-6 or abs(b - r) > 1e-6
+                or abs(total - (R + r)) > 1e-6):
+            return ("Em cần sửa phép tính tổng hai bán kính trước khi "
+                    "xác nhận kết luận; em hãy đối chiếu lại R và r từ đề.")
+    if diff_match:
+        a, b, difference = [float(x.replace(",", ".")) for x in diff_match.groups()]
+        if (abs(a - R) > 1e-6 or abs(b - r) > 1e-6
+                or abs(difference - (R - r)) > 1e-6):
+            return ("Em cần sửa phép tính hiệu hai bán kính trước khi "
+                    "xác nhận kết luận; em hãy đối chiếu lại R và r từ đề.")
+    student_distances = (
+        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", student_step)
+        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", student_step)
+    )
+    if any(abs(float(x.replace(",", ".")) - d) > 1e-6
+           for x in student_distances):
+        return ("Khoảng cách hai tâm trong bài em viết chưa khớp với "
+                f"đề bài OO' = {d:g} cm. Em hãy kiểm tra lại số liệu.")
+
+    from math_tools import classify_two_circles
+    relationship, _ = classify_two_circles(R, r, d)
+    if relationship == "Cắt nhau":
+        return (
+            "Lập luận về vị trí tương đối và kết luận hai điểm chung của em đúng. "
+            f"Vì |R−r| = {abs(R-r):g} cm < OO' = {d:g} cm "
+            f"< R+r = {R+r:g} cm nên hai đường tròn cắt nhau tại hai điểm "
+            "phân biệt. Em không cần tính lại hay trả lời lại số điểm chung. "
+            "Nếu muốn, em có thể tự viết lập luận ấy thành lời giải ngắn gọn."
+        )
+    return (
+        "Kết luận hai đường tròn cắt nhau tại hai điểm chưa phù hợp với "
+        f"dữ kiện: |R−r| = {abs(R-r):g} cm, OO' = {d:g} cm, "
+        f"R+r = {R+r:g} cm. Em hãy quan sát lại hình và kiểm tra dấu so sánh."
+    )
+
+
 def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
     """Complete a B17 writing task only when the student's evidence can be checked."""
     current = normalize(student_step)
@@ -754,10 +860,13 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
     # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
     if lesson_id == "b17" and pedagogy_state.get("stage") == "concluded":
-        checked = _t2_check_b17(problem, student_step)
+        checked = (_t2_check_b17(problem, student_step)
+                   or _t2_check_intersection_b17(problem, student_step))
         if checked is not None:
             meta["diagnostic"] = "Kiểm chứng T2 theo dữ kiện đề bài"
             meta["support_level"] = "Kiểm chứng toán học T2"
+            pedagogy_state["conclusion_verified"] = checked.startswith(
+                ("Kết luận của em chính xác.", "Lập luận về vị trí tương đối"))
             return checked, "Kiểm chứng theo dữ kiện đề bài", meta
 
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
