@@ -18,7 +18,34 @@ from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from circle_tutor import ask_tutor, next_self_practice
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
-from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html, circle_observation_html
+from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
+try:
+    from math_tools import circle_observation_html
+except ImportError:
+    # Compatibility during Streamlit Cloud's incremental module reload:
+    # avoid a full-app startup failure if math_tools.py is cached at V5.3.
+    def circle_observation_html(R: int, r: int, d: int) -> str:
+        from math_tools import classify_two_circles
+        classify_two_circles(R, r, d)
+        if any(type(v) is not int for v in (R, r, d)):
+            raise ValueError("Thông số phải là số nguyên.")
+        if not (1 <= R <= 7 and 1 <= r <= 7 and 0 <= d <= 14):
+            raise ValueError("Thông số ngoài phạm vi mô phỏng.")
+        low, high = min(-R, d-r), max(R, d+r)
+        scale = min(26.0, 560.0 / max(1, high-low), 115.0 / max(R, r))
+        ox, oy = 350 - scale * (low+high) / 2, 142
+        ex = ox + d * scale
+        return f"""<!doctype html><html lang="vi"><meta charset="utf-8">
+<style>body{{margin:0;background:#fbfdff}}svg{{width:100%;display:block}}</style>
+<svg viewBox="0 0 700 285" role="img" aria-label="Hai đường tròn bán kính {R}, {r}, khoảng cách tâm {d}">
+<line x1="50" y1="{oy}" x2="650" y2="{oy}" stroke="#d5dfe9"/>
+<circle cx="{ox}" cy="{oy}" r="{R*scale}" stroke="#2377c2" fill="none" stroke-width="3"/>
+<circle cx="{ex}" cy="{oy}" r="{r*scale}" stroke="#0a9b9a" fill="none" stroke-width="3"/>
+<circle cx="{ox}" cy="{oy}" r="4" fill="#183653"/>
+<circle cx="{ex}" cy="{oy}" r="4" fill="#183653"/>
+<text x="{ox+7}" y="{oy-8}" font-size="14">O</text>
+<text x="{ex+7}" y="{oy-8}" font-size="14">O′</text>
+</svg>"""
 from geometry_evidence import check_circle_prediction, geometry_insight, geometry_next_prompt
 from voice_reader import transcribe_math_audio, AudioReadingError, MAX_AUDIO_BYTES
 import streamlit.components.v1 as components
