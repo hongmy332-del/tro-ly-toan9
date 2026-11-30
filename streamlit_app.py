@@ -18,7 +18,8 @@ from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from circle_tutor import ask_tutor, next_self_practice
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
-from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
+from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html, circle_observation_html
+from geometry_evidence import check_circle_prediction, geometry_insight, geometry_next_prompt
 from voice_reader import transcribe_math_audio, AudioReadingError, MAX_AUDIO_BYTES
 import streamlit.components.v1 as components
 from tutor_engine import feedback_on_attempt, generate_hint, secret_value, is_substantive_attempt, chat_response, ai_is_enabled, review_reasoning, gemini_connection_test
@@ -821,6 +822,7 @@ def circle_topic_tutor():
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
                     "started_at":now(), "answered_practice_id":None, "learner_model":{}, "style":"Gợi mở vừa sức", "last_source":"Khởi động S0", "support_log":[],
                     "lesson_completed":False, "session_closed":False,
+                    "geometry_observations":[], "geometry_pending":False,
                 }
                 st.rerun()
         with st.expander("📚 Xem kiến thức được chuẩn bị trong Chương V"):
@@ -957,7 +959,9 @@ def circle_topic_tutor():
                                     "Mình đã nhận đề mới sau khi em kiểm tra ảnh. Em hãy thử nêu một dữ kiện trước nhé?",
                                     "source":"Khởi động S0 · ảnh đã xác nhận"}]
                                 ss.update({"phase":"S0", "turns":0,"highest_hint":None,"s0":"","s2":"",
-                                    "s3_problem":"","s3_answer":"","learner_model":{},"support_log":[]})
+                                    "s3_problem":"","s3_answer":"","learner_model":{},"support_log":[],
+                                    "geometry_observations":[], "geometry_pending":False,
+                                    "lesson_completed":False, "session_closed":False})
                             else:
                                 ss["problem"] = (ss["problem"] + "\n[Dữ kiện bổ sung từ ảnh đã xác nhận: "
                                     + verified_text[:1100] + "]")[:3500]
@@ -1043,7 +1047,67 @@ def circle_topic_tutor():
             with st.expander("📐 Hình học động – tự kéo để quan sát", expanded=False):
                 default_model = LESSON_DEFAULT.get(ss.get("selected_lesson"), "circle_circle")
                 st.caption("Di chuyển thanh trượt và dự đoán trước khi mở nhận xét. Mô hình là ví dụ kiến thức nền, không tự vẽ hình riêng của đề.")
-                components.html(geometry_html(default_model), height=640, scrolling=True)
+                if default_model == "circle_circle":
+                    st.caption("B17: dự đoán được ghi nhận chỉ sau khi em chọn đáp án và bấm Kiểm chứng.")
+                    gR = st.slider("Bán kính R", min_value=1, max_value=7, value=5,
+                                   key=f"v54_R_{ss['id']}")
+                    gr = st.slider("Bán kính r", min_value=1, max_value=7, value=3,
+                                   key=f"v54_r_{ss['id']}")
+                    gd = st.slider("Khoảng cách d", min_value=0, max_value=14, value=2,
+                                   key=f"v54_d_{ss['id']}")
+                    components.html(circle_observation_html(gR, gr, gd), height=220)
+                    gpred = st.radio(
+                        "Em dự đoán hai đường tròn có bao nhiêu điểm chung?",
+                        ["0", "1", "2", "Vô số"], index=None, horizontal=True,
+                        key=f"v54_prediction_{ss['id']}",
+                    )
+                    gcurrent = (gR, gr, gd, gpred)
+                    grecord = ss.get("geometry_last_checked")
+                    if st.button(
+                        "🔍 Kiểm chứng dự đoán", type="primary",
+                        key=f"v54_verify_{ss['id']}",
+                        disabled=(gpred is None or ss.get("session_closed", False)),
+                        use_container_width=True,
+                    ):
+                        latest_key = (gR, gr, gd, gpred)
+                        if ss.get("geometry_last_key") == latest_key:
+                            st.info("Dự đoán này đã được ghi nhận. Hãy đổi thông số hoặc đáp án để thử tiếp.")
+                        else:
+                            checked_record = check_circle_prediction(gR, gr, gd, gpred)
+                            ss.setdefault("geometry_observations", []).append(checked_record)
+                            ss["geometry_observations"] = ss["geometry_observations"][-30:]
+                            ss["geometry_last_checked"] = checked_record
+                            ss["geometry_last_key"] = latest_key
+                            ss["geometry_pending"] = True
+                            ss.setdefault("learner_model", {})["geometry_observations"] = ss["geometry_observations"]
+                            st.rerun()
+                    if grecord and gcurrent == (
+                        grecord["R"], grecord["r"], grecord["d"], grecord["predicted"]
+                    ):
+                        if grecord["correct"]:
+                            st.success(grecord["feedback"])
+                        else:
+                            st.warning(grecord["feedback"])
+                        state = geometry_insight(ss.get("geometry_observations", []))
+                        st.caption(f"Đã kiểm chứng {state.get('checked_predictions', 0)} dự đoán. "
+                                   "Dự đoán đúng chưa có nghĩa đã hiểu hoặc giải đúng cả bài.")
+                        if ss.get("geometry_pending") and ss.get("phase") in ("S0", "S1", "S2"):
+                            if st.button(
+                                "💬 Gửi kết quả quan sát cho gia sư",
+                                key=f"v54_send_{ss['id']}", use_container_width=True,
+                                disabled=bool(ss.get("session_closed")),
+                            ):
+                                observation = (
+                                    f"Em đã kiểm chứng dự đoán trên hình học động B17: "
+                                    f"R = {gR}, r = {gr}, d = {gd}; em chọn "
+                                    f"{gpred} điểm chung. Em muốn hiểu và tự giải thích "
+                                    f"căn cứ toán học, thầy/cô hãy gợi mở một bước."
+                                )
+                                quick_message = observation
+                    else:
+                        st.info("Em hãy chọn số điểm chung và bấm Kiểm chứng để ghi nhận.")
+                else:
+                    components.html(geometry_html(default_model), height=640, scrolling=True)
             with st.expander("⌨️ Bàn phím ký hiệu Toán 9", expanded=False):
                 math_key = f"v52_math_text_{ss['id']}"
                 math_symbols = ["√", "²", "³", "π", "∠", "°", "≤", "≥", "⊥", "∥", "Δ", "|R−r|", "(O; R)", "≈", "≠"]
@@ -1157,6 +1221,7 @@ def circle_topic_tutor():
         else:
             user_step = incoming.strip()[:1400]
             ss["messages"].append({"role": "student", "text": user_step})
+            ss["geometry_pending"] = False if "hình học động B17" in user_step else ss.get("geometry_pending", False)
             if ss["phase"] == "S0":
                 ss["s0"] = user_step
                 ss["phase"] = "S1"
@@ -1165,7 +1230,9 @@ def circle_topic_tutor():
                 reply, source, meta = ask_tutor(
                     ss["problem"], user_step, lid, ss["messages"], ss["turns"],
                     ss["use_ai"], chosen_exercise=ss.get("chosen_exercise"),
-                    learner_model=ss.get("learner_model", {}), style=ss["style"], phase=ss["phase"]) 
+                    learner_model={**ss.get("learner_model", {}),
+                                   "geometry_observations":ss.get("geometry_observations", [])},
+                    style=ss["style"], phase=ss["phase"]) 
             
             ped = (meta.get("learning") or {}).get("pedagogy_state", {})
             
@@ -1207,6 +1274,7 @@ def circle_topic_tutor():
               "s2":ss.get("s2",""),"s3_problem":ss["s3_problem"],"s3_answer":ss["s3_answer"],
               "highest_hint_level":ss["highest_hint"], "number_of_tutor_questions":ss["turns"], "learner_model_tentative":ss.get("learner_model", {}), "support_log":ss.get("support_log",[]), "record_status":ss["phase"],
               "lesson_completed":bool(ss.get("lesson_completed", False)), "session_closed":bool(ss.get("session_closed", False)),
+              "geometry_predictions_checked":ss.get("geometry_observations", []),
               "notes":"Dữ liệu lượt thử lưu trong phiên trình duyệt; không thay cho minh chứng có xác thực."}
     with st.expander("💾 Tải nhật ký và lưu kết quả thử nghiệm", expanded=False):
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
