@@ -30,6 +30,7 @@ jobs:
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
           python -m py_compile math_tools.py geometry_evidence.py streamlit_app.py test_geometry_evidence.py
+          python -m py_compile lesson_completion.py test_lesson_completion.py
 
       - name: Chay bo kiem thu V5.3
         run: |
@@ -42,3 +43,7 @@ jobs:
       - name: Kiem thu bo dieu khien su pham T1-T3
         run: |
           python -m unittest -v test_pedagogical_controller.py
+
+      - name: Kiem thu xac nhan hoan thanh B13
+        run: |
+          python -m unittest -v test_lesson_completion.py
