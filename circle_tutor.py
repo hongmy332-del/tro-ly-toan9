@@ -22,6 +22,7 @@ from pedagogical_controller import (
     pedagogy_instruction,
     finish_requested,
 )
+from lesson_completion import verify_lesson_completion
 
   
 
@@ -925,6 +926,16 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         ))
         if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
             ending_reply, completed = _completion_b17(problem, student_step, messages)
+        elif pedagogy_state.get("stage") == "writing":
+            checked_lesson = verify_lesson_completion(lesson_id, problem, student_step)
+            if checked_lesson is not None:
+                ending_reply, completed = checked_lesson
+            else:
+                completed = False
+                ending_reply = (
+                    "Mình ghi nhận yêu cầu kết thúc của em. Chưa có đủ căn cứ "
+                    "để tự động xác nhận toàn bộ bài giải là đúng hoặc hoàn chỉnh."
+                )
         else:
             completed = False
             ending_reply = (
