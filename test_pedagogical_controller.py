@@ -14,6 +14,35 @@ class PedagogyTests(unittest.TestCase):
     def test_dont_confuse_unknown_solution_with_writing(self):
         self.assertEqual(self.state("Em chưa biết lời giải") ["stage"], STAGE_EXPLORING)
 
+    def test_given_values_do_not_imply_conclusion(self):
+        steps = [
+            "Em xác định được: R=5 cm, r=3 cm và OO'=7 cm.",
+            "Em tính được R+r=8 cm và |R-r|=2 cm; 2 < 7 < 8. Hãy gợi ý.",
+            "Em đã nêu giả thiết và tính được tổng hai bán kính.",
+        ]
+        for step in steps:
+            with self.subTest(step=step):
+                self.assertEqual(self.state(step)["stage"], STAGE_EXPLORING)
+
+    def test_previous_unverified_false_positive_can_recover(self):
+        old = {"stage": STAGE_CONCLUDED, "conclusion_verified": False}
+        self.assertEqual(
+            self.state("Em xác định được R=5 cm, r=3 cm và OO'=7 cm.",
+                       previous_state=old)["stage"],
+            STAGE_EXPLORING,
+        )
+        self.assertEqual(
+            self.state("2 < 7 < 8. Em cần dùng định lý nào?",
+                       previous_state=old)["stage"],
+            STAGE_EXPLORING,
+        )
+
+    def test_actual_explicit_conclusion_stays_t2(self):
+        self.assertEqual(
+            self.state("Em kết luận hai đường tròn cắt nhau tại hai điểm phân biệt.")["stage"],
+            STAGE_CONCLUDED,
+        )
+
     def test_conclusion_circle(self):
         self.assertEqual(self.state("Em nghĩ hai đường tròn tiếp xúc ngoài và có một điểm chung")['stage'], STAGE_CONCLUDED)
 
