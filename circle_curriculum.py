@@ -28,10 +28,10 @@ LESSONS = {
         "concepts": [
             ("Cung / dây", "Dây AB là đoạn thẳng nối hai điểm A, B của đường tròn; cung AB là một phần đường tròn giữa A và B."),
             ("Cung – góc ở tâm", "Số đo cung nhỏ AB bằng số đo góc ở tâm AOB chắn cung đó. Hai cung cùng đầu mút có thể là cung nhỏ và cung lớn."),
-            ("Dây và khoảng cách tâm", "Đường vuông góc từ tâm tới dây (không phải đường kính) đi qua trung điểm dây; có thể áp dụng Pythagore trong tam giác vuông."),
-            ("So sánh dây", "Trong cùng đường tròn, các dây bằng nhau cách đều tâm; dây gần tâm hơn thì dài hơn; đường kính là dây dài nhất."),
+            ("Vận dụng bài tập 5.6 (tr. 90)", "Với bài toán tính khoảng cách từ tâm đến dây, nếu OH vuông góc AB thì học sinh cần lập luận vì sao AH = HB (chẳng hạn dùng OA = OB và hai tam giác vuông) trước khi vận dụng Pythagore; SGK Bài 14 không nêu kết quả này như một định lí độc lập."),
+            ("Quan hệ dây và đường kính (tr. 87–88)", "Theo định lí được phát biểu trong Bài 14, đường kính là dây cung lớn nhất; không gắn nhãn định lí SGK cho các tính chất dây khác nếu chưa dẫn ra từ kiến thức đã học."),
         ],
-        "misconceptions": ["Nhầm dây với cung", "Lấy số đo góc ở tâm cho cung lớn", "Áp dụng Pythagore khi chưa dựng đường vuông góc", "Cho rằng dây nào cũng đi qua tâm"],
+        "misconceptions": ["Nhầm dây với cung", "Lấy số đo góc ở tâm làm số đo cung lớn", "Áp dụng Pythagore hoặc kết luận AH = AB/2 mà chưa chứng minh H là trung điểm", "Cho rằng dây nào cũng đi qua tâm"],
         "keywords": ["cung", "dây", "góc ở tâm", "cung nhỏ", "cung lớn", "vuông góc với dây", "trung điểm dây", "khoảng cách từ tâm"],
         "foundational_question": "Em đang dùng tính chất của cung, của dây hay của góc ở tâm? Hãy chỉ ra đúng đối tượng trên hình trước nhé.",
     },
@@ -96,9 +96,9 @@ EXERCISES = [
     # Bài 14 – 8 bài
     _e("14-01","b14","Cung và góc ở tâm","Đường tròn (O) có góc ở tâm AOB = 80°. Số đo cung nhỏ AB là bao nhiêu?","80°.",["Số đo cung nhỏ gắn với góc nào?","Hai đầu cung là A, B; em tìm góc ở tâm tương ứng.","Góc ở tâm 80° (nhỏ hơn 180°) chắn cung nào?"],["góc ở tâm", "cung nhỏ"]),
     _e("14-02","b14","Cung lớn","Một cung nhỏ AB có số đo 110°. Tính số đo cung lớn AB cùng hai đầu mút.","360° − 110° = 250°.",["Một vòng tròn có số đo tổng cộng bao nhiêu độ?","Hai cung chung đầu mút AB tạo thành cả đường tròn.","Lấy 360° trừ số đo cung nhỏ nhé."],["cung lớn", "cung nhỏ"],2),
-    _e("14-03","b14","Nửa dây","Dây AB dài 12 cm trong (O). Biết OH vuông góc AB tại H. Tính AH.","H là trung điểm AB; AH = 12/2 = 6 cm.",["Đường vuông góc kẻ từ tâm tới dây có tính chất gì?","OH ⟂ AB nên H chia dây AB thành hai phần như thế nào?","AB = 12 thì AH bằng bao nhiêu phần của AB?"],["vuông góc", "dây", "trung điểm"]),
-    _e("14-04","b14","Từ dây tìm khoảng cách tâm","Trong đường tròn bán kính 10 cm, dây AB = 16 cm; OH ⟂ AB tại H. Tính OH.","AH = 8; OH² = OA² − AH² = 100 − 64 = 36; OH = 6 cm.",["Tam giác OHA vuông tại điểm nào?","Từ OH ⟂ AB suy ra AH dài bao nhiêu?","Áp dụng định lý Pythagore cho tam giác OHA: OA = 10, AH = 8."],["khoảng cách từ tâm", "dây", "pythagore"],2),
-    _e("14-05","b14","So sánh hai dây","Trong cùng một đường tròn, dây AB cách tâm 3 cm và dây CD cách tâm 5 cm. Dây nào dài hơn?","AB dài hơn CD vì dây gần tâm hơn thì dài hơn.",["Hai dây nằm trong mấy đường tròn?","Dây gần tâm hơn thì dài hay ngắn hơn?","Em so sánh khoảng cách 3 và 5 cm rồi chọn dây gần tâm."],["so sánh dây", "khoảng cách từ tâm"]),
+    _e("14-03","b14","Nửa dây – vận dụng","Dây AB dài 12 cm trong (O). Biết OH vuông góc AB tại H. Tính AH và giải thích.","OA = OB (bán kính); hai tam giác vuông OHA và OHB có cạnh huyền bằng nhau, cạnh góc vuông OH chung nên AH = HB; vì thế AH = AB/2 = 6 cm.",["OA và OB có bằng nhau không? Hai tam giác OHA và OHB cùng vuông tại đâu?","Em có thể dựa vào hai tam giác vuông để giải thích AH = HB không?","Khi đã chứng minh H là trung điểm dây, AH bằng bao nhiêu phần của AB?"],["vuông góc", "dây", "trung điểm"],2),
+    _e("14-04","b14","Từ dây tìm khoảng cách tâm – vận dụng 5.6","Trong đường tròn bán kính 10 cm, dây AB = 16 cm; OH ⟂ AB tại H. Tính OH.","Vì OA = OB và các tam giác OHA, OHB vuông tại H có OH chung, suy ra AH = HB = 8 cm; OH² = OA² − AH² = 100 − 64 = 36; OH = 6 cm.",["Em đã dùng được tam giác OHA vuông; để tìm AH, hãy thử đối chiếu với tam giác OHB và OA = OB.","Hai tam giác vuông OHA và OHB giúp em chứng minh AH = HB như thế nào?","Sau khi có AH = 8 cm, hãy tự áp dụng Pythagore để tính OH."],["khoảng cách từ tâm", "dây", "pythagore"],2),
+    _e("14-05","b14","Đường kính và dây","Cho đường tròn (O; 5 cm) và dây AB = 8 cm không đi qua tâm. So sánh độ dài AB với một đường kính của đường tròn.","Đường kính có độ dài 2R = 10 cm, nên AB = 8 cm < 10 cm; phù hợp định lí đường kính là dây cung lớn nhất.",["Đường kính của đường tròn (O; 5 cm) dài bao nhiêu?","Theo định lí trong SGK Bài 14, dây lớn nhất của đường tròn là dây nào?","Em thử so sánh AB với độ dài đường kính."],["đường kính", "dây", "so sánh"],1),
     _e("14-06","b14","Đường kính là dây lớn nhất","Trong đường tròn bán kính 7 cm, độ dài dây lớn nhất có thể là bao nhiêu?","Đường kính 2R = 14 cm.",["Dây nào đi qua tâm?","Có dây nào dài hơn đường kính không?","Từ R = 7, hãy tính đường kính."],["đường kính", "dây"],2),
     _e("14-07","b14","Chứng minh trung điểm","Trong đường tròn (O), dây MN không qua tâm và K là trung điểm MN. Giải thích vì sao OK vuông góc MN.","OM = ON (bán kính); KM = KN; OK chung. Tam giác OMK và ONK bằng nhau ⇒ góc MKO = OKN; do hai góc kề bù nên cùng 90°.",["Hai tam giác nào có các cạnh tương ứng bằng nhau?","Xét tam giác OMK và ONK, tìm ba cặp cạnh bằng nhau.","Hai góc kề nhau trên đường thẳng MN nếu bằng nhau sẽ bằng mấy độ?"],["trung điểm", "vuông góc", "chứng minh"],3),
     _e("14-08","b14","Góc ở tâm và cung lớn","Góc ở tâm MON = 135°. Hãy tính số đo cung nhỏ MN và cung lớn MN.","Cung nhỏ: 135°; cung lớn: 360° − 135° = 225°.",["Một góc ở tâm không quá 180° chắn cung nhỏ nào?","Số đo cung nhỏ MN là số đo góc gì?","Muốn tìm cung lớn, em lấy số đo cả đường tròn trừ cung nhỏ."],["góc ở tâm", "cung lớn", "cung nhỏ"],2),
@@ -198,6 +198,14 @@ def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
         "lesson": lesson_id or "chưa xác định chắc chắn",
         "title": lesson["title"] if lesson else "Chương V – Đường tròn",
         "core": [f"{n}: {txt}" for n, txt in (lesson["concepts"] if lesson else [])],
+        "sgk": ("Toán 9 KNTT, Tập 1, Chương V; "
+                + {"b13": "Bài 13, tr. 83–86", "b14": "Bài 14, tr. 87–90",
+                   "b15": "Bài 15, tr. 91–95", "b16": "Bài 16, từ tr. 99",
+                   "b17": "Bài 17, từ tr. 105"}.get(lesson_id, "kiểm tra lại bài tương ứng")),
+        "sgk_precision": ("Chỉ gọi là định lí/nhận xét của SGK khi sách trực tiếp phát biểu. "
+                          "Riêng Bài 14, chứng minh H là trung điểm dây từ OA = OB và "
+                          "hai tam giác vuông trước khi dùng AH = AB/2; không coi đó "
+                          "là một định lí độc lập được SGK Bài 14 nêu."),
         "mistakes": lesson["misconceptions"] if lesson else [],
         "reference_questions": [{"type": e["title"], "hint_1": e["hints"][0], "hint_2": e["hints"][1]} for e in examples],
     }
