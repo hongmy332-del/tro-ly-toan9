@@ -35,7 +35,7 @@ _WRITING = (
 )
 _CONCLUSION = (
     r"\bem (?:da |nghi |cho rang )?ket luan\b",
-    r"\bem (?:da |nghi )?xac dinh duoc\b",
+    r"\bem (?:da |nghi )?xac dinh duoc (?:vi tri tuong doi|so diem chung|nghiem|dap an)\b",
     r"\bsuy ra\b", r"\bdo do\b", r"\bvi vay\b",
     r"\btiep xuc ngoai\b", r"\btiep xuc trong\b",
     r"\bcat nhau tai hai diem\b", r"\bhai duong tron cat nhau\b",
@@ -117,7 +117,7 @@ def analyze_pedagogical_state(
         stage = STAGE_EXPLORING
     elif writing_now or previous_stage == STAGE_WRITING:
         stage = STAGE_WRITING
-    elif (claimed_now and not uncertain_now) or previous_stage == STAGE_CONCLUDED or claimed_any:
+    elif (claimed_now and not uncertain_now) or claimed_any or (previous_stage == STAGE_CONCLUDED and previous_state.get("conclusion_verified") is True):
         stage = STAGE_CONCLUDED
     else:
         stage = STAGE_EXPLORING
