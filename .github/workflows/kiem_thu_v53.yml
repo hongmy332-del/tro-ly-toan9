@@ -7,6 +7,7 @@ on:
       - khkt-v5.3
       - khkt-v5.3-supham
       - fix-v54-hoan-thanh-bai
+      - fix-v54-b14-step-fallback-20261203
   workflow_dispatch:
 
 permissions:
