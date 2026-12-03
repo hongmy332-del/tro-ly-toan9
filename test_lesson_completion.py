@@ -111,5 +111,75 @@ class LessonCompletionTests(unittest.TestCase):
         self.assertFalse(meta["session_closed"], reply)
 
 
+
+B14_PROBLEM = (
+    "Cho đường tròn (O; 10 cm), dây AB = 16 cm. "
+    "Kẻ OH vuông góc với AB tại H. Tính độ dài đoạn thẳng OH."
+)
+B14_PROOF = (
+    "Do OA = OB là hai bán kính và hai tam giác OHA và OHB vuông tại H "
+    "có cạnh huyền OA = OB, cạnh OH chung, suy ra AH = HB, H là trung điểm AB. "
+    "Do đó AH = AB : 2 = 16 : 2 = 8 cm. "
+    "Xét tam giác OHA vuông tại H, theo Pythagore: "
+    "OH² = OA² − AH² = 10² − 8² = 36. "
+    "Suy ra OH = 6 cm. Vậy OH = 6 cm. "
+    "Nếu đúng, hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn."
+)
+
+
+class B14CompletionTests(unittest.TestCase):
+    def check(self, content, problem=B14_PROBLEM):
+        return verify_lesson_completion("b14", problem, content)
+
+    def test_b14_correct_proof(self):
+        response, complete = self.check(B14_PROOF)
+        self.assertTrue(complete, response)
+
+    def test_b14_missing_proof_midpoint(self):
+        content = (
+            "Do OH vuông góc AB nên H là trung điểm AB. "
+            "AH = AB : 2 = 16 : 2 = 8 cm. "
+            "Xét tam giác OHA vuông tại H. "
+            "OH² = OA² − AH² = 10² − 8² = 36. "
+            "Suy ra OH = 6 cm."
+        )
+        result, complete = self.check(content)
+        self.assertFalse(complete, result)
+
+    def test_b14_rejects_wrong_ah(self):
+        content = B14_PROOF.replace("16 : 2 = 8 cm", "16 : 2 = 9 cm")
+        result, complete = self.check(content)
+        self.assertFalse(complete, result)
+
+    def test_b14_rejects_wrong_pythagorean_calculation(self):
+        content = B14_PROOF.replace("10² − 8² = 36", "10² − 8² = 35")
+        result, complete = self.check(content)
+        self.assertFalse(complete, result)
+
+    def test_b14_rejects_wrong_final_length(self):
+        content = B14_PROOF.replace("OH = 6 cm", "OH = 7 cm")
+        result, complete = self.check(content)
+        self.assertFalse(complete, result)
+
+    def test_b14_rejects_wrong_squaring(self):
+        content = B14_PROOF.replace("10² − 8² = 36", "10 − 8 = 36")
+        result, complete = self.check(content)
+        self.assertFalse(complete, result)
+
+    def test_b14_excludes_other_problem_types(self):
+        result = self.check(B14_PROOF, "Cho đường tròn (O), góc AOB = 80°. Tính số đo cung nhỏ AB.")
+        self.assertIsNone(result)
+
+    def test_b14_integration_session_complete(self):
+        prior = {"pedagogy_state": {"stage": "writing"}}
+        reply, source, meta = ask_tutor(
+            B14_PROBLEM, B14_PROOF, "b14",
+            [{"role": "student", "text": B14_PROOF}],
+            turn=6, use_ai=False, learner_model=prior, phase="S1",
+        )
+        self.assertTrue(meta["lesson_completed"], reply)
+        self.assertTrue(meta["session_closed"], reply)
+
+
 if __name__ == "__main__":
     unittest.main()
