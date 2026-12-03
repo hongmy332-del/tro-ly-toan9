@@ -73,6 +73,33 @@ def finish_requested(student_step: str) -> bool:
     return _has(current, _FINISH_REQUEST)
 
 
+
+def finish_conditioned_on_correctness(student_step: str) -> bool:
+    """A request to *confirm and then finish if correct*, not a request to stop now.
+
+    Keep the learning session open if verification fails, so the pupil can
+    repair the mistake and submit a new proof. Plain 'stop tutoring' without
+    this correctness condition remains an unconditional stop request.
+    """
+    if not finish_requested(student_step):
+        return False
+    current = _norm(student_step)
+    # Allow 'nếu bài giải đúng/đầy đủ ...' as well as 'nếu đúng ...'.
+    criterion = r"(?:dung|chinh xac|day du|hoan chinh|hop ly|dat yeu cau)"
+    conditional = (
+        r"\bneu\b[^.!?;\n]{0,105}\b" + criterion + r"\b"
+    )
+    only_when = (
+        r"\bchi khi\b[^.!?;\n]{0,105}\b" + criterion + r"\b"
+    )
+    after_checked = (
+        r"\bsau khi\b[^.!?;\n]{0,105}\b(?:kiem tra|xac minh)"
+        r"[^.!?;\n]{0,70}\b" + criterion + r"\b"
+    )
+    return bool(re.search(conditional, current)
+                or re.search(only_when, current)
+                or re.search(after_checked, current))
+
 def _student_turns(messages: Sequence[Mapping[str, Any]] | None) -> list[str]:
     turns: list[str] = []
     for m in messages or []:
