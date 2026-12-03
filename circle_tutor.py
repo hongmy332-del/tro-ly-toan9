@@ -1037,14 +1037,10 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # Finish/conditional-finish semantics are handled above this block.
     # On non-terminal turns, simple numeric errors take precedence over
     # Gemini and generic fallback for all five Chapter V lessons.
-    # Avoid treating an intermediate value in B14's multi-step equality
-    # as a final arithmetic claim. Its specialized checker understands
-    # student corrections such as 10²−8²=100−64=36.
-    has_specialized_b14 = (
-        lesson_id == "b14"
-        and b14_midpoint_guidance(problem, student_step, messages) is not None
-    )
-    generic_error = None if has_specialized_b14 else arithmetic_error(student_step)
+    # The B14 specialized checker has already handled its OWN errors.
+    # Generic arithmetic remains active for unrelated numeric errors even
+    # when a B14 task was identified.
+    generic_error = arithmetic_error(student_step)
     if generic_error is not None:
         meta["diagnostic"] = "Phát hiện phép tính số học chưa đúng"
         meta["fallback_reason"] = "v55_numeric_equality"
