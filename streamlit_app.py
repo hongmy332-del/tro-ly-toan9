@@ -17,6 +17,7 @@ import streamlit as st
 from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from circle_tutor import ask_tutor, next_self_practice
+from release_info import deployed_revision
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
 try:
@@ -1378,6 +1379,7 @@ with st.sidebar:
     st.caption("🟢 Chế độ: " + label)
     st.caption("Không đăng nhập bằng họ tên thật")
     st.caption("Phiên bản 5.4 · Công cụ học Toán tương tác")
+    st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
         st.sidebar.info(
