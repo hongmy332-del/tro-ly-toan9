@@ -222,14 +222,142 @@ def _b14_chord_distance(problem: str, student_step: str) -> Optional[tuple[str, 
     )
 
 
+
+def _b14_midpoint_dialogue(
+    problem: str,
+    student_step: str,
+    messages: list[dict] | None = None,
+) -> Optional[tuple[str, bool]]:
+    """Xac minh dang de CHO SAN H la trung diem day AB, tu nhieu luot.
+
+    Khong suy luan dung tu dap so cuoi. Chi hoan thanh neu HS da viet
+    du can cu hinh hoc, he thuc Pythagore va phep tinh chinh xac.
+    """
+    p = _norm(problem)
+    if not (
+        re.search(r"\bh\s+la\s+trung\s+diem\s+(?:cua\s+)?(?:day\s+)?ab\b", p)
+        and re.search(r"\btinh\b.{0,90}\boh\b", p)
+    ):
+        return None
+    radii = (
+        re.findall(r"\(\s*o\s*;\s*" + _NUM + r"\s*cm\s*\)", p)
+        or re.findall(r"\bban kinh(?:\s+(?:la|bang))?\s*" + _NUM + r"\s*cm\b", p)
+    )
+    chords = re.findall(r"\bab\s*=\s*" + _NUM + r"\s*cm\b", p)
+    if len(radii) != 1 or len(chords) != 1:
+        return None
+    R, AB = _to_float(radii[0]), _to_float(chords[0])
+    if not (0 < R < 1e8 and 0 < AB < 2 * R - _TOL):
+        return None
+    AH = AB / 2
+    OH2 = R * R - AH * AH
+    OH = OH2 ** 0.5
+
+    student_turns = [
+        m["text"] for m in (messages or [])
+        if isinstance(m, dict) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    ]
+    if not student_turns or student_turns[-1].strip() != student_step.strip():
+        student_turns.append(student_step)
+    turns = [
+        _norm(t).replace("²", "^2").replace("−", "-")
+        .replace("–", "-").replace("—", "-")
+        for t in student_turns
+    ]
+    has_perpendicular_reason = any(
+        re.search(r"\bh\s+la\s+trung\s+diem\b", t)
+        and re.search(r"\boh\s+vuong\s+goc(?:\s+voi)?\s+ab\b", t)
+        for t in turns
+    )
+    has_right_triangle = any(
+        re.search(r"\btam\s+giac\s+o(?:ha|ah)\s+vuong\s+tai\s+h\b", t)
+        for t in turns
+    )
+    half_values = [
+        _to_float(x)
+        for t in turns
+        for x in re.findall(
+            r"\bah\s*=\s*(?:ab\s*[:/]\s*2\s*=\s*)?" + _NUM, t
+        )
+    ]
+    correct_half = bool(half_values) and abs(half_values[-1] - AH) <= _TOL
+    has_pythagoras = any(
+        re.search(
+            r"\boh\s*\^2\s*=\s*(?:oa|\d+(?:[.,]\d+)?)\s*\^2"
+            r"\s*-\s*(?:ah|\d+(?:[.,]\d+)?)\s*\^2", t
+        )
+        for t in turns
+    )
+
+    # Chi gia tri phep tinh MOI NHAT moi quyet dinh dung/sai.
+    calc_values = []
+    for t in turns:
+        calc_values.extend(
+            ("square", m.groups())
+            for m in re.finditer(
+                r"(?<![a-z0-9])" + _NUM + r"\s*\^2\s*-\s*"
+                + _NUM + r"\s*\^2\s*=\s*(?:" + _NUM
+                + r"\s*-\s*" + _NUM + r"\s*=\s*)?" + _NUM,
+                t,
+            )
+        )
+        calc_values.extend(
+            ("numeric", m.groups())
+            for m in re.finditer(
+                r"(?<![a-z0-9])" + _NUM + r"\s*-\s*"
+                + _NUM + r"\s*=\s*" + _NUM + r"\b", t
+            )
+        )
+    correct_calculation = False
+    if calc_values:
+        kind, nums = calc_values[-1]
+        vals = [_to_float(x) if x is not None else None for x in nums]
+        if kind == "numeric":
+            a, b, result = vals
+            correct_calculation = (
+                abs(a - R*R) <= _TOL and abs(b - AH*AH) <= _TOL
+                and abs(result - OH2) <= _TOL and abs(a-b-result) <= _TOL
+            )
+        else:
+            r, ah, r2, ah2, result = vals
+            correct_calculation = (
+                abs(r-R) <= _TOL and abs(ah-AH) <= _TOL
+                and abs(result-OH2) <= _TOL
+                and (r2 is None or abs(r2-R*R) <= _TOL)
+                and (ah2 is None or abs(ah2-AH*AH) <= _TOL)
+            )
+    oh_values = [
+        _to_float(x)
+        for t in turns for x in re.findall(
+            r"\boh\s*=\s*(?:√\s*\d+(?:[.,]\d+)?\s*=\s*)?"
+            + _NUM + r"\s*cm\b", t
+        )
+    ]
+    correct_oh = bool(oh_values) and abs(oh_values[-1] - OH) <= _TOL
+
+    if not all((has_perpendicular_reason, has_right_triangle,
+                correct_half, has_pythagoras, correct_calculation, correct_oh)):
+        return None
+    return (
+        "Chính xác! Em đã sử dụng đúng giả thiết H là trung điểm dây AB, "
+        "giải thích được vì sao OH vuông góc AB và tam giác OHA vuông tại H. "
+        "Em cũng tính đúng AH và áp dụng Pythagore để tìm OH. "
+        f"Vậy OH = {OH:g} cm. Em đã hoàn thành bài toán.",
+        True,
+    )
+
+
 def verify_lesson_completion(
     lesson_id: str | None,
     problem: str,
     student_step: str,
+    messages: list[dict] | None = None,
 ) -> Optional[tuple[str, bool]]:
     """Trả (phản hồi, đã kiểm chứng) hoặc None nếu chưa hỗ trợ dạng toán."""
     if lesson_id == "b13":
         return _b13_single_point(problem, student_step)
     if lesson_id == "b14":
-        return _b14_chord_distance(problem, student_step)
+        return (_b14_midpoint_dialogue(problem, student_step, messages)
+                or _b14_chord_distance(problem, student_step))
     return None
