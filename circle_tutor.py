@@ -23,7 +23,7 @@ from pedagogical_controller import (
     finish_requested,
     finish_conditioned_on_correctness,
 )
-from lesson_completion import verify_lesson_completion
+from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
 
   
 
@@ -920,6 +920,17 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
     
+    # B14: resolve an explicit arithmetic error before any generic hints
+    # or Gemini response. Keep the tutor in exploratory mode after errors.
+    if lesson_id == "b14":
+        b14_guidance = b14_midpoint_guidance(problem, student_step, messages)
+        if b14_guidance is not None and b14_guidance[2]:
+            reply, diagnostic, _ = b14_guidance
+            meta["diagnostic"] = diagnostic
+            meta["fallback_reason"] = "b14_arithmetic_checked"
+            meta["support_level"] = "Kiểm chứng phép tính B14"
+            return reply, "Kiểm chứng phép tính · theo đề toán", meta
+
     # Can thiep su pham: phat hien hinh ve sai khoang cach hai tam
     if lesson_id == "b17":
         given = re.search(
@@ -1028,6 +1039,14 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             pedagogy_state["conclusion_verified"] = checked.startswith(
                 ("Kết luận của em chính xác.", "Lập luận về vị trí tương đối"))
             return checked, "Kiểm chứng theo dữ kiện đề bài", meta
+
+    # If Gemini is unavailable or produces a rejected response, the B14
+    # fallback must remain about the student's CURRENT mathematical step.
+    if lesson_id == "b14":
+        b14_guidance = b14_midpoint_guidance(problem, student_step, messages)
+        if b14_guidance is not None:
+            fallback = b14_guidance[0]
+            meta["diagnostic"] = b14_guidance[1]
 
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
