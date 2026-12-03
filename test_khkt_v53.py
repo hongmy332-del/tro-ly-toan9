@@ -1,7 +1,7 @@
 """Chạy bằng: python -m unittest -v test_khkt_v53.py"""
 import unittest
 from khkt_v53 import classify_b17, apply_v53
-from circle_tutor import _repeats_answered_circle_question, _t2_check_intersection_b17, _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor
+from circle_tutor import _repeats_answered_circle_question, _t2_check_intersection_b17, _t2_check_b17, _validate_ai_reply, _ai_reply_validation_reason, _extract_response, _completion_b17, ask_tutor, _b14_false_sgk_attribution
 import json
 
 
@@ -329,6 +329,23 @@ class TestV53Rules(unittest.TestCase):
         reply, completed = _completion_b17(problem, final, history)
         self.assertFalse(completed)
         self.assertNotIn("Bài này đã hoàn thành", reply)
+
+
+    def test_b14_blocks_falsely_attributed_theorem(self):
+        incorrect = ("Em có thể viện dẫn trực tiếp định lý về đường kính vuông góc "
+                     "với một dây trong sách giáo khoa để áp dụng.")
+        self.assertTrue(_b14_false_sgk_attribution(incorrect, "b14"))
+
+    def test_b14_does_not_block_proof_by_right_triangles(self):
+        correct = ("Em hãy xét hai tam giác vuông OHA và OHB: "
+                   "OA và OB có bằng nhau không?")
+        self.assertFalse(_b14_false_sgk_attribution(correct, "b14"))
+
+    def test_b14_guard_does_not_change_other_lessons(self):
+        incorrect = ("Em có thể viện dẫn trực tiếp định lý về đường kính "
+                     "vuông góc với một dây trong sách giáo khoa.")
+        self.assertFalse(_b14_false_sgk_attribution(incorrect, "b17"))
+
 
 
 if __name__ == "__main__":
