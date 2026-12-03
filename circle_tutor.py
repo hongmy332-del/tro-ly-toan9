@@ -21,6 +21,7 @@ from pedagogical_controller import (
     analyze_pedagogical_state,
     pedagogy_instruction,
     finish_requested,
+    finish_conditioned_on_correctness,
 )
 from lesson_completion import verify_lesson_completion
 
@@ -955,10 +956,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # Explicit lesson-end intent is separate from the T1–T3 tutoring stages.
     # Never turn a student's claim of success into an unverified grade.
     if finish_requested(student_step):
-        conditional = bool(re.search(
-            r"\bneu\s+(?:dung|chinh xac|da hoan chinh)\b",
-            normalize(student_step),
-        ))
+        conditional = finish_conditioned_on_correctness(student_step)
         if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
             ending_reply, completed = _completion_b17(problem, student_step, messages)
         elif pedagogy_state.get("stage") == "writing":
@@ -981,6 +979,8 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         session_closed = completed or not conditional
         if not completed and session_closed:
             ending_reply += " Mình sẽ dừng hướng dẫn theo yêu cầu của em."
+        elif not completed:
+            ending_reply += " Em có thể sửa bước chưa đúng rồi gửi lại; mình vẫn tiếp tục hỗ trợ."
         meta["lesson_completed"] = completed
         meta["session_closed"] = session_closed
         plan["lesson_completed"] = completed
