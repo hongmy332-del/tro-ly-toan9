@@ -348,6 +348,149 @@ def _b14_midpoint_dialogue(
     )
 
 
+
+
+def b14_midpoint_guidance(
+    problem: str,
+    student_step: str,
+    messages: list[dict] | None = None,
+) -> Optional[tuple[str, str, bool]]:
+    """Step-aware scaffold for B14 tasks that GIVE H as the midpoint.
+
+    Returns (student-facing prompt, diagnostic, arithmetic_error).
+    This is not a grader. It never invents verified work or reveals the
+    expected answer. It only verifies literal numeric steps against the
+    unambiguous problem data.
+    """
+    p = _norm(problem)
+    if not (
+        re.search(r"\bh\s+la\s+trung\s+diem\s+(?:cua\s+)?(?:day\s+)?ab\b", p)
+        and re.search(r"\btinh\b.{0,90}\boh\b", p)
+    ):
+        return None
+
+    radii = (
+        re.findall(r"\(\s*o\s*;\s*" + _NUM + r"\s*cm\s*\)", p)
+        or re.findall(r"\bban kinh(?:\s+(?:la|bang))?\s*" + _NUM + r"\s*cm\b", p)
+    )
+    chords = re.findall(r"\bab\s*=\s*" + _NUM + r"\s*cm\b", p)
+    if len(radii) != 1 or len(chords) != 1:
+        return None
+    R, AB = _to_float(radii[0]), _to_float(chords[0])
+    if not (0 < R < 1e8 and 0 < AB < 2*R - _TOL):
+        return None
+    AH, OH2 = AB/2, R*R - (AB/2)**2
+    s = (_norm(student_step).replace("²", "^2").replace("−", "-")
+         .replace("–", "-").replace("—", "-"))
+
+    # The most recent explicit AH value matters, even if the student
+    # previously gave a different answer.
+    ah_values = re.findall(
+        r"\bah\s*=\s*(?:ab\s*[:/]\s*2\s*=\s*)?" + _NUM, s
+    )
+    if ah_values and abs(_to_float(ah_values[-1]) - AH) > _TOL:
+        return (
+            "Em đã xác định AH từ dây AB. Theo giả thiết H là trung điểm, "
+            "em thử tính lại AH = AB : 2 nhé?",
+            "B14: kiểm tra độ dài nửa dây", True,
+        )
+
+    # Check the student's own arithmetic, not a guessed solution.
+    squared = list(re.finditer(
+        r"(?<![a-z0-9])(?P<radius>\d+(?:[.,]\d+)?)\s*\^2\s*-\s*"
+        r"(?P<half>\d+(?:[.,]\d+)?)\s*\^2\s*=\s*"
+        r"(?:(?P<radius2>\d+(?:[.,]\d+)?)\s*-\s*"
+        r"(?P<half2>\d+(?:[.,]\d+)?)\s*=\s*)?"
+        r"(?P<result>\d+(?:[.,]\d+)?)", s,
+    ))
+    numeric = list(re.finditer(
+        r"(?<![a-z0-9])(?P<radius2>\d+(?:[.,]\d+)?)\s*-\s*"
+        r"(?P<half2>\d+(?:[.,]\d+)?)\s*=\s*"
+        r"(?P<result>\d+(?:[.,]\d+)?)(?![0-9])", s,
+    ))
+    has_correct_arithmetic = False
+    if squared:
+        m = squared[-1]
+        r0, a0, out = (_to_float(m.group(k)) for k in ("radius", "half", "result"))
+        operands_ok = abs(r0-R) <= _TOL and abs(a0-AH) <= _TOL
+        expanded_ok = all(
+            m.group(k) is None or abs(_to_float(m.group(k))-expected) <= _TOL
+            for k, expected in (("radius2", R*R), ("half2", AH*AH))
+        )
+        if not operands_ok or not expanded_ok:
+            return (
+                "Em đã lập phép tính với bình phương độ dài. "
+                "Em hãy đối chiếu lại hai số đã thế vào hệ thức Pythagore nhé?",
+                "B14: kiểm tra dữ kiện thế số", True,
+            )
+        if abs(out-OH2) > _TOL:
+            return (
+                "Em đã dùng phép tính bình phương để tìm OH. "
+                f"Em hãy tính lại {R:g}² − {AH:g}² xem kết quả bằng bao nhiêu?",
+                "B14: phép trừ bình phương chưa đúng", True,
+            )
+        has_correct_arithmetic = True
+    if numeric:
+        m = numeric[-1]
+        a, b, out = (_to_float(m.group(k)) for k in ("radius2", "half2", "result"))
+        # Only treat it as the relevant subtraction if its operands are
+        # exactly the expected squared lengths, not an unrelated equation.
+        if abs(a-R*R) <= _TOL and abs(b-AH*AH) <= _TOL:
+            if abs(out-OH2) > _TOL:
+                return (
+                    "Em đã viết phép trừ hai bình phương. "
+                    "Em hãy kiểm tra lại kết quả của phép trừ trước khi tìm OH nhé?",
+                    "B14: phép trừ bình phương chưa đúng", True,
+                )
+            has_correct_arithmetic = True
+
+    prior = [
+        m.get("text", "") for m in (messages or [])
+        if isinstance(m, dict) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    ]
+    if not prior or prior[-1].strip() != student_step.strip():
+        prior.append(student_step)
+    history = _norm(" ".join(prior))
+    reason_given = bool(
+        re.search(r"\bh\s+la\s+trung\s+diem\b", history)
+        and re.search(r"\boh\s+vuong\s+goc(?:\s+voi)?\s+ab\b", history)
+    )
+    right_triangle_given = bool(
+        re.search(r"\btam\s+giac\s+o(?:ha|ah)\s+vuong\s+tai\s+h\b", history)
+    )
+
+    if has_correct_arithmetic and not reason_given:
+        return (
+            "Em đã sửa đúng phép tính. Vì OA = OB và H là trung điểm của AB, "
+            "em hãy giải thích vì sao OH vuông góc với AB?",
+            "B14: còn thiếu căn cứ hình học", False,
+        )
+    if reason_given and not right_triangle_given:
+        return (
+            "Em đã giải thích vì sao OH vuông góc AB. "
+            "Từ đó tam giác OHA có đặc điểm gì để em áp dụng Pythagore?",
+            "B14: xác định tam giác vuông", False,
+        )
+    if reason_given and right_triangle_given:
+        return (
+            "Em đã nêu được căn cứ hình học. Em hãy viết phép thế số "
+            "vào hệ thức Pythagore và kiểm tra kết quả tính OH nhé?",
+            "B14: hoàn thiện phép tính Pythagore", False,
+        )
+    if ah_values or has_correct_arithmetic:
+        return (
+            "Em đã có bước tính nửa dây. H là trung điểm AB và OA = OB; "
+            "em hãy nêu lý do để suy ra OH vuông góc AB?",
+            "B14: giải thích đường vuông góc với dây", False,
+        )
+    return (
+        "Đề đã cho H là trung điểm của dây AB. "
+        "Em thử tính AH từ AB trước, rồi nói xem em muốn xét tam giác nào?",
+        "B14: bắt đầu từ giả thiết trung điểm", False,
+    )
+
+
 def verify_lesson_completion(
     lesson_id: str | None,
     problem: str,
