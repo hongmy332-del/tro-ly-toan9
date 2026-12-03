@@ -9,6 +9,7 @@ on:
       - fix-v54-hoan-thanh-bai
       - fix-v54-b14-step-fallback-20261203
       - quality-gate-v54-regression-20261203
+      - v55-unified-chapter-v-pedagogy-20261203
   pull_request:
     branches:
       - khkt-v5.3-supham
@@ -36,6 +37,7 @@ jobs:
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
           python -m py_compile math_tools.py geometry_evidence.py streamlit_app.py test_geometry_evidence.py
+          python -m py_compile unified_pedagogy_v55.py tests/test_unified_pedagogy_v55.py
           python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
 
       - name: Chay bo kiem thu V5.3
@@ -65,3 +67,7 @@ jobs:
       - name: Kiem thu ma phien ban tren Streamlit
         run: |
           python -m unittest discover -s tests -p 'test_release_info.py' -v
+
+      - name: Kiem thu co che chung V5.5 ca 5 bai
+        run: |
+          python -m unittest discover -s tests -p 'test_unified_pedagogy_v55.py' -v

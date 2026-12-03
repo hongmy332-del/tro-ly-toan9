@@ -24,6 +24,7 @@ from pedagogical_controller import (
     finish_conditioned_on_correctness,
 )
 from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
+from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic
 
   
 
@@ -762,6 +763,15 @@ def _adaptive_fallback(problem:str, student_step:str, lesson_id:str|None,
         candidate=LESSONS[lesson_id]['foundational_question']
     else:
         candidate=original
+    # V5.5 shared policy handles most fallback decisions across B13–B17.
+    # Keep B17's more detailed rule engine when its current turn contains
+    # specific geometric evidence, to avoid losing established tutoring behavior.
+    shared = scaffold(problem, student_step, lesson_id, messages,
+                      plan.get("hint_level", 1), phase)
+    b17_evidence = (_evidence_b17(student_step) if lesson_id == "b17" else {})
+    b17_special = any(b17_evidence.values()) if b17_evidence else False
+    if shared is not None and not b17_special:
+        candidate = shared[0]
     # Hỏi lặp thì chuyển góc nhìn, không lặp y nguyên.
     former=[normalize(x.get('text','')) for x in messages if x.get('role')=='assistant'][-6:]
     if any(difflib.SequenceMatcher(None,normalize(candidate),s).ratio()>.79 for s in former):
@@ -930,6 +940,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["fallback_reason"] = "b14_arithmetic_checked"
             meta["support_level"] = "Kiểm chứng phép tính B14"
             return reply, "Kiểm chứng phép tính · theo đề toán", meta
+
+    # Shared V5.5 arithmetic safety check, used for ALL five lessons.
+    # Existing B14-specific check retains its higher priority.
+    generic_error = arithmetic_error(student_step)
+    if generic_error is not None:
+        meta["diagnostic"] = "Phát hiện phép tính số học chưa đúng"
+        meta["fallback_reason"] = "v55_numeric_equality"
+        meta["support_level"] = "V5.5 · kiểm chứng phép tính"
+        return generic_error, "Kiểm chứng phép tính · dùng chung Chương V", meta
 
     # Can thiep su pham: phat hien hinh ve sai khoang cach hai tam
     if lesson_id == "b17":
@@ -1139,11 +1158,14 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             and _repeats_answered_circle_question(answer, student_step)
         )
         unsupported_sgk_attribution = bool(answer) and _b14_false_sgk_attribution(answer, lesson_id)
+        # Reject obviously mismatched AI questions with the same task policy
+        # used by the fallback. Never substitute an unverified answer.
+        off_task_answer = bool(answer) and off_topic(problem, lesson_id, answer)
         if unsupported_sgk_attribution:
             meta['fallback_reason'] = "unverified_sgk_attribution_b14"
             meta['diagnostic'] = "Chỉnh phát biểu kiến thức theo SGK Bài 14"
             return _b14_sgk_safe_hint(), 'Kiểm chứng phát biểu SGK · gợi mở theo bài', meta
-        if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer:
+        if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer and not off_task_answer:
             evidence=raw.get('evidence_quote','') if isinstance(raw,dict) else ''
             # Chỉ lưu trích dẫn nếu thực sự có trong câu HS vừa gửi.
             if isinstance(evidence,str) and evidence.strip() and normalize(evidence) in normalize(student_step):
@@ -1163,6 +1185,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             rejected_by_format
             or ("repeated_reply" if is_repeated else None)
             or ("repeated_student_answer" if repeats_student_answer else None)
+            or ("v55_off_topic_reply" if off_task_answer else None)
             or ("non_leaking_guard" if violates_non_leaking else None)
             or "unclassified_quality_rejection"
         )

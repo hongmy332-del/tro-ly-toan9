@@ -1378,7 +1378,7 @@ with st.sidebar:
         label = "Học liệu dự phòng · chưa dùng Gemini"
     st.caption("🟢 Chế độ: " + label)
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("Phiên bản 5.4 · Công cụ học Toán tương tác")
+    st.caption("Phiên bản 5.5 thử nghiệm · Bộ gợi mở thống nhất Chương V")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
