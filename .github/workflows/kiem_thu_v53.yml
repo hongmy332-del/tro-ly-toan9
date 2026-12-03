@@ -6,6 +6,7 @@ on:
     branches:
       - khkt-v5.3
       - khkt-v5.3-supham
+      - fix-v54-hoan-thanh-bai
   workflow_dispatch:
 
 permissions:
@@ -30,7 +31,7 @@ jobs:
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
           python -m py_compile math_tools.py geometry_evidence.py streamlit_app.py test_geometry_evidence.py
-          python -m py_compile lesson_completion.py test_lesson_completion.py
+          python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py
 
       - name: Chay bo kiem thu V5.3
         run: |
@@ -47,3 +48,7 @@ jobs:
       - name: Kiem thu xac nhan hoan thanh B13
         run: |
           python -m unittest -v test_lesson_completion.py
+
+      - name: Kiem thu hoi thoai B14 khi H la trung diem da cho
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_midpoint_completion.py' -v
