@@ -803,6 +803,41 @@ def _repeats_answered_circle_question(response: str, student_step: str) -> bool:
 
 
 
+
+def _b14_false_sgk_attribution(reply: str, lesson_id: str | None) -> bool:
+    """Do not present the chord-midpoint corollary as a directly stated SGK B14 theorem.
+
+    The geometric claim can be proved from OA=OB and right triangles, but
+    that does not authorize attributing the exact theorem to this SGK lesson.
+    """
+    if lesson_id != "b14":
+        return False
+    n = normalize(reply)
+    attribution = any(x in n for x in (
+        "sach giao khoa", "sgk", "trong sach", "trong bai 14",
+        "trong bai hoc", "da hoc dinh ly", "vien dan truc tiep dinh ly",
+    ))
+    direct_theorem = any(x in n for x in (
+        "dinh ly", "dinh li", "tinh chat",
+    ))
+    chord_perpendicular = any(x in n for x in (
+        "duong kinh vuong goc", "duong kinh vuong goc voi day",
+        "vuong goc voi mot day", "vuong goc day",
+        "tu tam vuong goc", "vuong goc voi day",
+        "trung diem cua day", "trung diem day",
+    ))
+    return attribution and direct_theorem and chord_perpendicular
+
+
+def _b14_sgk_safe_hint() -> str:
+    return (
+        "Ở Bài 14, em không nên viện dẫn trực tiếp một định lí chưa được SGK "
+        "phát biểu. Em có thể tự chứng minh AH = HB từ kiến thức đã học. "
+        "Em hãy xét hai tam giác vuông OHA và OHB: OA và OB có quan hệ gì, "
+        "và chúng có cạnh OH như thế nào?"
+    )
+
+
 def _non_leaking_reply(response:str, lesson_id:str|None, messages:list[dict], student_step:str) -> bool:
     """Lọc một số kiểu 'giải thay' rõ ràng; không phải bộ chứng minh toán học."""
     normalized = normalize(response)
@@ -1062,6 +1097,11 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             lesson_id == "b17" and bool(answer)
             and _repeats_answered_circle_question(answer, student_step)
         )
+        unsupported_sgk_attribution = bool(answer) and _b14_false_sgk_attribution(answer, lesson_id)
+        if unsupported_sgk_attribution:
+            meta['fallback_reason'] = "unverified_sgk_attribution_b14"
+            meta['diagnostic'] = "Chỉnh phát biểu kiến thức theo SGK Bài 14"
+            return _b14_sgk_safe_hint(), 'Kiểm chứng phát biểu SGK · gợi mở theo bài', meta
         if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer:
             evidence=raw.get('evidence_quote','') if isinstance(raw,dict) else ''
             # Chỉ lưu trích dẫn nếu thực sự có trong câu HS vừa gửi.
