@@ -181,5 +181,46 @@ class B14CompletionTests(unittest.TestCase):
         self.assertTrue(meta["session_closed"], reply)
 
 
+    def test_b14_wrong_work_conditional_finish_keeps_session_open(self):
+        prior = {"pedagogy_state": {"stage": "writing"}}
+        wrong = B14_PROOF.replace("10² − 8² = 36", "10² − 8² = 35").replace(
+            "Nếu đúng, hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn.",
+            "Nếu bài giải đúng, thầy/cô hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn.",
+        )
+        reply, source, meta = ask_tutor(
+            B14_PROBLEM, wrong, "b14", [{"role": "student", "text": wrong}],
+            turn=6, use_ai=False, learner_model=prior, phase="S1",
+        )
+        self.assertFalse(meta["lesson_completed"], reply)
+        self.assertFalse(meta["session_closed"], reply)
+        self.assertIn("sửa", reply)
+
+    def test_b14_correct_work_conditional_finish_closes_session(self):
+        prior = {"pedagogy_state": {"stage": "writing"}}
+        correct = B14_PROOF.replace(
+            "Nếu đúng, hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn.",
+            "Nếu bài giải đúng, thầy/cô hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn.",
+        )
+        reply, source, meta = ask_tutor(
+            B14_PROBLEM, correct, "b14", [{"role": "student", "text": correct}],
+            turn=6, use_ai=False, learner_model=prior, phase="S1",
+        )
+        self.assertTrue(meta["lesson_completed"], reply)
+        self.assertTrue(meta["session_closed"], reply)
+
+    def test_b14_wrong_work_unconditional_stop_stops(self):
+        prior = {"pedagogy_state": {"stage": "writing"}}
+        wrong = B14_PROOF.replace("10² − 8² = 36", "10² − 8² = 35").replace(
+            "Nếu đúng, hãy xác nhận em đã hoàn thành bài học và kết thúc hướng dẫn.",
+            "Em muốn kết thúc hướng dẫn ngay.",
+        )
+        reply, source, meta = ask_tutor(
+            B14_PROBLEM, wrong, "b14", [{"role": "student", "text": wrong}],
+            turn=6, use_ai=False, learner_model=prior, phase="S1",
+        )
+        self.assertFalse(meta["lesson_completed"], reply)
+        self.assertTrue(meta["session_closed"], reply)
+
+
 if __name__ == "__main__":
     unittest.main()
