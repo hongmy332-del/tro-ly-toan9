@@ -97,7 +97,7 @@ def arithmetic_error(text: str) -> str | None:
         r"(?<![\w])(?P<a>\d+(?:[.,]\d+)?)(?P<pa>\^[23])?"
         r"\s*(?P<op>[+\-*/])\s*"
         r"(?P<b>\d+(?:[.,]\d+)?)(?P<pb>\^[23])?"
-        r"\s*=\s*(?P<c>\d+(?:[.,]\d+)?)(?![\w])"
+        r"\s*=\s*(?P<c>\d+(?:[.,]\d+)?)(?![\w]|\s*[-+*/]\s*\d)"
     )
     for m in re.finditer(pat, raw):
         try:
