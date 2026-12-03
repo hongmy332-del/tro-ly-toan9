@@ -941,15 +941,6 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["support_level"] = "Kiểm chứng phép tính B14"
             return reply, "Kiểm chứng phép tính · theo đề toán", meta
 
-    # Shared V5.5 arithmetic safety check, used for ALL five lessons.
-    # Existing B14-specific check retains its higher priority.
-    generic_error = arithmetic_error(student_step)
-    if generic_error is not None:
-        meta["diagnostic"] = "Phát hiện phép tính số học chưa đúng"
-        meta["fallback_reason"] = "v55_numeric_equality"
-        meta["support_level"] = "V5.5 · kiểm chứng phép tính"
-        return generic_error, "Kiểm chứng phép tính · dùng chung Chương V", meta
-
     # Can thiep su pham: phat hien hinh ve sai khoang cach hai tam
     if lesson_id == "b17":
         given = re.search(
@@ -1041,6 +1032,17 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         else:
             meta["diagnostic"] = "Chưa đủ căn cứ xác nhận hoàn thành bài học"
         return ending_reply, "Đánh giá kết thúc bài học", meta
+
+    # Never intercept an explicit request to STOP a session.
+    # Finish/conditional-finish semantics are handled above this block.
+    # On non-terminal turns, simple numeric errors take precedence over
+    # Gemini and generic fallback for all five Chapter V lessons.
+    generic_error = arithmetic_error(student_step)
+    if generic_error is not None:
+        meta["diagnostic"] = "Phát hiện phép tính số học chưa đúng"
+        meta["fallback_reason"] = "v55_numeric_equality"
+        meta["support_level"] = "V5.5 · kiểm chứng phép tính"
+        return generic_error, "Kiểm chứng phép tính · dùng chung Chương V", meta
 
     # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
     # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
