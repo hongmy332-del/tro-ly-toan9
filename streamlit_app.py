@@ -1377,6 +1377,12 @@ with st.sidebar:
     else:
         label = "Học liệu dự phòng · chưa dùng Gemini"
     st.caption("🟢 Chế độ: " + label)
+    # Chẩn đoán cấu hình mà không hiển thị hoặc ghi log API key.
+    if not ai_is_enabled():
+        if not secret_value("GEMINI_API_KEY"):
+            st.caption("⚙️ V5.5 chưa có GEMINI_API_KEY trong Secrets của ứng dụng này. Cấu hình từ ứng dụng V5.4 không tự chuyển sang.")
+        elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
+            st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
     st.caption("Phiên bản 5.5 thử nghiệm · Bộ gợi mở thống nhất Chương V")
     st.caption("Mã bản triển khai: " + deployed_revision())
