@@ -33,6 +33,7 @@ jobs:
 
       - name: Kiem tra cu phap Python
         run: |
+          python -m py_compile gemini_model_policy.py tests/test_gemini_model_policy.py
           python -m py_compile circle_tutor.py
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
@@ -71,6 +72,10 @@ jobs:
       - name: Kiem thu co che chung V5.5 ca 5 bai
         run: |
           python -m unittest discover -s tests -p 'test_unified_pedagogy_v55.py' -v
+
+      - name: Kiem thu thay the mo hinh Gemini cu 404
+        run: |
+          python -m unittest discover -s tests -p 'test_gemini_model_policy.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

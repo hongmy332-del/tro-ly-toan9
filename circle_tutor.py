@@ -14,6 +14,7 @@ from typing import Any
 
 from circle_curriculum import LESSONS, EXERCISES, guess_lesson, safe_teacher_context, normalize
 from tutor_engine import ai_is_enabled, secret_value, scrub_private
+from gemini_model_policy import generate_with_legacy_replacement
 from khkt_v53 import apply_v53
 
 from geometry_evidence import geometry_insight, geometry_next_prompt
@@ -1168,8 +1169,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         from google.genai import types
         client=genai.Client(api_key=secret_value('GEMINI_API_KEY'),http_options=types.HttpOptions(timeout=30000))
         config=types.GenerateContentConfig(system_instruction=system,response_mime_type='application/json',max_output_tokens=1100)
-        result=client.models.generate_content(model=secret_value('GEMINI_MODEL') or 'gemini-2.5-flash',
-                                              contents=json.dumps(payload,ensure_ascii=False),config=config)
+        result, actual_model, model_replaced = generate_with_legacy_replacement(
+            client.models,
+            model=secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite",
+            contents=json.dumps(payload, ensure_ascii=False),
+            config=config,
+        )
+        # Diagnostic metadata contains only the public model ID, not secrets.
+        meta["model_used"] = actual_model
+        meta["model_replaced"] = model_replaced
         answer, extracted=_extract_response((result.text or '').strip(),student_step,pedagogy_state.get('stage', 'exploring'))
         raw=json.loads((result.text or '').strip()) if result.text else {}
         previous_assistant=[m.get('text','') for m in messages[-12:] if m.get('role')=='assistant']

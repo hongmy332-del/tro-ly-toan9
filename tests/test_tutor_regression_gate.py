@@ -119,6 +119,48 @@ class TutorRegressionGate(unittest.TestCase):
         self.assertFalse(meta["session_closed"])
         self.assert_relevant(reply)
 
+    def test_gemini_legacy_404_automatically_retries_and_uses_ai(self):
+        import json
+        calls=[]
+        module_map=fake_gemini_failure()
+        module=module_map["google.genai"]
+
+        class LegacyNotFound(Exception):
+            code=404
+
+        class FakeClient:
+            def __init__(self, **kwargs):
+                self.models=types.SimpleNamespace(generate_content=self.generate_content)
+
+            @staticmethod
+            def generate_content(**kwargs):
+                calls.append(kwargs["model"])
+                if kwargs["model"] == "gemini-2.5-flash":
+                    raise LegacyNotFound("model removed")
+                return types.SimpleNamespace(text=json.dumps({
+                    "reply": "Em đã sửa phép tính. Em thử giải thích tại sao OH vuông góc với dây AB?",
+                    "evidence_quote": "",
+                    "needs_work": "Giải thích điều kiện tam giác vuông",
+                    "misconception": "",
+                    "ready_to_check": False,
+                }, ensure_ascii=False))
+
+        module.Client=FakeClient
+        with patch.dict(sys.modules,module_map), (
+            patch("circle_tutor.ai_is_enabled",return_value=True)
+        ), patch("circle_tutor.secret_value",side_effect=lambda key: {
+            "GEMINI_MODEL":"gemini-2.5-flash",
+            "GEMINI_API_KEY":"TEST_ONLY",
+        }.get(key,"")):
+            reply,source,meta=tutor(REPAIR,WRONG,use_ai=True)
+        self.assertEqual(calls,["gemini-2.5-flash","gemini-3.5-flash-lite"])
+        self.assertTrue(meta["ai_used"])
+        self.assertFalse(meta["api_error"])
+        self.assertTrue(meta["model_replaced"])
+        self.assertEqual(meta["model_used"],"gemini-3.5-flash-lite")
+        self.assertIn("Gia sư AI Gemini",source)
+        self.assertIn("vuông góc",reply.lower())
+
     def test_gemini_api_failure_has_contextual_fallback(self):
         with patch.dict(sys.modules, fake_gemini_failure()), (
             patch("circle_tutor.ai_is_enabled", return_value=True)
