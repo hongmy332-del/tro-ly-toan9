@@ -1264,9 +1264,11 @@ def circle_topic_tutor():
             
             ped = (meta.get("learning") or {}).get("pedagogy_state", {})
             
+            # A mathematically verified completion must not retain a stale
+            # "exploring" indicator from the earlier pedagogical classifier.
             st.session_state["t1t3_stage"] = (
-                ped.get("stage", "missing")
-                if isinstance(ped, dict) else "missing"
+                "concluded" if bool(meta.get("lesson_completed")) else
+                (ped.get("stage", "missing") if isinstance(ped, dict) else "missing")
             )
 
             st.session_state["v53_debug"] = (

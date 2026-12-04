@@ -126,6 +126,8 @@ class SharedPedagogyTests(unittest.TestCase):
                 problem,correction,"b13",history,turn=2,use_ai=True
             )
         self.assertTrue(meta["lesson_completed"],reply)
+        # UI uses the completion flag as the authoritative status even
+        # when the early stage classifier still labels the turn exploring.
         self.assertTrue(meta["session_closed"],reply)
         self.assertIn("Xác nhận hoàn thành B13",source)
 
