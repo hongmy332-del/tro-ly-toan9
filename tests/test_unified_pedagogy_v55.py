@@ -107,6 +107,28 @@ class SharedPedagogyTests(unittest.TestCase):
                 self.assertIsNotNone(question)
                 self.assertNotIn("em hãy chỉ ra bán kính",question[0].lower())
 
+    def test_b13_corrected_answer_closes_even_with_gemini_enabled(self):
+        from unittest.mock import patch
+        problem=("Cho đường tròn (O; 5 cm) và điểm M sao cho OM = 3 cm. "
+                 "Xác định vị trí của điểm M đối với đường tròn (O).")
+        correction=("Em đã hiểu. Vì OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+                    "nên điểm M nằm trong đường tròn (O), không phải nằm ngoài. "
+                    "Em đã sửa lại kết luận của mình.")
+        prior=("Em thấy OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+               "nên em nghĩ điểm M nằm ngoài đường tròn (O).")
+        history=[
+            {"role":"student","text":prior},
+            {"role":"assistant","text":"Em thử kiểm tra lại kết luận của mình?"},
+            {"role":"student","text":correction},
+        ]
+        with patch("circle_tutor.ai_is_enabled", return_value=True):
+            reply,source,meta=ask_tutor(
+                problem,correction,"b13",history,turn=2,use_ai=True
+            )
+        self.assertTrue(meta["lesson_completed"],reply)
+        self.assertTrue(meta["session_closed"],reply)
+        self.assertIn("Xác nhận hoàn thành B13",source)
+
     def test_repeated_fallback_is_not_identical(self):
         lid, problem, _, _ = CASES[2]
         previous = [{"role":"assistant","text":"Em hãy tìm bán kính và số đo góc ở tâm của hình quạt."}]

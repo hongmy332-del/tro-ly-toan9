@@ -993,6 +993,22 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             pedagogy_state["conclusion_verified"] = True
             return final_reply, "Xác nhận hoàn thành B14 · kiểm chứng toán học", meta
 
+    # When a B13 learner has now presented a complete, checked
+    # explanation (including natural-language comparison), acknowledge it
+    # without routing through Gemini or asking the same comparison again.
+    # This checker verifies the CURRENT step, not uncorrected historical text.
+    if lesson_id == "b13":
+        checked_b13 = verify_lesson_completion("b13", problem, student_step, messages)
+        if checked_b13 is not None and checked_b13[1]:
+            meta["lesson_completed"] = True
+            meta["session_closed"] = True
+            meta["diagnostic"] = "B13: đã kiểm chứng số liệu, phép so sánh và kết luận"
+            meta["support_level"] = "Hoàn thành B13 · đã kiểm chứng"
+            plan["lesson_completed"] = True
+            plan["session_closed"] = True
+            pedagogy_state["conclusion_verified"] = True
+            return checked_b13[0], "Xác nhận hoàn thành B13 · kiểm chứng toán học", meta
+
     # Explicit lesson-end intent is separate from the T1–T3 tutoring stages.
     # Never turn a student's claim of success into an unverified grade.
     if finish_requested(student_step):
