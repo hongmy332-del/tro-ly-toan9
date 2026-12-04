@@ -71,3 +71,30 @@ jobs:
       - name: Kiem thu co che chung V5.5 ca 5 bai
         run: |
           python -m unittest discover -s tests -p 'test_unified_pedagogy_v55.py' -v
+
+      - name: Cai dat thu vien de kiem tra khoi dong Streamlit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Kiem tra khoi dong Streamlit V5.5
+        run: |
+          set -eu
+          streamlit run streamlit_app.py --server.headless true --server.port 8501 --server.address 127.0.0.1 > /tmp/streamlit-v55.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          healthy=0
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent --show-error http://127.0.0.1:8501/_stcore/health > /dev/null 2>&1; then
+              healthy=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" -ne 1 ]; then
+            cat /tmp/streamlit-v55.log
+            exit 1
+          fi
+          curl --fail --silent --show-error -o /tmp/streamlit-homepage.html http://127.0.0.1:8501/
+          test -s /tmp/streamlit-homepage.html
+          echo "Streamlit server health and homepage: OK"
