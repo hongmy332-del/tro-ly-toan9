@@ -1,15 +1,14 @@
 """Show a short, read-only deployment revision for troubleshooting.
 
-The revision is taken from the checked-out Git commit. Secrets, API keys,
+The revision is refreshed from the checked-out Git commit each time the UI renders.
+This intentionally avoids a stale cached commit after Streamlit hot-deploy. Secrets, API keys,
 student data and full server paths are never displayed.
 """
-from functools import lru_cache
 from pathlib import Path
 import re
 import subprocess
 
 
-@lru_cache(maxsize=1)
 def deployed_revision() -> str:
     try:
         result = subprocess.run(
