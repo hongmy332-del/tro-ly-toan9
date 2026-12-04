@@ -126,6 +126,65 @@ def _near(a: str, b: str) -> bool:
     return bool(x and y and SequenceMatcher(None, x, y).ratio() >= 0.79)
 
 
+
+def diagnose_task_mismatch(problem: str, step: str, lesson: str | None) -> str | None:
+    """Check explicit student conclusions against verified task givens.
+
+    This shared dispatch mechanism is NOT a mathematical proof checker.
+    Checkers can be registered by task type without changing tutor flow.
+    """
+    task = detect_task(problem, lesson)
+    if task is None:
+        return None
+    checkers = {"point_position": _point_position_mismatch}
+    checker = checkers.get(task[0])
+    return checker(problem, step) if checker is not None else None
+
+
+def _point_position_mismatch(problem: str, step: str) -> str | None:
+    """B13: for one circle and a given OM, guide a contrary point claim."""
+    number = r"(\d+(?:[.,]\d+)?)"
+    radii = re.findall(r"\(\s*O\s*;\s*" + number + r"\s*cm\s*\)", problem, flags=re.I)
+    distances = re.findall(r"\bOM\s*=\s*" + number + r"\s*cm\b", problem, flags=re.I)
+    if len(radii) != 1 or len(distances) != 1:
+        return None
+    radius, distance = (Decimal(x.replace(",", ".")) for x in (radii[0], distances[0]))
+    if radius <= 0 or distance < 0:
+        return None
+    for symbol, correct in (("OM", distance), ("R", radius)):
+        student_values = re.findall(
+            r"(?<![A-Za-z])" + symbol + r"\s*=\s*" + number,
+            step, flags=re.I,
+        )
+        if any(Decimal(v.replace(",", ".")) != correct for v in student_values):
+            return ("Em hãy đối chiếu lại số liệu OM và R với đề bài trước "
+                    "khi kết luận vị trí điểm M nhé?")
+    n = normalize(step)
+    locations = re.findall(
+        r"\b(?:diem\s+)?m\s+(?:nam\s+)?(?:ben\s+)?"
+        r"(trong|ngoai|tren|thuoc)\s+duong\s+tron\b", n
+    )
+    if not locations:
+        return None
+    expected = ("trong" if distance < radius else
+                "ngoai" if distance > radius else "tren")
+    allowed = {"trong": {"trong"}, "ngoai": {"ngoai"},
+               "tren": {"tren", "thuoc"}}[expected]
+    if all(loc in allowed for loc in locations):
+        return None
+    if distance < radius:
+        condition = "OM nhỏ hơn bán kính R"
+    elif distance > radius:
+        condition = "OM lớn hơn bán kính R"
+    else:
+        condition = "OM bằng bán kính R"
+    return (
+        "Em đã nêu kết luận về vị trí M, nhưng cần kiểm tra lại với dữ kiện. "
+        f"Khi {condition}, em thử hình dung điểm M nằm ở đâu so với "
+        "đường tròn? Em có muốn sửa lại kết luận của mình không?"
+    )
+
+
 def scaffold(problem: str, step: str, lesson: str | None,
              messages: Sequence[Mapping] | None, level: int = 1,
              phase: str = "S1") -> tuple[str, str] | None:
@@ -141,11 +200,31 @@ def scaffold(problem: str, step: str, lesson: str | None,
         and isinstance(m.get("text"),str)
     ]
     combined=" ".join(old_student)
-    if "chua hieu" in n or "khong biet" in n or "em chiu" in n:
+    raw_student=" ".join(
+        m.get("text", "") for m in (messages or [])
+        if isinstance(m, Mapping) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    )
+    if step.strip() not in raw_student:
+        raw_student = (raw_student + " " + step).strip()
+    # Normalized text loses operators. Read raw evidence so a student
+    # who already states R/OM is not asked to extract these givens again.
+    has_given_numbers=bool(re.search(
+        r"(?<![a-z])(?:OM|R|AB|AH|OH|OA|OB|OO['’′]?|h|d)\s*=\s*\d",
+        raw_student, flags=re.I,
+    ))
+    has_reasoning=any(x in n for x in
+                      ("vi ", "suy ra", "do do", "vay ", "nen ", "nho hon", "lon hon"))
+    has_claim=any(x in n for x in
+                  ("nam trong", "nam ngoai", "thuoc duong tron",
+                   "tiep tuyen", "tiep xuc", "cat nhau", "ket luan"))
+    if ("chua hieu" in n or "khong biet" in n or "em chiu" in n) and not has_given_numbers:
         preferred=identify if level <= 1 else reason
-    elif any(x in n for x in ("vi ", "suy ra", "do do", "vay ", "theo dinh ly")):
+    elif has_claim or has_reasoning:
         preferred=verify
-    elif any(x in combined for x in ("=", "<", ">", "vuong goc", "dien tich", "chu vi", "tiep xuc")):
+    elif has_given_numbers or any(x in raw_student for x in ("=", "<", ">")):
+        preferred=reason
+    elif any(x in combined for x in ("vuong goc", "dien tich", "chu vi")):
         preferred=reason
     else:
         preferred=identify

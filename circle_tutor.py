@@ -24,7 +24,7 @@ from pedagogical_controller import (
     finish_conditioned_on_correctness,
 )
 from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
-from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic
+from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose_task_mismatch
 
   
 
@@ -1046,6 +1046,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["fallback_reason"] = "v55_numeric_equality"
         meta["support_level"] = "V5.5 · kiểm chứng phép tính"
         return generic_error, "Kiểm chứng phép tính · dùng chung Chương V", meta
+
+    # Shared checked inconsistency gate before Gemini / fallback.
+    # Unlike a completion check, this only selects a targeted question.
+    task_mismatch = diagnose_task_mismatch(problem, student_step, lesson_id)
+    if task_mismatch is not None:
+        meta["diagnostic"] = "Kết luận mâu thuẫn với dữ kiện đề toán"
+        meta["fallback_reason"] = "v55_task_mismatch"
+        meta["support_level"] = "V5.5 · kiểm chứng lập luận"
+        return task_mismatch, "Kiểm chứng lập luận · dùng chung Chương V", meta
 
     # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
     # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
