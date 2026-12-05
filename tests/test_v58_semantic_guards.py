@@ -4,7 +4,18 @@ Không gọi Gemini thật; mọi đánh giá đều là mức gợi mở/kiểm
 """
 import unittest
 from circle_tutor import ask_tutor
-from tests.test_15_core_t1t3_v58 import CASES
+# Dữ kiện kiểm thử được tự biên soạn theo phạm vi từng bài Chương V.
+CASES = {
+    "b13": {"problem": "Cho đường tròn (O; 5 cm), điểm M có OM = 3 cm. Xác định vị trí của M."},
+    "b14": {"problem": "Cho đường tròn (O; 10 cm), dây AB = 16 cm. Gọi H là trung điểm dây AB. Tính OH."},
+    "b15": {"problem": "Cho hình quạt tròn bán kính 6 cm, góc ở tâm 90 độ. Tính diện tích hình quạt."},
+    "b16": {"problem": "Cho đường tròn (O; 5 cm), đường thẳng a cách O 3 cm. Xác định vị trí tương đối."},
+    "b17": {"problem": "Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), OO' = 7 cm. Xác định vị trí tương đối."},
+}
+CASES["b17"]["claim"] = (
+    "Em kết luận hai đường tròn cắt nhau tại hai điểm. "
+    "Em chưa so sánh tổng và hiệu bán kính, nhờ kiểm tra."
+)
 
 
 def question(lid, step):
