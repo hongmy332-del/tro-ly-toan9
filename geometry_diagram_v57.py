@@ -4,7 +4,8 @@ Only explicit and validated construction patterns produce a figure.
 A diagram illustrates GIVEN information, not mathematical proof.
 """
 from __future__ import annotations
-from math import sqrt
+from math import sqrt, isfinite
+import re
 from circle_curriculum import normalize
 
 CHORD_TANGENT_STEPS=(
@@ -26,6 +27,25 @@ TANGENT_STEPS=(
  "Vẽ tiếp tuyến a tại A theo giả thiết.",
 )
 
+def _number(problem: str, symbol: str) -> float | None:
+    """Read one explicit, nonconflicting quantity. No numerical guessing."""
+    terms=re.findall(r"(?<![A-Za-z])"+re.escape(symbol)+
+                     r"\s*=\s*(\d+(?:[.,]\d+)?)",problem)
+    if not terms and symbol=="R":
+        terms=re.findall(r"\(\s*O\s*;\s*(\d+(?:[.,]\d+)?)\s*cm\s*\)",problem)
+    if not terms:
+        return None
+    try:
+        v=[float(x.replace(",",".")) for x in terms]
+    except ValueError:
+        return None
+    if any(not isfinite(x) or abs(x)>10000 for x in v):
+        return None
+    if any(abs(x-v[0])>1e-8 for x in v):
+        return None
+    return v[0]
+
+
 def match_diagram(problem: str, related_lessons=None) -> dict | None:
     n=normalize(problem)
     related=set(related_lessons or ())
@@ -35,6 +55,30 @@ def match_diagram(problem: str, related_lessons=None) -> dict | None:
         ("i la trung diem" in n or "goi i la trung diem" in n)):
         return {"kind":"pq","title":"Dây PQ và tiếp tuyến tại P",
                 "steps":CHORD_TANGENT_STEPS,"exact_given":True}
+    if "b17" in related and "hai duong tron" in n:
+        R,r,d=(_number(problem,k) for k in ("R","r","d"))
+        if R is not None and r is not None and d is not None and R>0 and r>0 and d>=0:
+            return {"kind":"two_circles","title":"Hai đường tròn từ R, r, d",
+                    "steps":("Vẽ đường tròn tâm O bán kính R.",
+                             "Đặt O′ sao cho OO′ = d.",
+                             "Vẽ đường tròn tâm O′ bán kính r."),
+                    "R":R,"r":r,"d":d,"exact_given":True}
+    if "b15" in related and "vanh khuyen" in n:
+        R,r=_number(problem,"R"),_number(problem,"r")
+        if R is not None and r is not None and R>r>0:
+            return {"kind":"annulus","title":"Hình vành khuyên R, r",
+                    "steps":("Vẽ đường tròn tâm O bán kính R.",
+                             "Vẽ đường tròn đồng tâm có bán kính r.",
+                             "Quan sát phần giữa hai đường tròn."),
+                    "R":R,"r":r,"exact_given":True}
+    if "b13" in related and "duong tron" in n and "diem m" in n:
+        R,om=_number(problem,"R"),_number(problem,"OM")
+        if R is not None and om is not None and R>0 and om>=0:
+            return {"kind":"point_circle","title":"Điểm M so với đường tròn (O)",
+                    "steps":("Vẽ đường tròn tâm O bán kính R.",
+                             "Đặt M với khoảng cách OM đúng dữ kiện.",
+                             "So sánh OM với R, không suy đoán bằng mắt."),
+                    "R":R,"om":om,"exact_given":True}
     if "b14" in related and ("day ab" in n or "day cung ab" in n):
         mid=any(x in n for x in ("h la trung diem","goi h la trung diem"))
         return {"kind":"ab_mid" if mid else "ab",
