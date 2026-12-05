@@ -14,6 +14,7 @@ from b14_misconception_v55 import student_assumes_unproved_right_angle, guided_p
 from b15_misconception_v55 import annulus_formula_misconception, guided_annulus_check
 from b15_arc_misconception_v55 import arc_length_error, guided_arc_check
 from b15_sector_misconception_v55 import sector_area_error, guided_sector_check
+from b16_line_circle_v55 import line_circle_error, guided_line_circle_check
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -27,6 +28,8 @@ AUDIT_FLAGS = frozenset({
     "b15_student_wrong_annulus_formula", "b15_guidance_needs_review",
     "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
     "b15_student_sector_full_circle",
+    "b16_student_distance_less", "b16_student_distance_equal",
+    "b16_student_distance_greater", "b16_guidance_needs_review",
 })
 
 
@@ -38,13 +41,17 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
                 "b14_student_error": "not_applicable",
                 "b14_teaching_response": "not_applicable",
                 "b15_student_error": "not_applicable",
-                "b15_teaching_response": "not_applicable"}
+                "b15_teaching_response": "not_applicable",
+                "b16_student_error": "not_applicable",
+                "b16_teaching_response": "not_applicable"}
     if not isinstance(reply, str) or not reply.strip():
         return {"status": "not_evaluated", "flags": [], "scope": "limited_rules",
                 "b14_student_error": "not_applicable",
                 "b14_teaching_response": "not_applicable",
                 "b15_student_error": "not_applicable",
-                "b15_teaching_response": "not_applicable"}
+                "b15_teaching_response": "not_applicable",
+                "b16_student_error": "not_applicable",
+                "b16_teaching_response": "not_applicable"}
     flags: set[str] = set()
     n = normalize(reply)
     if reply.count("?") > 2:
@@ -145,8 +152,30 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
                 b15_teaching_response = "needs_review"
                 flags.add("b15_guidance_needs_review")
 
+    b16_student_error = "not_applicable"
+    b16_teaching_response = "not_applicable"
+    if lesson == "b16":
+        b16_error = line_circle_error(problem, student_step, lesson)
+        if b16_error is not None:
+            b16_student_error = b16_error
+            b16_flag = {
+                "distance_less_wrong_position": "b16_student_distance_less",
+                "distance_equal_wrong_position": "b16_student_distance_equal",
+                "distance_greater_wrong_position": "b16_student_distance_greater",
+            }[b16_error]
+            flags.add(b16_flag)
+            if (meta or {}).get("b16_correction") == "deterministic_scaffold" and (
+                guided_line_circle_check(reply, b16_error)
+            ):
+                b16_teaching_response = "scaffold_rule_passed"
+            else:
+                b16_teaching_response = "needs_review"
+                flags.add("b16_guidance_needs_review")
+
     items = sorted(flags & AUDIT_FLAGS)
-    if b15_teaching_response == "scaffold_rule_passed":
+    if b16_teaching_response == "scaffold_rule_passed":
+        status = "guard_intervened"
+    elif b15_teaching_response == "scaffold_rule_passed":
         status = "guard_intervened"
     elif b14_teaching_response == "scaffold_rule_passed":
         status = "guard_intervened"
@@ -162,4 +191,6 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
         "b14_teaching_response": b14_teaching_response,
         "b15_student_error": b15_student_error,
         "b15_teaching_response": b15_teaching_response,
+        "b16_student_error": b16_student_error,
+        "b16_teaching_response": b16_teaching_response,
     }

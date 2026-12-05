@@ -30,6 +30,7 @@ from b14_misconception_v55 import student_assumes_unproved_right_angle, correcti
 from b15_misconception_v55 import annulus_formula_misconception, correction_hint as b15_correction_hint
 from b15_arc_misconception_v55 import arc_length_error, arc_correction_hint
 from b15_sector_misconception_v55 import sector_area_error, sector_correction_hint
+from b16_line_circle_v55 import line_circle_error, line_circle_hint
 
   
 
@@ -1147,6 +1148,23 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["b15_correction"] = "deterministic_scaffold"
         return (sector_correction_hint(),
                 "Kiểm chứng sai lầm B15 · gợi mở diện tích hình quạt", meta)
+
+    # B16: a wrong conclusion about line–circle position for verified
+    # numeric d and R is corrected by one question, not a full solution.
+    if lesson_id == "b16":
+        b16_error = line_circle_error(problem, student_step, lesson_id)
+        if b16_error is not None:
+            meta["diagnostic"] = "B16: sai vị trí tương đối khi so sánh khoảng cách và bán kính"
+            meta["fallback_reason"] = {
+                "distance_less_wrong_position": "b16_student_distance_less",
+                "distance_equal_wrong_position": "b16_student_distance_equal",
+                "distance_greater_wrong_position": "b16_student_distance_greater",
+            }[b16_error]
+            meta["support_level"] = "B16 · kiểm chứng vị trí đường thẳng và đường tròn"
+            meta["b16_misconception"] = b16_error
+            meta["b16_correction"] = "deterministic_scaffold"
+            return (line_circle_hint(b16_error),
+                    "Kiểm chứng sai lầm B16 · gợi mở số điểm chung", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.

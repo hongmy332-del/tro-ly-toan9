@@ -72,7 +72,8 @@ class AuditTests(unittest.TestCase):
         self.assertNotIn("PRIVATE",blob)
         self.assertEqual(set(a),{"status","flags","scope","b14_student_error",
                                  "b14_teaching_response","b15_student_error",
-                                 "b15_teaching_response"})
+                                 "b15_teaching_response",
+                                 "b16_student_error", "b16_teaching_response"})
 
 
 if __name__ == "__main__":

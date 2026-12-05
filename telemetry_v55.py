@@ -56,6 +56,8 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
                 "b15_student_wrong_annulus_formula", "b15_guidance_needs_review",
                 "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
                 "b15_student_sector_full_circle",
+                "b16_student_distance_less", "b16_student_distance_equal",
+                "b16_student_distance_greater", "b16_guidance_needs_review",
             )
         }),
         "quality_scope": "limited_rules",
@@ -88,6 +90,21 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             ("scaffold_rule_passed", "needs_review", "not_applicable")
             else "not_applicable"
         ),
+        "b16_student_error": (
+            audit.get("b16_student_error")
+            if isinstance(audit, dict)
+            and audit.get("b16_student_error") in (
+                "distance_less_wrong_position", "distance_equal_wrong_position",
+                "distance_greater_wrong_position", "not_applicable"
+            ) else "not_applicable"
+        ),
+        "b16_teaching_response": (
+            audit.get("b16_teaching_response")
+            if isinstance(audit, dict)
+            and audit.get("b16_teaching_response") in (
+                "scaffold_rule_passed", "needs_review", "not_applicable"
+            ) else "not_applicable"
+        ),
     }
 
 
@@ -100,7 +117,8 @@ def upload_event(event, token):
             "reason", "model", "completed", "closed",
             "quality_status", "quality_flags", "quality_scope",
             "b14_student_error", "b14_teaching_response",
-            "b15_student_error", "b15_teaching_response")
+            "b15_student_error", "b15_teaching_response",
+            "b16_student_error", "b16_teaching_response")
     safe = {key: event.get(key) for key in keys}
     body = "V5.5 technical test report (no learner content):\n\n~~~json\n" + (
         json.dumps(safe, ensure_ascii=False, indent=2)) + "\n~~~"
