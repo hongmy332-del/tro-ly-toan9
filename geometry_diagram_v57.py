@@ -158,9 +158,52 @@ def _tangent(stage):
               '<text x="300" y="48" fill="#a26115" font-size="18">a</text>']
     return "".join(s)
 
+def _numeric_drawing(spec,stage):
+    kind=spec["kind"]
+    if kind=="two_circles":
+        R,r,d=spec["R"],spec["r"],spec["d"]
+        xmin,xmax=min(-R,d-r),max(R,d+r)
+        span=max(xmax-xmin,0.001)
+        scale=min(405/span,250/(2*max(R,r)))
+        shift=(490-scale*span)/2-scale*xmin
+        oy=165.0
+        ox,zx=shift,shift+d*scale
+        shapes=[_circle(ox,oy,R*scale),_point(ox,oy,"O",-18,-10)]
+        if stage>=1:
+            if d==0:
+                shapes.append(_point(zx,oy,"O′",8,22))
+            else:
+                shapes.extend((_line(ox,oy,zx,oy,"#64748b",True),
+                               _point(zx,oy,"O′",8,-10)))
+        if stage>=2:
+            shapes.append(_circle(zx,oy,r*scale))
+        return "".join(shapes)
+    if kind=="annulus":
+        R,r=spec["R"],spec["r"]
+        x,y=230.0,165.0
+        scale=120/R
+        shapes=[_circle(x,y,R*scale),_point(x,y,"O",-18,-11)]
+        if stage>=1:
+            shapes.append(_circle(x,y,r*scale))
+        return "".join(shapes)
+    if kind=="point_circle":
+        R,d=spec["R"],spec["om"]
+        ox,oy=160.0,165.0
+        scale=117/max(R,d,0.001)
+        shapes=[_circle(ox,oy,R*scale),_point(ox,oy,"O",-18,-10)]
+        if stage>=1:
+            if d>1e-9:
+                shapes.append(_line(ox,oy,ox+d*scale,oy,"#64748b",True))
+                shapes.append(_point(ox+d*scale,oy,"M"))
+            else:
+                shapes.append(_point(ox,oy,"M",8,24))
+        return "".join(shapes)
+    raise ValueError("Unknown numeric construction")
+
+
 def render_diagram(spec:dict,stage:int|None=None,auxiliary=False)->str:
     kind=spec.get("kind")
-    if kind not in ("pq","ab","ab_mid","tangent"):
+    if kind not in ("pq","ab","ab_mid","tangent","two_circles","annulus","point_circle"):
         raise ValueError("No approved construction")
     steps=spec["steps"]
     if stage is None: stage=len(steps)-1
@@ -168,7 +211,8 @@ def render_diagram(spec:dict,stage:int|None=None,auxiliary=False)->str:
         raise ValueError("Invalid drawing step")
     drawing=(_pq(stage,bool(auxiliary)) if kind=="pq" else
              _ab(stage,kind=="ab_mid") if kind.startswith("ab") else
-             _tangent(stage))
+             _tangent(stage) if kind=="tangent" else
+             _numeric_drawing(spec,stage))
     return ('<!doctype html><html lang="vi"><meta charset="utf-8">'
             '<style>html,body{margin:0;background:#f8fbff}'
             'svg{width:100%;height:auto;display:block}</style>'
