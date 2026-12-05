@@ -841,7 +841,7 @@ def circle_topic_tutor():
         bits.append(f'<div class="v5-phase {css}"><strong>{phase}</strong> · {name}</div>')
     st.markdown('<div class="v5-phases">' + ''.join(bits) + '</div>', unsafe_allow_html=True)
 
-    chat_col, support_col = st.columns([2.15, 1], gap="medium")
+    support_col, chat_col = st.columns([1.05, 2.15], gap="medium")
     incoming_from_chat = None
     quick_message = None
     with chat_col:
