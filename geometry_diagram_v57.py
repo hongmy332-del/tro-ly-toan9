@@ -118,7 +118,10 @@ def match_diagram(problem: str, related_lessons=None) -> dict | None:
         ("i la trung diem" in n or "goi i la trung diem" in n)):
         return {"kind":"pq","title":"Dây PQ và tiếp tuyến tại P",
                 "steps":CHORD_TANGENT_STEPS,"exact_given":True}
-    if "b17" in related and "hai duong tron" in n:
+    # Dựng hình khi chính văn bản đề có đủ ba dữ kiện hai đường tròn.
+    # Không phụ thuộc hoàn toàn vào nhãn bài học của lượt học: phiên đang mở
+    # trước khi nâng cấp có thể thiếu related_lessons mặc dù đề là Bài 17.
+    if "hai duong tron" in n:
         measurements=_two_circle_measurements(problem)
         R,r,d=measurements if measurements else (None,None,None)
         if R is not None and r is not None and d is not None and R>0 and r>0 and d>=0:
