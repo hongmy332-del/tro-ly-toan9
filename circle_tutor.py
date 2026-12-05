@@ -208,37 +208,14 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     ):
         return None
 
+    # Use the conservative parser also used by the validated diagram:
+    # parenthesized radii, R/r notation and contradictory givens are all checked.
+    from geometry_diagram_v57 import _two_circle_measurements
+    measures = _two_circle_measurements(problem)
+    if measures is None:
+        return None
+    R, r, d = measures
     number = r"(\d+(?:[.,]\d+)?)"
-    radius_R = re.findall(r"\bR\s*=\s*" + number + r"\s*cm\b", problem)
-    radius_r = re.findall(r"\br\s*=\s*" + number + r"\s*cm\b", problem)
-    if len(radius_R) == len(radius_r) == 1:
-        radius_values = (radius_R[0], radius_r[0])
-    else:
-        pairs = re.findall(
-            r"bán kính(?: lần lượt)?(?: là| bằng)?\s*" + number +
-            r"\s*cm\s*và\s*" + number + r"\s*cm",
-            problem, flags=re.IGNORECASE,
-        )
-        if len(pairs) != 1:
-            return None
-        radius_values = pairs[0]
-
-    distances = (
-        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", problem)
-        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", problem)
-    )
-    if not distances:
-        return None
-    try:
-        R, r = (float(x.replace(",", ".")) for x in radius_values)
-        d_values = [float(x.replace(",", ".")) for x in distances]
-    except ValueError:
-        return None
-    if R <= 0 or r <= 0 or any(d < 0 for d in d_values):
-        return None
-    d = d_values[0]
-    if any(abs(d - x) > 1e-6 for x in d_values[1:]):
-        return None  # Dữ kiện mâu thuẫn: không tự xác nhận.
 
     student_distances = (
         re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", student_step)
@@ -273,9 +250,9 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
         )
     if relationship == "Cắt nhau":
         return (
-            f"Kết luận tiếp xúc ngoài chưa đúng. Vì |R-r| = {abs(R-r):g} cm "
-            f"< OO' = {d:g} cm < R + r = {R+r:g} cm, hai đường tròn "
-            "cắt nhau tại hai điểm phân biệt, không phải tiếp xúc ngoài."
+            "Kết luận tiếp xúc ngoài chưa phù hợp với đề: điều kiện tiếp xúc "
+            "ngoài đòi hỏi d = R + r, nhưng hai giá trị này không bằng nhau. "
+            "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
         )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
