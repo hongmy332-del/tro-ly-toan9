@@ -1,0 +1,421 @@
+{
+  "schema": "open_chapter_v_knowledge_v56_v1",
+  "scope": "Bài 13–17, Chương V Toán 9 KNTT",
+  "notes": "20 knowledge units adapted from existing teacher-curated curriculum. Not verbatim SGK. 40 example exercises are separate; items can be expanded via this JSON without editing Python.",
+  "items": [
+    {
+      "id": "b13-k1",
+      "lesson": "b13",
+      "title": "Nhận diện",
+      "content": "Đường tròn (O; R) gồm các điểm M sao cho OM = R. Phân biệt đường tròn (đường biên) với hình tròn (cả phần trong).",
+      "keywords": [
+        "đường tròn",
+        "hình tròn",
+        "tâm",
+        "bán kính",
+        "OM=R"
+      ],
+      "check_question": "Em đang xét các điểm cách tâm một khoảng bằng bán kính hay toàn bộ phần bên trong?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b13"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b13-k2",
+      "lesson": "b13",
+      "title": "Vị trí điểm",
+      "content": "Với R > 0: OM < R thì M trong đường tròn; OM = R thì M thuộc đường tròn; OM > R thì M ở ngoài.",
+      "keywords": [
+        "vị trí điểm",
+        "thuộc",
+        "nằm trong",
+        "ở ngoài",
+        "khoảng cách tới tâm",
+        "OM"
+      ],
+      "check_question": "Em đã so sánh khoảng cách từ điểm đang xét đến tâm với bán kính chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b13"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b13-k3",
+      "lesson": "b13",
+      "title": "Bán kính / đường kính",
+      "content": "Đường kính đi qua tâm và có hai đầu thuộc đường tròn; độ dài D = 2R. Mọi bán kính cùng một đường tròn bằng nhau.",
+      "keywords": [
+        "bán kính",
+        "đường kính",
+        "tâm",
+        "hai đầu mút",
+        "2R"
+      ],
+      "check_question": "Em đang dùng bán kính hay đường kính; hai độ dài liên hệ với nhau ra sao?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b13"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b13-k4",
+      "lesson": "b13",
+      "title": "Đối xứng",
+      "content": "O là tâm đối xứng của đường tròn. Mọi đường thẳng đi qua O đều là trục đối xứng của đường tròn.",
+      "keywords": [
+        "tâm đối xứng",
+        "trục đối xứng",
+        "đối xứng",
+        "đường kính"
+      ],
+      "check_question": "Em hãy xác định tâm và trục đối xứng đang xét trước khi suy luận.",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b13"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b14-k1",
+      "lesson": "b14",
+      "title": "Cung / dây",
+      "content": "Dây AB là đoạn thẳng nối hai điểm A, B của đường tròn; cung AB là một phần đường tròn giữa A và B.",
+      "keywords": [
+        "cung",
+        "dây",
+        "cung tròn",
+        "dây cung",
+        "điểm A B"
+      ],
+      "check_question": "Em đang xét đoạn thẳng nối hai điểm trên đường tròn hay một phần đường tròn?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b14"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b14-k2",
+      "lesson": "b14",
+      "title": "Cung – góc ở tâm",
+      "content": "Số đo cung nhỏ AB bằng số đo góc ở tâm AOB chắn cung đó. Hai cung cùng đầu mút có thể là cung nhỏ và cung lớn.",
+      "keywords": [
+        "góc ở tâm",
+        "cung nhỏ",
+        "cung lớn",
+        "số đo cung",
+        "độ",
+        "độ lớn cung"
+      ],
+      "check_question": "Em đang xét cung nhỏ hay cung lớn, và góc ở tâm tương ứng là góc nào?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b14"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b14-k3",
+      "lesson": "b14",
+      "title": "Vận dụng bài tập 5.6 (tr. 90)",
+      "content": "Với bài toán tính khoảng cách từ tâm đến dây, nếu OH vuông góc AB thì học sinh cần lập luận vì sao AH = HB (chẳng hạn dùng OA = OB và hai tam giác vuông) trước khi vận dụng Pythagore; SGK Bài 14 không nêu kết quả này như một định lí độc lập.",
+      "keywords": [
+        "trung điểm",
+        "vuông góc",
+        "dây",
+        "khoảng cách từ tâm",
+        "OH",
+        "AH",
+        "HB",
+        "Pythagore"
+      ],
+      "check_question": "Trước khi dùng Pythagore, em đã chứng minh được yếu tố vuông góc cần dùng chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b14"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b14-k4",
+      "lesson": "b14",
+      "title": "Quan hệ dây và đường kính (tr. 87–88)",
+      "content": "Theo định lí được phát biểu trong Bài 14, đường kính là dây cung lớn nhất; không gắn nhãn định lí SGK cho các tính chất dây khác nếu chưa dẫn ra từ kiến thức đã học.",
+      "keywords": [
+        "đường kính",
+        "dây lớn nhất",
+        "dây cung",
+        "dây dài"
+      ],
+      "check_question": "Đề yêu cầu so sánh các dây hay chứng minh một dây là đường kính?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b14"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b15-k1",
+      "lesson": "b15",
+      "title": "Độ dài cung",
+      "content": "Với góc ở tâm n độ (0 ≤ n ≤ 360): l = (n/360)·2πR = πRn/180; đơn vị độ dài.",
+      "keywords": [
+        "độ dài cung",
+        "chiều dài cung",
+        "tính cung",
+        "cung tròn",
+        "chu vi",
+        "cung nhỏ"
+      ],
+      "check_question": "Em đã xác định bán kính và góc ở tâm của cung cần tính chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b15"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b15-k2",
+      "lesson": "b15",
+      "title": "Diện tích hình quạt",
+      "content": "S = (n/360)·πR²; đơn vị diện tích, không nhầm với l.",
+      "keywords": [
+        "diện tích hình quạt",
+        "hình quạt",
+        "quạt tròn",
+        "góc ở tâm"
+      ],
+      "check_question": "Góc ở tâm cho em biết hình quạt chiếm phần nào của hình tròn?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b15"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b15-k3",
+      "lesson": "b15",
+      "title": "Diện tích vành khuyên",
+      "content": "Giữa hai đường tròn đồng tâm bán kính R > r ≥ 0: S = π(R² − r²).",
+      "keywords": [
+        "vành khuyên",
+        "hình vành khuyên",
+        "đồng tâm",
+        "vòng tròn",
+        "R-r"
+      ],
+      "check_question": "Em cần lấy diện tích của phần nào trừ phần nào để được diện tích vành khuyên?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b15"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b15-k4",
+      "lesson": "b15",
+      "title": "Phân biệt đơn vị",
+      "content": "Góc n phải theo độ khi dùng công thức chia 360; độ dài là cm/m, diện tích là cm²/m².",
+      "keywords": [
+        "đơn vị",
+        "cm2",
+        "cm²",
+        "độ dài",
+        "diện tích",
+        "độ"
+      ],
+      "check_question": "Đại lượng cần tìm là độ dài hay diện tích, và đơn vị phải là gì?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b15"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b16-k1",
+      "lesson": "b16",
+      "title": "Ba vị trí",
+      "content": "Gọi d là khoảng cách từ O đến đường thẳng a: d < R ⇒ cắt nhau tại hai điểm; d = R ⇒ tiếp xúc nhau tại một điểm; d > R ⇒ không giao nhau.",
+      "keywords": [
+        "đường thẳng",
+        "vị trí tương đối",
+        "cắt nhau",
+        "không giao nhau",
+        "khoảng cách từ tâm",
+        "số điểm chung",
+        "d=R",
+        "d<R",
+        "d>R"
+      ],
+      "check_question": "Em đã xác định khoảng cách từ tâm đến đường thẳng rồi so sánh với bán kính chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b16"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b16-k2",
+      "lesson": "b16",
+      "title": "Tiếp tuyến",
+      "content": "Nếu đường thẳng a tiếp xúc đường tròn tại A thì OA vuông góc với a. Nếu một đường thẳng đi qua A thuộc đường tròn và vuông góc với bán kính OA tại A, thì đường thẳng ấy là tiếp tuyến.",
+      "keywords": [
+        "tiếp tuyến",
+        "tiếp điểm",
+        "vuông góc",
+        "bán kính",
+        "đi qua A",
+        "tại A",
+        "nhận biết tiếp tuyến"
+      ],
+      "check_question": "Em đã kiểm tra điểm tiếp xúc thuộc đường tròn và đường thẳng vuông góc với bán kính tại đó chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b16"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b16-k3",
+      "lesson": "b16",
+      "title": "Hai tiếp tuyến",
+      "content": "Từ điểm M ngoài (O), nếu MA, MB là hai tiếp tuyến tại A, B thì MA = MB.",
+      "keywords": [
+        "hai tiếp tuyến",
+        "MA",
+        "MB",
+        "cùng xuất phát",
+        "từ điểm M",
+        "độ dài tiếp tuyến"
+      ],
+      "check_question": "Em đã xác minh cả hai đoạn đang xét đều là tiếp tuyến xuất phát từ cùng một điểm chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b16"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b16-k4",
+      "lesson": "b16",
+      "title": "Bài tính toán",
+      "content": "Dựng OH ⟂ a để dùng tam giác vuông. Chỉ áp dụng tính chất sau khi xác nhận chân H và các dữ kiện.",
+      "keywords": [
+        "tam giác vuông",
+        "Pythagore",
+        "dựng OH",
+        "đường cao",
+        "vuông góc",
+        "tính độ dài"
+      ],
+      "check_question": "Để lập tam giác vuông, em đã xác minh điều kiện vuông góc từ giả thiết chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b16"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b17-k1",
+      "lesson": "b17",
+      "title": "Hai đường tròn cắt nhau",
+      "content": "Với R ≥ r > 0, hai đường tròn có hai điểm chung khi |R−r| < d < R+r.",
+      "keywords": [
+        "hai đường tròn",
+        "cắt nhau",
+        "hai điểm chung",
+        "khoảng cách hai tâm",
+        "OO'",
+        "R+r",
+        "R-r"
+      ],
+      "check_question": "Em đã so sánh khoảng cách hai tâm với cả tổng và hiệu hai bán kính chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b17"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b17-k2",
+      "lesson": "b17",
+      "title": "Tiếp xúc ngoài / trong",
+      "content": "Tiếp xúc ngoài khi d = R+r; tiếp xúc trong khi d = |R−r| > 0. Nếu d=0 và R=r, hai đường tròn trùng nhau.",
+      "keywords": [
+        "tiếp xúc ngoài",
+        "tiếp xúc trong",
+        "một điểm chung",
+        "hai đường tròn"
+      ],
+      "check_question": "Em đã kiểm tra khoảng cách hai tâm bằng tổng hay hiệu hai bán kính chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b17"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b17-k3",
+      "lesson": "b17",
+      "title": "Không có điểm chung",
+      "content": "Rời nhau ở ngoài nếu d > R+r; chứa nhau không tiếp xúc khi 0 ≤ d < |R−r|. Trường hợp d=0, R≠r: đồng tâm, không điểm chung.",
+      "keywords": [
+        "không có điểm chung",
+        "không giao nhau",
+        "đồng tâm",
+        "chứa nhau",
+        "rời nhau"
+      ],
+      "check_question": "Em đã xét trường hợp đồng tâm và điều kiện bán kính trước khi kết luận chưa?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b17"
+      },
+      "review_state": "in_repo_teacher_content"
+    },
+    {
+      "id": "b17-k4",
+      "lesson": "b17",
+      "title": "Cách phân loại",
+      "content": "Tính hai mốc |R−r|, R+r, rồi xác định vị trí d trên trục số; nên kiểm tra hình vẽ và số điểm chung.",
+      "keywords": [
+        "vị trí tương đối",
+        "khoảng cách hai tâm",
+        "tổng",
+        "hiệu",
+        "so sánh",
+        "bán kính"
+      ],
+      "check_question": "Em có thể đặt khoảng cách hai tâm giữa hai mốc cần so sánh không?",
+      "source": {
+        "type": "teacher_curated_note",
+        "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
+        "lesson": "b17"
+      },
+      "review_state": "in_repo_teacher_content"
+    }
+  ]
+}

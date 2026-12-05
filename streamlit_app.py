@@ -704,7 +704,7 @@ def teacher_dashboard():
     with tabs[4]:
         st.subheader("Ngân hàng học liệu Chương V – Đường tròn")
         st.info("Kho do giáo viên biên soạn: 5 bài học, 40 bài luyện; giao diện chỉ hiển thị đáp án trong Góc giáo viên. Lưu ý: nếu GitHub công khai thì mã nguồn có chứa đáp án; không dùng các bài này làm bài kiểm tra kín.")
-        st.metric("Số bài luyện tự biên soạn", len(EXERCISES))
+        st.metric("Bài mẫu luyện tập (không giới hạn đề tự nhập)", len(EXERCISES))
         lids = list(LESSONS)
         chosen = st.selectbox("Bài học", lids, format_func=lambda k: LESSONS[k]["title"], key="teacher_lesson")
         for name, value in LESSONS[chosen]["concepts"]:
@@ -740,7 +740,7 @@ def circle_topic_tutor():
     ss = st.session_state.circle_chat
     if not ss:
         st.subheader("Chọn đề toán để bắt đầu")
-        st.caption("Nhập hoặc chụp đề, chọn bài trong kho; trong cuộc học còn có thể gửi ảnh bài làm, dùng hình động, bàn phím Toán và ghi âm tiếng Việt.")
+        st.caption("Học liệu mở Chương V (thử nghiệm V5.6): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         col1, col2 = st.columns([2, 1])
         with col1:
             code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)

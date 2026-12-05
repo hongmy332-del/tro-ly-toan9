@@ -202,7 +202,8 @@ def retrieve(problem: str, lesson_id: str | None, limit: int = 3) -> list[dict]:
 def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
     """Chỉ kiến thức nền, lỗi điển hình và câu gợi ý; KHÔNG gửi đáp án bài mẫu vào prompt học sinh."""
     lesson = LESSONS.get(lesson_id)
-    examples = retrieve(problem, lesson_id, limit=3)
+    from open_curriculum_v56 import retrieve_open_knowledge
+    matched_knowledge = retrieve_open_knowledge(problem, lesson_id, limit=3)
     return {
         "lesson": lesson_id or "chưa xác định chắc chắn",
         "title": lesson["title"] if lesson else "Chương V – Đường tròn",
@@ -216,5 +217,15 @@ def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
                           "hai tam giác vuông trước khi dùng AH = AB/2; không coi đó "
                           "là một định lí độc lập được SGK Bài 14 nêu."),
         "mistakes": lesson["misconceptions"] if lesson else [],
-        "reference_questions": [{"type": e["title"], "hint_1": e["hints"][0], "hint_2": e["hints"][1]} for e in examples],
+        # Open Chapter V concept retrieval does not depend on EXERCISES.
+        # 40 examples are only an optional student practice bank.
+        "knowledge_mode": "open_chapter_v_v56_pilot",
+        "knowledge_match_scope": "keywords_not_proof",
+        "matched_knowledge": matched_knowledge,
+        "knowledge_match_uncertain": not bool(matched_knowledge),
+        "reference_questions": [
+            {"type": k["type"], "hint_1": k["check_question"]}
+            for k in matched_knowledge
+        ],
+        "source_policy": "Teacher-curated in-repo notes; check SGK wording before claiming an official theorem.",
     }
