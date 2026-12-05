@@ -28,6 +28,7 @@ from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
 from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose_task_mismatch
 from b14_misconception_v55 import student_assumes_unproved_right_angle, correction_hint
 from b15_misconception_v55 import annulus_formula_misconception, correction_hint as b15_correction_hint
+from b15_arc_misconception_v55 import arc_length_error, arc_correction_hint
 
   
 
@@ -1116,6 +1117,22 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["b15_misconception"] = "annulus_radius_difference_squared"
         meta["b15_correction"] = "deterministic_scaffold"
         return b15_correction_hint(), "Kiểm chứng sai lầm B15 · gợi mở công thức", meta
+
+    # B15 partial arc length: discriminate area-versus-length and forgetting
+    # the angular fraction. These checks precede Gemini and numeric fallback.
+    if lesson_id == "b15":
+        arc_error = arc_length_error(problem, student_step, lesson_id)
+        if arc_error is not None:
+            meta["diagnostic"] = "B15: nhận diện sai lầm về độ dài cung tròn"
+            meta["fallback_reason"] = (
+                "b15_student_arc_area_formula" if arc_error == "arc_area_as_length"
+                else "b15_student_arc_missing_fraction"
+            )
+            meta["support_level"] = "B15 · kiểm chứng công thức độ dài cung"
+            meta["b15_misconception"] = arc_error
+            meta["b15_correction"] = "deterministic_scaffold"
+            return (arc_correction_hint(arc_error),
+                    "Kiểm chứng sai lầm B15 · gợi mở độ dài cung", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.

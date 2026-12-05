@@ -12,6 +12,7 @@ import re
 from circle_curriculum import normalize
 from b14_misconception_v55 import student_assumes_unproved_right_angle, guided_proof_check
 from b15_misconception_v55 import annulus_formula_misconception, guided_annulus_check
+from b15_arc_misconception_v55 import arc_length_error, guided_arc_check
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -23,6 +24,7 @@ AUDIT_FLAGS = frozenset({
     "b14_blocked_ai_reply", "b14_student_unproved_right",
     "b14_guidance_needs_review",
     "b15_student_wrong_annulus_formula", "b15_guidance_needs_review",
+    "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
 })
 
 
@@ -108,6 +110,25 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
         else:
             b15_teaching_response = "needs_review"
             flags.add("b15_guidance_needs_review")
+
+    # Only one narrow B15 misconception can be attributed to the turn.
+    # Reject a plausible-looking reply if its scaffold has not passed the
+    # corresponding rule's rubric.
+    if lesson == "b15" and b15_student_error == "not_applicable":
+        arc_error = arc_length_error(problem, student_step, lesson)
+        if arc_error is not None:
+            b15_student_error = arc_error
+            if arc_error == "arc_area_as_length":
+                flags.add("b15_student_arc_area_formula")
+            else:
+                flags.add("b15_student_arc_missing_fraction")
+            if (meta or {}).get("b15_correction") == "deterministic_scaffold" and (
+                guided_arc_check(reply, arc_error)
+            ):
+                b15_teaching_response = "scaffold_rule_passed"
+            else:
+                b15_teaching_response = "needs_review"
+                flags.add("b15_guidance_needs_review")
 
     items = sorted(flags & AUDIT_FLAGS)
     if b15_teaching_response == "scaffold_rule_passed":
