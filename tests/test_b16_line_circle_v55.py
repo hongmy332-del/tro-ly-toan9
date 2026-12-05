@@ -41,6 +41,23 @@ class B16LineCircleTests(unittest.TestCase):
             with self.subTest(case=expected):
                 self.assertEqual(line_circle_error(p,s,"b16"),expected)
 
+    def test_negated_intersection_is_explicit_disjoint_claim(self):
+        self.assertEqual(line_circle_error(
+            P_LESS,
+            "Em nghĩ đường thẳng a không cắt nhau với đường tròn.",
+            "b16",
+        ), LESS)
+        self.assertEqual(line_circle_error(
+            P_LESS,
+            "Em kết luận a không cắt đường tròn (O).",
+            "b16",
+        ), LESS)
+        self.assertIsNone(line_circle_error(
+            P_GREATER,
+            "Em nghĩ đường thẳng m không cắt đường tròn.",
+            "b16",
+        ))
+
     def test_correct_claims_not_flagged(self):
         for p,s in (
             (P_LESS,C_LESS), (P_EQUAL,C_EQUAL), (P_GREATER,C_GREATER),

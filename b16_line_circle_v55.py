@@ -91,20 +91,26 @@ def _student_claim(step: str) -> str | None:
         return None
 
     alternatives = set()
-    if any(t in n for t in (
+    negative_phrases = (
         "khong co diem chung", "0 diem chung", "khong giao nhau",
         "khong giao diem", "khong cat nhau", "khong cat duong tron",
         "nam ngoai duong tron",
-    )):
+    )
+    if any(t in n for t in negative_phrases):
         alternatives.add("disjoint")
-    if any(t in n for t in (
+    # 'khong cat nhau' necessarily contains 'cat nhau'. Exclude explicit
+    # negated claims from the positive detector before applying it.
+    positive = n
+    for phrase in negative_phrases:
+        positive = positive.replace(phrase, " ")
+    if any(t in positive for t in (
         "tiep tuyen", "tiep xuc", "cham duong tron",
         "chi co 1 diem chung", "co 1 diem chung",
         "duy nhat 1 diem chung", "mot diem chung",
         "1 diem chung",
     )):
         alternatives.add("tangent")
-    if any(t in n for t in (
+    if any(t in positive for t in (
         "cat nhau", "cat duong tron", "cat tai 2 diem",
         "cat o 2 diem", "cat tuyen", "co 2 diem chung",
         "hai diem chung", "2 diem chung",
