@@ -55,6 +55,7 @@ jobs:
           python -m py_compile sgk_2026_alignment_v56.py tests/test_sgk_2026_alignment_v56.py
           python -m py_compile tests/test_20_sgk_cards_v56.py
           python -m py_compile tests/test_end_to_end_interlesson_v56.py
+          python -m py_compile b14_b16_progress_v56.py tests/test_b14_b16_progress_v56.py
           python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
 
       - name: Chay bo kiem thu V5.3
@@ -156,6 +157,10 @@ jobs:
       - name: Kiem thu dau cuoi bai toan lien bai tren Chatbox V5.6
         run: |
           python -m unittest discover -s tests -p 'test_end_to_end_interlesson_v56.py' -v
+
+      - name: Kiem thu B14 B16 tiep noi chung minh theo SGK
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_b16_progress_v56.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

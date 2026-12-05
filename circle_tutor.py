@@ -34,6 +34,7 @@ from b16_line_circle_v55 import line_circle_error, line_circle_hint
 from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
 from b16_two_tangents_v55 import two_tangents_unjustified, two_tangents_hint
 from interlesson_router_v56 import detect_linked_lessons, initial_linked_scaffold
+from b14_b16_progress_v56 import chord_tangent_progress, next_interlesson_question
 from sgk_2026_alignment_v56 import unsafe_sgk_claim, safe_sgk_prompt
 
   
@@ -1213,6 +1214,25 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["fallback_reason"] = "v56_interlesson_start"
             meta["support_level"] = "V5.6 · gợi mở liên bài"
             return (linked_hint, "Gợi mở liên bài · học liệu giáo viên", meta)
+
+    # V5.6 linked B14/B16 proof progress: when the learner has already
+    # exhibited all three congruent sides and claimed OI ⟂ PQ, do not
+    # ask again about the given tangent at P or Q belonging to the circle.
+    # The next question is deliberately one step, not a completed proof.
+    # This does NOT certify the learner's angle argument as complete.
+    interlesson_progress = chord_tangent_progress(
+        problem, student_step, link_route["lessons"], turn
+    )
+    if interlesson_progress is not None:
+        meta["diagnostic"] = "V5.6: học sinh đã nêu chứng minh bằng c.c.c.; tiếp tục kiểm tra MP, MQ"
+        meta["fallback_reason"] = "v56_interlesson_followup"
+        meta["support_level"] = "V5.6 · gợi mở tiếp nối lập luận liên bài"
+        meta["interlesson_progress"] = interlesson_progress
+        return (
+            next_interlesson_question(interlesson_progress),
+            "Kiểm tra tiến trình liên bài · gợi mở tiếp bước",
+            meta,
+        )
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.
