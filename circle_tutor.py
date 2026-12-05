@@ -722,6 +722,23 @@ def _adaptive_b17_response(student_step: str, messages: list[dict], plan:dict, p
     mode = plan['support_mode']
     if phase=='S2':
         return 'Em hãy nêu điều kiện em dùng để kết luận vị trí hai đường tròn. Trong các dữ kiện đề cho, điều kiện nào chứng minh được kết luận ấy?'
+    # T3 là hỗ trợ cách trình bày, KHÔNG quay lại T1/T2 và không viết lời giải hộ.
+    # Các nhánh kiểm chứng số học và kiểm chứng kết luận của ask_tutor
+    # vẫn được ưu tiên trước khi phản hồi gợi mở này được gửi.
+    pedagogy=plan.get('pedagogy_state') or {}
+    if pedagogy.get('stage')=='writing':
+        if 'theo de' in n or 'ta co' in n:
+            if e['has_difference'] and e['has_sum']:
+                return ('Em đã có phần dữ kiện và hai phép tính. Bây giờ em hãy '
+                        'tự viết câu so sánh khoảng cách hai tâm với tổng và '
+                        'hiệu hai bán kính, rồi nêu căn cứ cho kết luận. '
+                        'Em sẽ viết bất đẳng thức đó thế nào?')
+            return ('Em đã bắt đầu trình bày dữ kiện. Em hãy tự viết tiếp '
+                    'phép tính tổng và hiệu hai bán kính, chưa cần ghi kết luận. '
+                    'Em định viết câu tiếp theo như thế nào?')
+        return ('Em muốn chuyển sang trình bày lời giải. Em hãy tự viết '
+                'câu mở đầu nêu rõ bán kính hai đường tròn và khoảng cách '
+                'giữa hai tâm theo giả thiết. Em sẽ bắt đầu bằng câu nào?')
     problem_n=normalize(problem)
     # Ngoại lệ rất quan trọng: cùng tâm (d=0) và bài tìm tham số d không được suy ra tiếp xúc.
     if ('cung tam' in problem_n or 'dong tam' in problem_n or re.search(r'd\s*=\s*0(?:\D|$)',problem.lower())):
