@@ -32,6 +32,7 @@ from b15_arc_misconception_v55 import arc_length_error, arc_correction_hint
 from b15_sector_misconception_v55 import sector_area_error, sector_correction_hint
 from b16_line_circle_v55 import line_circle_error, line_circle_hint
 from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
+from b16_two_tangents_v55 import two_tangents_unjustified, two_tangents_hint
 
   
 
@@ -1180,6 +1181,20 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["b16_correction"] = "deterministic_scaffold"
         return (tangent_point_hint(),
                 "Kiểm chứng sai lầm B16 · gợi mở chứng minh tiếp tuyến", meta)
+
+    # B16: distinguish segments sharing an outside endpoint from two
+    # *verified* tangents. This is an insufficient-premise warning, not
+    # a proof that MA and MB cannot have equal lengths.
+    if lesson_id == "b16" and two_tangents_unjustified(
+        problem, student_step, lesson_id
+    ):
+        meta["diagnostic"] = "B16: dùng tính chất hai tiếp tuyến khi MB chưa xác minh là tiếp tuyến"
+        meta["fallback_reason"] = "b16_student_two_tangents"
+        meta["support_level"] = "B16 · kiểm chứng điều kiện hai tiếp tuyến"
+        meta["b16_misconception"] = "two_tangents_not_verified"
+        meta["b16_correction"] = "deterministic_scaffold"
+        return (two_tangents_hint(),
+                "Kiểm chứng sai lầm B16 · gợi mở hai tiếp tuyến", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.

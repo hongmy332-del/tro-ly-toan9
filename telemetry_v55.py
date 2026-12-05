@@ -58,6 +58,7 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
                 "b15_student_sector_full_circle",
                 "b16_student_distance_less", "b16_student_distance_equal",
                 "b16_student_distance_greater", "b16_student_tangent_point",
+                "b16_student_two_tangents",
                 "b16_guidance_needs_review",
             )
         }),
@@ -97,7 +98,8 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             and audit.get("b16_student_error") in (
                 "distance_less_wrong_position", "distance_equal_wrong_position",
                 "distance_greater_wrong_position",
-                "tangent_point_not_verified", "not_applicable"
+                "tangent_point_not_verified",
+                "two_tangents_not_verified", "not_applicable"
             ) else "not_applicable"
         ),
         "b16_teaching_response": (
