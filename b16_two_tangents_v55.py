@@ -61,6 +61,7 @@ def two_tangents_unjustified(problem: str, step: str,
         return False
     if not any(x in p for x in (
         "b thuoc duong tron", "diem b thuoc duong tron",
+        "b bat ki thuoc duong tron", "b tuy y thuoc duong tron",
         "b nam tren duong tron", "b thuoc o",
         "b nam tren o",
     )):

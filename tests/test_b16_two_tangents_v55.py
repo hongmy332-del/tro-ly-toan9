@@ -41,6 +41,10 @@ class B16TwoTangentsTests(unittest.TestCase):
             "b16",
         ))
 
+    def test_normalized_arbitrary_point_b_not_tangent(self):
+        # Verify the exact B-bat-ki text used in the teacher's trial.
+        self.assertTrue(two_tangents_unjustified(PROBLEM,STEP,"b16"))
+
     def test_valid_two_tangents_not_flagged(self):
         for p in (GOOD_PROBLEM,GOOD_VARIANT):
             with self.subTest(problem=p):
