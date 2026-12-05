@@ -92,7 +92,7 @@ def arc_length_error(problem: str, student_step: str,
     # Area pi*R^2 or pi*6^2 incorrectly treated as arc LENGTH.
     # The radius is cross-checked with the actual given where numeric.
     area_pattern = re.search(
-        r"pi\*?(r|\d+(?:[.,]\d+)?)\^2(?!\w)", m
+        r"pi\*?(r|\d+(?:[.,]\d+)?)\^2(?!\d)", m
     )
     if area_pattern and not fraction_applied:
         base = area_pattern.group(1)
@@ -125,10 +125,10 @@ def arc_length_error(problem: str, student_step: str,
     if not (arc_assigned or claims_whole or "do dai cung" in s):
         return None
 
-    compact_assign = re.search(r"(?:^|[.;])l=([^.;]+)", m)
+    compact_assign = re.search(r"l=([^.;]+)", m)
     if compact_assign:
         expr = compact_assign.group(1)
-        if re.match(r"2\*?pi\*?(?:r|\d+(?:[.,]\d+)?)(?:=|$|cm)", expr):
+        if re.match(r"2\*?pi\*?(?:r|\d+(?:[.,]\d+)?)(?!\^2)", expr):
             return ERROR_FRACTION
         if r is not None:
             numeric = re.match(r"(\d+(?:[.,]\d+)?)\*?pi(?:=|$|cm)", expr)
