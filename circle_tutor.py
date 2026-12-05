@@ -379,7 +379,7 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
         # student has actually supplied its supporting inequalities. Only call
         # the student's reasoning correct if they supplied the numeric chain.
         inequality_pairs = re.findall(
-            r"([^<>\\n.;]{0,80})<([^<>\\n.;]{0,80})<([^<>\\n.;]{0,80})",
+            r"([^<>\n.;]{0,80})<([^<>\n.;]{0,80})<([^<>\n.;]{0,80})",
             student_step,
         )
         has_checked_inequality = False
