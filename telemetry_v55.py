@@ -55,6 +55,7 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
                 "b14_guidance_needs_review",
                 "b15_student_wrong_annulus_formula", "b15_guidance_needs_review",
                 "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
+                "b15_student_sector_full_circle",
             )
         }),
         "quality_scope": "limited_rules",
@@ -76,7 +77,8 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             if isinstance(audit, dict)
             and audit.get("b15_student_error") in
             ("annulus_radius_difference_squared", "arc_area_as_length",
-             "arc_missing_angle_fraction", "not_applicable")
+             "arc_missing_angle_fraction", "sector_full_circle_area",
+             "not_applicable")
             else "not_applicable"
         ),
         "b15_teaching_response": (

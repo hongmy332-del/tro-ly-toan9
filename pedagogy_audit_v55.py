@@ -13,6 +13,7 @@ from circle_curriculum import normalize
 from b14_misconception_v55 import student_assumes_unproved_right_angle, guided_proof_check
 from b15_misconception_v55 import annulus_formula_misconception, guided_annulus_check
 from b15_arc_misconception_v55 import arc_length_error, guided_arc_check
+from b15_sector_misconception_v55 import sector_area_error, guided_sector_check
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -25,6 +26,7 @@ AUDIT_FLAGS = frozenset({
     "b14_guidance_needs_review",
     "b15_student_wrong_annulus_formula", "b15_guidance_needs_review",
     "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
+    "b15_student_sector_full_circle",
 })
 
 
@@ -124,6 +126,19 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
                 flags.add("b15_student_arc_missing_fraction")
             if (meta or {}).get("b15_correction") == "deterministic_scaffold" and (
                 guided_arc_check(reply, arc_error)
+            ):
+                b15_teaching_response = "scaffold_rule_passed"
+            else:
+                b15_teaching_response = "needs_review"
+                flags.add("b15_guidance_needs_review")
+
+    if lesson == "b15" and b15_student_error == "not_applicable":
+        sector_error = sector_area_error(problem, student_step, lesson)
+        if sector_error == "sector_full_circle_area":
+            b15_student_error = sector_error
+            flags.add("b15_student_sector_full_circle")
+            if (meta or {}).get("b15_correction") == "deterministic_scaffold" and (
+                guided_sector_check(reply)
             ):
                 b15_teaching_response = "scaffold_rule_passed"
             else:

@@ -29,6 +29,7 @@ from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose
 from b14_misconception_v55 import student_assumes_unproved_right_angle, correction_hint
 from b15_misconception_v55 import annulus_formula_misconception, correction_hint as b15_correction_hint
 from b15_arc_misconception_v55 import arc_length_error, arc_correction_hint
+from b15_sector_misconception_v55 import sector_area_error, sector_correction_hint
 
   
 
@@ -1133,6 +1134,19 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["b15_correction"] = "deterministic_scaffold"
             return (arc_correction_hint(arc_error),
                     "Kiểm chứng sai lầm B15 · gợi mở độ dài cung", meta)
+
+    # B15: reject whole-circle area presented as proper sector area.
+    # An intermediate whole-circle area must remain a valid student step.
+    if lesson_id == "b15" and sector_area_error(
+        problem, student_step, lesson_id
+    ) is not None:
+        meta["diagnostic"] = "B15: lấy diện tích hình tròn làm diện tích hình quạt"
+        meta["fallback_reason"] = "b15_student_sector_full_circle"
+        meta["support_level"] = "B15 · kiểm chứng diện tích hình quạt"
+        meta["b15_misconception"] = "sector_full_circle_area"
+        meta["b15_correction"] = "deterministic_scaffold"
+        return (sector_correction_hint(),
+                "Kiểm chứng sai lầm B15 · gợi mở diện tích hình quạt", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.
