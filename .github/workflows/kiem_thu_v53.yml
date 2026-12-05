@@ -188,9 +188,33 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_student_ui_t1t3_v58.py' -v
 
+      - name: Kiem thu V5.8 15 tinh huong B13 B17 T1 T3
+        run: |
+          python -m unittest discover -s tests -p 'test_15_core_t1t3_v58.py' -v
+
+      - name: Kiem thu V5.8 phan biet ket luan va chung minh
+        run: |
+          python -m unittest discover -s tests -p 'test_v58_semantic_guards.py' -v
+
+      - name: Kiem thu B14 V5.8 T3 moi luot mot buoc
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_t3_single_step_v58.py' -v
+
+      - name: Kiem thu B13 V5.8 T3 khong ket thuc som
+        run: |
+          python -m unittest discover -s tests -p 'test_b13_t3_no_early_finish_v58.py' -v
+
       - name: Kiem thu V5.7 hinh ve theo gia thiet va tu ve
         run: |
           python -m unittest discover -s tests -p 'test_geometry_diagram_v57.py' -v
+
+      - name: Kiem thu V5.8 hinh quat va duong thang - duong tron
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_b16_diagrams_v58.py' -v
+
+      - name: Kiem thu V5.8 goi mo mot buoc va khong lo ket luan
+        run: |
+          python -m unittest discover -s tests -p 'test_v58_final_pedagogy_polish.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

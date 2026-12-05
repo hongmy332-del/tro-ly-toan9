@@ -39,6 +39,13 @@ class StudentUiT1T3Tests(unittest.TestCase):
         self.assertIn("Tự kiểm chứng", tutor)
         self.assertIn("Bài vận dụng độc lập", tutor)
 
+    def test_sidebar_stage_uses_current_exercise_not_stale_global(self):
+        self.assertIn('stage_now = pedagogy_status.get(', APP)
+        self.assertIn('st.sidebar.info("Trạng thái T1–T3: " + stage_now)', APP)
+        self.assertNotIn(
+            '+ st.session_state.get("t1t3_stage", "chưa có")', APP
+        )
+
     def test_personal_journal_supports_current_topic_session(self):
         journal = APP.split("def personal_log():", 1)[1].split("def access_teacher():", 1)[0]
         self.assertIn('st.session_state.get("circle_chat")', journal)
