@@ -6,7 +6,7 @@
 
 **Phạm vi bảo đảm:** Bản dựng xác định cho đề liên bài Bài 14 + Bài 16 về dây PQ, trung điểm I, tiếp tuyến tại P cắt OI ở M. Mẫu minh họa dây AB và tiếp tuyến tại A chỉ hiển thị khi giả thiết nêu rõ. Đề khác chưa khớp mẫu sẽ nhận thông báo, không dựng hình tưởng tượng.
 
-**Giao diện:** Hội thoại bên trái, hình bên phải. Có hai chế độ "Xem hình theo đề" và "Tập tự vẽ từng bước"; có hướng dẫn dựng hình, tùy chọn đường phụ OP, OQ. MQ là đường cần chứng minh, được vẽ nét đứt; không tự đánh dấu OQ vuông góc MQ.
+**Giao diện:** Đề bài nằm phía trên hình vẽ ở cột bên trái, hội thoại gia sư ở cột bên phải. Trên điện thoại, đề và hình xuất hiện trước cuộc trao đổi. Có hai chế độ "Xem hình theo đề" và "Tập tự vẽ từng bước"; có hướng dẫn dựng hình, tùy chọn đường phụ OP, OQ. MQ là đường cần chứng minh, được vẽ nét đứt; không tự đánh dấu OQ vuông góc MQ.
 
 **Ảnh tự vẽ:** Chỉ gửi đến Google Gemini khi học sinh tải/chụp ảnh và đồng ý. Học sinh phải che thông tin riêng tư. Gemini chỉ mô tả nhãn, các nét quan sát được, phần có thể thiếu/sai và bất định. Phản hồi không được dùng như chứng nhận hình đúng hoặc lời giải đúng. Không gửi dữ liệu ảnh vào GitHub.
 
@@ -16,3 +16,5 @@
 
 
 Mở rộng thí điểm theo số liệu: Bài 13 khi R và OM rõ ràng; Bài 15 vành khuyên khi R>r>0; Bài 17 vị trí hai đường tròn khi đủ R, r, d. Thiếu dữ kiện hoặc có giá trị mâu thuẫn thì không dựng hình tự động.
+
+**Ví dụ dựng theo dữ kiện:** Bài 17 có hai đường tròn (O; 5 cm), (O′; 3 cm), OO′ = 7 cm: hệ thống nhận bán kính và khoảng cách tâm, dựng hình theo tỉ lệ; khi thiếu hoặc mâu thuẫn số liệu thì không dựng hình giả.
