@@ -33,6 +33,7 @@ from b15_sector_misconception_v55 import sector_area_error, sector_correction_hi
 from b16_line_circle_v55 import line_circle_error, line_circle_hint
 from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
 from b16_two_tangents_v55 import two_tangents_unjustified, two_tangents_hint
+from interlesson_router_v56 import detect_linked_lessons
 
   
 
@@ -917,11 +918,13 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     """
     if len(problem.strip()) < 15:
         return 'Em bổ sung dữ kiện và yêu cầu của đề được không?', 'Đề chưa đủ rõ', {'ai_used': False, 'learning':{}}
+    link_route = detect_linked_lessons(
+        problem, lesson_id if lesson_id in LESSONS else "auto")
     if lesson_id not in LESSONS:
-        lesson_id, confidence = guess_lesson(problem)
-        if confidence < 3: lesson_id=None
+        lesson_id = link_route["primary_lesson"]
+        confidence = 50 if lesson_id in LESSONS else 0
     else:
-        confidence=99
+        confidence = 99
     plan=_make_learning_plan(student_step,lesson_id,messages,learner_model,phase,style)     
     plan=apply_v53(
         plan,
@@ -972,7 +975,8 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     fallback=_adaptive_fallback(problem,student_step,lesson_id,messages,plan,basic,phase)
     if geo and "hình học động" in student_step.lower():
         fallback = geometry_next_prompt(geo)
-    meta={'lesson':lesson_id,'diagnostic':plan['needs_work'] or diagnostic,'ai_used':False,
+    meta={'lesson':lesson_id,'linked_lessons':link_route["lessons"],
+          'diagnostic':plan['needs_work'] or diagnostic,'ai_used':False,
           'confidence':confidence,'learning':plan,'hint_level':plan['hint_level'],
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
@@ -1274,6 +1278,10 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'CHUẨN KIẾN THỨC DUY NHẤT: SGK Toán 9 Kết nối tri thức với cuộc sống, Tập 1, Chương V. '
         'Không bịa định nghĩa, định lí hoặc gán nhãn một hệ quả là định lí SGK. '
         'Nếu bài cần chứng minh hệ quả, gợi học sinh lập luận từ các kiến thức SGK đã học. '
+        'Một đề có thể cần kiến thức liên bài: xem danh sách bài liên quan trong nguồn học liệu chỉ là GỢI Ý, '
+        'không tự suy rằng mọi bài đó đều bắt buộc. Kiểm tra giả thiết của từng định lí trước khi áp dụng; '
+        'đối chiếu thứ tự chứng minh theo từng yêu cầu đề, mỗi lượt gợi mở tối đa một bước, không giải thay. '
+        'Nếu nhận diện kiến thức chưa chắc, yêu cầu học sinh/giáo viên xác nhận thay vì bịa liên hệ. '
         'Đặc biệt Bài 14: phải phân biệt H là trung điểm dây AB ĐÃ CHO trong giả thiết và H là trung điểm CẦN chứng minh. ' +
         'Nếu đề đã cho H là trung điểm của AB, không yêu cầu HS chứng minh lại AH=HB. ' +
         'B14: Nếu đang yêu cầu chứng minh OH vuông góc AB từ giả thiết H là trung điểm, '

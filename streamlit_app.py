@@ -16,6 +16,7 @@ import streamlit as st
 
 from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
+from interlesson_router_v56 import detect_linked_lessons
 from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
@@ -741,12 +742,11 @@ def circle_topic_tutor():
     if not ss:
         st.subheader("Chọn đề toán để bắt đầu")
         st.caption("Học liệu mở Chương V (thử nghiệm V5.6): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
-        col1, col2 = st.columns([2, 1])
-        with col1:
-            code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
-        with col2:
-            mode = st.selectbox("Bài học", ["auto"] + list(LESSONS),
-                format_func=lambda x: "Tự nhận diện trong Chương V" if x == "auto" else LESSONS[x]["title"],
+        code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
+        with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
+            mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
+                ["auto"] + list(LESSONS),
+                format_func=lambda x: "Tự nhận diện liên bài (khuyến nghị)" if x == "auto" else LESSONS[x]["title"],
                 key="topic_lesson_choice")
         choose = st.radio(
             "Cách gửi đề toán",
@@ -829,6 +829,18 @@ def circle_topic_tutor():
             else:
                 st.info("Hãy tải/chụp ảnh rồi nhấn **Đọc đề từ ảnh bằng Gemini**. Nếu không đọc được, em có thể chọn Nhập đề bằng chữ.")
                 verified = False
+        # Preview candidates from text/image before starting. Never assert that
+        # all candidate lessons must occur in a correct mathematical solution.
+        routed_preview = detect_linked_lessons(problem or "", mode)
+        if (problem or "").strip() and len(problem.strip()) >= 15:
+            candidates = routed_preview["lessons"]
+            if candidates:
+                st.info("📚 Kiến thức có thể liên quan: " +
+                        " · ".join(LESSONS[lid]["title"] for lid in candidates) +
+                        ". Đây là gợi ý; hệ thống vẫn cần kiểm tra điều kiện áp dụng.")
+            else:
+                st.warning("Chưa xác định chắc chắn kiến thức. Em có thể bổ sung đề/hình; "
+                           "giáo viên có thể chọn bài trong phần Tùy chọn.")
         allow_ai = ai_is_enabled()
         use_ai = st.checkbox("🤖 Thử gia sư AI Gemini (hội thoại thích ứng)", value=False, disabled=not allow_ai,
                              help="Khi bật, đề, tin nhắn và lịch sử gần đây (đã giảm thông tin cá nhân) được gửi cho Google Gemini. Chỉ dùng dữ liệu thử nghiệm đã được phép.")
@@ -858,10 +870,14 @@ def circle_topic_tutor():
             elif len(problem.strip()) < 15:
                 st.warning("Em nhập đề bài đầy đủ hơn một chút nhé.")
             else:
-                lid = chosen["lesson"] if chosen else (mode if mode != "auto" else guess_lesson(problem)[0])
+                linked_route = detect_linked_lessons(
+                    problem, chosen["lesson"] if chosen else mode)
+                lid = linked_route["primary_lesson"]
                 st.session_state.circle_chat = {
                     "id": str(uuid.uuid4()), "student_code": code.strip().upper(), "problem": problem.strip()[:2500],
-                    "selected_lesson": lid, "chosen_exercise": chosen,
+                    "selected_lesson": lid, "related_lessons": linked_route["lessons"],
+                    "relation_status": linked_route["status"],
+                    "chosen_exercise": chosen,
                     "problem_from_image": bool(choose in ("📷 Tải ảnh đề toán", "📸 Chụp ảnh đề toán")),
                     "messages": [{"role":"assistant", "text":"Mình đã nhận đề của em. Trước khi gợi ý, em đã thử cách nào? Em có thể viết một bước, kể cả khi chưa đúng nhé.", "source":"Khởi động S0"}],
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
@@ -886,7 +902,11 @@ def circle_topic_tutor():
 
     # V5.1: tiếp tục giao diện V5.0; hồ sơ hỗ trợ được mở khi cần, không tạo thêm cột.
     lid = ss.get("selected_lesson")
-    title = LESSONS[lid]["title"] if lid in LESSONS else "Chưa xác định chính xác mạch kiến thức"
+    linked = [x for x in ss.get("related_lessons", []) if x in LESSONS]
+    title = ("Liên bài: " + ", ".join(LESSONS[x]["title"].split(" · ")[0] for x in linked)
+             if len(linked) > 1 else
+             LESSONS[lid]["title"] if lid in LESSONS
+             else "Chưa xác định chính xác mạch kiến thức")
     top = st.columns([6, 1.4], gap="small", vertical_alignment="center")
     with top[0]:
         st.caption(f"Mã thử {ss['student_code']} · {title} · {ss.get('turns', 0)} lượt trao đổi")

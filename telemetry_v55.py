@@ -62,6 +62,11 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
                 "b16_guidance_needs_review",
             )
         }),
+        "linked_lessons": [
+            lid for lid in ("b13", "b14", "b15", "b16", "b17")
+            if lid in (meta.get("linked_lessons") if
+                       isinstance(meta.get("linked_lessons"), list) else [])
+        ],
         "quality_scope": "limited_rules",
         "b14_student_error": (
             audit.get("b14_student_error")
@@ -119,7 +124,7 @@ def upload_event(event, token):
     keys = ("kind", "utc", "revision", "lesson", "phase", "turn",
             "requested_gemini", "channel", "ai_used", "api_error",
             "reason", "model", "completed", "closed",
-            "quality_status", "quality_flags", "quality_scope",
+            "quality_status", "quality_flags", "linked_lessons", "quality_scope",
             "b14_student_error", "b14_teaching_response",
             "b15_student_error", "b15_teaching_response",
             "b16_student_error", "b16_teaching_response")

@@ -203,23 +203,46 @@ def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
     """Chỉ kiến thức nền, lỗi điển hình và câu gợi ý; KHÔNG gửi đáp án bài mẫu vào prompt học sinh."""
     lesson = LESSONS.get(lesson_id)
     from open_curriculum_v56 import retrieve_open_knowledge
-    matched_knowledge = retrieve_open_knowledge(problem, lesson_id, limit=3)
+    from interlesson_router_v56 import detect_linked_lessons
+    link = detect_linked_lessons(problem, lesson_id if lesson_id in LESSONS else "auto")
+    chosen_lessons = link["lessons"]
+    matched_knowledge = []
+    for linked_lesson in chosen_lessons:
+        matched_knowledge.extend(
+            retrieve_open_knowledge(problem, linked_lesson, limit=2)
+        )
+    # Content is from approved Chapter V cards only, never 40 answers.
+    seen_card_ids = set()
+    matched_knowledge = [
+        item for item in matched_knowledge
+        if item["id"] not in seen_card_ids and not seen_card_ids.add(item["id"])
+    ][:8]
     return {
         "lesson": lesson_id or "chưa xác định chắc chắn",
         "title": lesson["title"] if lesson else "Chương V – Đường tròn",
-        "core": [f"{n}: {txt}" for n, txt in (lesson["concepts"] if lesson else [])],
-        "sgk": ("Toán 9 KNTT, Tập 1, Chương V; "
-                + {"b13": "Bài 13, tr. 83–86", "b14": "Bài 14, tr. 87–90",
-                   "b15": "Bài 15, tr. 91–95", "b16": "Bài 16, từ tr. 99",
-                   "b17": "Bài 17, từ tr. 105"}.get(lesson_id, "kiểm tra lại bài tương ứng")),
+        "core": [
+            f"{LESSONS[lid]['title']}: {n}: {txt}"
+            for lid in chosen_lessons for n, txt in LESSONS[lid]["concepts"]
+        ][:12],
+        "sgk": "Toán 9 KNTT, Tập 1, Chương V; " + ", ".join(
+            {"b13": "Bài 13", "b14": "Bài 14", "b15": "Bài 15",
+             "b16": "Bài 16", "b17": "Bài 17"}[lid]
+            for lid in chosen_lessons
+        ) + " (nguồn nội dung đã biên soạn; đối chiếu SGK khi trích dẫn)",
         "sgk_precision": ("Chỉ gọi là định lí/nhận xét của SGK khi sách trực tiếp phát biểu. "
                           "Riêng Bài 14, chứng minh H là trung điểm dây từ OA = OB và "
                           "hai tam giác vuông trước khi dùng AH = AB/2; không coi đó "
                           "là một định lí độc lập được SGK Bài 14 nêu."),
-        "mistakes": lesson["misconceptions"] if lesson else [],
+        "mistakes": [
+            x for lid in chosen_lessons for x in LESSONS[lid]["misconceptions"]
+        ][:12],
         # Open Chapter V concept retrieval does not depend on EXERCISES.
         # 40 examples are only an optional student practice bank.
-        "knowledge_mode": "open_chapter_v_v56_pilot",
+        "knowledge_mode": "open_chapter_v56_multilesson_pilot",
+        "linked_lessons": chosen_lessons,
+        "linked_lesson_candidates_only": True,
+        "linked_lesson_status": link["status"],
+        "linked_lesson_reasons": link["candidate_reasons"],
         "knowledge_match_scope": "keywords_not_proof",
         "matched_knowledge": matched_knowledge,
         "knowledge_match_uncertain": not bool(matched_knowledge),
