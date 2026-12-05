@@ -84,7 +84,10 @@ def detect_linked_lessons(problem: str, chosen: str = "auto") -> dict:
                  "khoảng cách từ tâm đến đường thẳng",
                  "đường thẳng cắt đường tròn",
                  "đường thẳng tiếp xúc",
-             )))
+             )) or (_has(p, "đường thẳng") and
+                    any(_has(p,x) for x in (
+                        "cách tâm", "vị trí tương đối", "khoảng cách từ tâm"
+                    ))))
         mark("b16", "Hai tiếp tuyến xuất phát từ một điểm",
              _has(p,"hai tiếp tuyến")
              or (_has(p,"ma") and _has(p,"mb") and _has(p,"tiếp tuyến")))
