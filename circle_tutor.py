@@ -208,37 +208,14 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     ):
         return None
 
+    # Use the conservative parser also used by the validated diagram:
+    # parenthesized radii, R/r notation and contradictory givens are all checked.
+    from geometry_diagram_v57 import _two_circle_measurements
+    measures = _two_circle_measurements(problem)
+    if measures is None:
+        return None
+    R, r, d = measures
     number = r"(\d+(?:[.,]\d+)?)"
-    radius_R = re.findall(r"\bR\s*=\s*" + number + r"\s*cm\b", problem)
-    radius_r = re.findall(r"\br\s*=\s*" + number + r"\s*cm\b", problem)
-    if len(radius_R) == len(radius_r) == 1:
-        radius_values = (radius_R[0], radius_r[0])
-    else:
-        pairs = re.findall(
-            r"bán kính(?: lần lượt)?(?: là| bằng)?\s*" + number +
-            r"\s*cm\s*và\s*" + number + r"\s*cm",
-            problem, flags=re.IGNORECASE,
-        )
-        if len(pairs) != 1:
-            return None
-        radius_values = pairs[0]
-
-    distances = (
-        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", problem)
-        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", problem)
-    )
-    if not distances:
-        return None
-    try:
-        R, r = (float(x.replace(",", ".")) for x in radius_values)
-        d_values = [float(x.replace(",", ".")) for x in distances]
-    except ValueError:
-        return None
-    if R <= 0 or r <= 0 or any(d < 0 for d in d_values):
-        return None
-    d = d_values[0]
-    if any(abs(d - x) > 1e-6 for x in d_values[1:]):
-        return None  # Dữ kiện mâu thuẫn: không tự xác nhận.
 
     student_distances = (
         re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", student_step)
@@ -273,9 +250,9 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
         )
     if relationship == "Cắt nhau":
         return (
-            f"Kết luận tiếp xúc ngoài chưa đúng. Vì |R-r| = {abs(R-r):g} cm "
-            f"< OO' = {d:g} cm < R + r = {R+r:g} cm, hai đường tròn "
-            "cắt nhau tại hai điểm phân biệt, không phải tiếp xúc ngoài."
+            f"Kết luận tiếp xúc ngoài chưa đúng. Theo đề R + r = {R+r:g} cm, "
+            f"trong khi OO' = {d:g} cm nên d = R + r không thỏa mãn. "
+            "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
         )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
@@ -375,11 +352,33 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     from math_tools import classify_two_circles
     relationship, _ = classify_two_circles(R, r, d)
     if relationship == "Cắt nhau":
+        # T2: a mathematically correct final claim is NOT evidence that the
+        # student has actually supplied its supporting inequalities. Only call
+        # the student's reasoning correct if they supplied the numeric chain.
+        inequality_pairs = re.findall(
+            r"([^<>\n.;]{0,80})<([^<>\n.;]{0,80})<([^<>\n.;]{0,80})",
+            student_step,
+        )
+        has_checked_inequality = False
+        for left, middle, right in inequality_pairs:
+            values = [re.findall(number, part) for part in (left, middle, right)]
+            if all(values):
+                x, y, zz = [float(group[-1].replace(",", ".")) for group in values]
+                if (abs(x - abs(R-r)) < 1e-6 and abs(y - d) < 1e-6
+                        and abs(zz - (R+r)) < 1e-6 and x < y < zz):
+                    has_checked_inequality = True
+                    break
+        if not has_checked_inequality:
+            return (
+                "Kết luận hai đường tròn cắt nhau tại hai điểm của em phù hợp "
+                "với dữ kiện đề. Tuy nhiên, em mới nêu kết luận, chưa trình bày "
+                "phép so sánh làm căn cứ. Em hãy tự viết bất đẳng thức so sánh "
+                "OO' với |R−r| và R+r; em sẽ viết như thế nào?"
+            )
         return (
             "Lập luận về vị trí tương đối và kết luận hai điểm chung của em đúng. "
-            f"Vì |R−r| = {abs(R-r):g} cm < OO' = {d:g} cm "
-            f"< R+r = {R+r:g} cm nên hai đường tròn cắt nhau tại hai điểm "
-            "phân biệt. Em không cần tính lại hay trả lời lại số điểm chung. "
+            "Em đã sử dụng phép so sánh khoảng cách hai tâm với tổng và hiệu "
+            "hai bán kính. Em không cần tính lại hay trả lời lại số điểm chung. "
             "Nếu muốn, em có thể tự viết lập luận ấy thành lời giải ngắn gọn."
         )
     return (
@@ -943,6 +942,75 @@ def _non_leaking_reply(response:str, lesson_id:str|None, messages:list[dict], st
     return not any(s in normalized for s in ('dap an cuoi cung la','loi giai hoan chinh', 'ta ket luan rang'))
 
 
+
+def _b16_t2_leaks_position_before_student_revision(
+    student_step: str, response: str
+) -> bool:
+    """Conservative guard for a B16 T2 slip observed in the teacher pilot.
+
+    When the learner claims tangency and has not yet proposed a secant,
+    don't give away "đường thẳng cắt đường tròn" as the next hint.
+    This is a pacing check, never a proof of the student's conclusion.
+    """
+    student = normalize(student_step)
+    answer = normalize(response)
+    return bool(
+        ("tiep xuc" in student or "tiep tuyen" in student)
+        and not ("cat duong tron" in student or "cat nhau" in student)
+        and ("khi duong thang cat duong tron" in answer
+             or "duong thang a cat duong tron" in answer)
+    )
+
+
+def _b14_t3_congruence_hint(problem: str, student_step: str) -> str | None:
+    """Single-step scaffold after the student states triangle congruence.
+
+    Text-based check only: do not certify congruence or a right angle from
+    unverified claims. Restricted to a midpoint-of-chord proof task.
+    """
+    p = normalize(problem)
+    n = normalize(student_step)
+    if not ("trung diem" in p and "ab" in p and "oh" in p):
+        return None
+    # Accept both "hai tam giác OHA và OHB" and the longer
+    # "tam giác OHA và tam giác OHB" wording from student essays.
+    named_triangles = (
+        "tam giac oha" in n
+        and ("tam giac ohb" in n or bool(re.search(r"\boha\s+va\s+ohb\b", n)))
+    )
+    if not (named_triangles and (
+        "bang nhau" in n or "c.c.c" in n or "canh - canh - canh" in n
+    )):
+        return None
+    has_equal_angles = (
+        "goc oha" in n and "ohb" in n
+        and ("bang nhau" in n or "goc oha =" in n or "∠" in student_step)
+    )
+    if has_equal_angles:
+        return (
+            "Em đã nêu quan hệ giữa hai góc tại H. Vì A, H, B thẳng hàng "
+            "và H nằm giữa A, B, hai góc OHA và OHB có quan hệ gì?"
+        )
+    return (
+        "Em đã nêu hai tam giác OHA và OHB bằng nhau. "
+        "Từ đó, em tự viết được quan hệ gì giữa góc OHA và góc OHB?"
+    )
+
+
+def _b14_t3_ai_oversteps(response: str, student_step: str) -> bool:
+    """Detect a two-conclusion AI suggestion on the congruence-to-perp step.
+
+    This does not itself prove the student's geometry; it guards tutor pacing.
+    """
+    n = normalize(response)
+    return bool(
+        ("ket luan vuong goc" in n or "suy ra vuong goc" in n)
+        and any(x in n for x in (
+            "hai goc", "goc tuong ung", "goc oha", "goc ohb"
+        ))
+    )
+
+
 def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
               messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
               learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
@@ -1115,6 +1183,30 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     if lesson_id == "b13":
         checked_b13 = verify_lesson_completion("b13", problem, student_step, messages)
         if checked_b13 is not None and checked_b13[1]:
+            # A mathematically correct B13 explanation is not permission to
+            # terminate a T3 writing lesson. The learner may still be asking
+            # to practise a formal solution. Keep the dialogue open until an
+            # explicit end request, while recording the mathematics as checked.
+            if (pedagogy_state.get("stage") == "writing"
+                    and not finish_requested(student_step)):
+                meta["lesson_completed"] = False
+                meta["session_closed"] = False
+                meta["math_checked"] = True
+                meta["diagnostic"] = (
+                    "B13: toán học đúng; học sinh vẫn yêu cầu luyện trình bày T3"
+                )
+                meta["support_level"] = "V5.8 · tiếp tục luyện trình bày B13"
+                plan["lesson_completed"] = False
+                plan["session_closed"] = False
+                pedagogy_state["conclusion_verified"] = True
+                return (
+                    "Phép so sánh và kết luận về vị trí điểm M của em phù hợp "
+                    "với dữ kiện đề. Em đang muốn luyện cách trình bày tự luận "
+                    "nên gia sư sẽ tiếp tục hỗ trợ. Em hãy tự viết câu mở đầu "
+                    "nêu bán kính R và khoảng cách OM theo đề như thế nào?",
+                    "T3 · kiểm chứng toán học và gợi mở trình bày B13",
+                    meta,
+                )
             meta["lesson_completed"] = True
             meta["session_closed"] = True
             meta["diagnostic"] = "B13: đã kiểm chứng số liệu, phép so sánh và kết luận"
@@ -1361,6 +1453,55 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             fallback = b14_guidance[0]
             meta["diagnostic"] = b14_guidance[1]
 
+    # V5.8: T3 is a request to learn WRITING, not to re-check the first
+    # formula automatically. Apply this AFTER verified-completion, error and
+    # misconception guards; do not bypass those mathematical safeguards.
+    # Gemini still receives the stage-specific fallback as context.
+    if pedagogy_state.get("stage") == "writing" and lesson_id in (
+        "b13", "b14", "b15", "b16"
+    ):
+        written = normalize(student_step)
+        if "theo de" in written or "ta co" in written:
+            fallback = (
+                "Em đã bắt đầu trình bày rồi. Hãy dựa trên dữ kiện em vừa "
+                "viết để nêu một phép so sánh, công thức hoặc căn cứ cần "
+                "dùng cho kết luận; em định viết câu tiếp theo thế nào?"
+            )
+        else:
+            t3_openers = {
+                "b13": (
+                    "Em hãy tự viết câu mở đầu nêu dữ kiện về đường tròn "
+                    "hoặc điểm đang xét. Em muốn bắt đầu bằng dữ kiện nào?"
+                ),
+                "b14": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về cung, dây "
+                    "hoặc các điểm đã cho. Em sẽ bắt đầu bằng câu nào?"
+                ),
+                "b15": (
+                    "Em hãy tự viết câu mở đầu nêu các số đo bài đã cho "
+                    "và đại lượng cần tính. Em sẽ diễn đạt ra sao?"
+                ),
+                "b16": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về đường thẳng "
+                    "và đường tròn. Em sẽ ghi dữ kiện nào trước?"
+                ),
+            }
+            fallback = (
+                "Em đang tập trình bày, gia sư sẽ không viết lời giải hộ. "
+                + t3_openers[lesson_id]
+            )
+        meta["support_level"] = "V5.8 · gợi mở cách trình bày T3"
+
+    # B14: after a student *states* triangle congruence, stay with the
+    # immediate angle relationship. Never jump straight to perpendicularity.
+    b14_t3_hint = (
+        _b14_t3_congruence_hint(problem, student_step)
+        if lesson_id == "b14" and pedagogy_state.get("stage") == "writing"
+        else None
+    )
+    if b14_t3_hint:
+        fallback = b14_t3_hint
+
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
         return fallback,'Học liệu giáo viên · dự phòng thích ứng',meta
@@ -1422,6 +1563,11 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Quyết định V5.3 chỉ là dấu hiệu tạm thời cần kiểm chứng; dùng để lựa chọn câu hỏi gợi mở, không khẳng định học sinh đúng hoặc sai khi chưa đủ bằng chứng. '
 
         'Mỗi lượt ghi nhận điều học sinh đã làm; T1/T3 đặt tối đa MỘT câu hỏi gợi mở vừa sức. T2 ưu tiên kiểm chứng trực tiếp và không bắt buộc đặt câu hỏi nếu đã đủ căn cứ. Nếu học sinh yêu cầu kết thúc, không mở bài toán mới hay hỏi tiếp. '
+        'Riêng B16: khi học sinh kết luận tiếp xúc sai, hãy giúp tự đối chiếu d(O,a) và R; '
+        'tránh dùng trước cụm \"khi đường thẳng cắt đường tròn\" hoặc nêu tên vị trí đúng '
+        'trong câu hỏi gợi mở trước khi học sinh tự sửa. '
+        'Khen dựa trên bước đã kiểm chứng; không nói \"em đã nắm rất chắc\" hoặc '
+        '\"tuyệt vời\" chỉ vì học sinh mới sửa một nhận định. '
         'Phản hồi như người bạn đồng hành, không thuyết giảng và không giải nguyên bài. '
         'Mức 1: chỉ hỏi định hướng. Mức 2: chia bước nhỏ hoặc liên hệ hình. Mức 3: giải thích MỘT kiến thức nền/ví dụ tương tự KHÔNG trùng đề, rồi hỏi bước kế tiếp. '
         'Nếu em nói chưa hiểu qua nhiều lượt: PHẢI đổi phương thức gợi mở, không chỉ thay vài từ. '
@@ -1446,6 +1592,16 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     )
   
     system += "\n\n" + pedagogy_instruction(pedagogy_state)
+    if b14_t3_hint:
+        system += (
+            "\nT3 Bài 14 – chỉ MỘT bước tiếp nối sau khi HS nêu hai tam giác "
+            "OHA, OHB bằng nhau: hỏi HS tự suy ra quan hệ giữa hai góc tại H; "
+            "sang lượt sau mới kiểm tra tính kề bù và suy ra vuông góc. "
+            "Không gộp suy ra góc bằng nhau và kết luận vuông góc trong cùng "
+            "một lượt; không nói HS đã hoàn thành cả chứng minh. "
+            "Nếu HS đã thực sự viết hai góc bằng nhau thì chỉ hỏi quan hệ "
+            "kề bù, không hỏi lại sự bằng nhau."
+        )
     try:
         from google import genai
         from google.genai import types
@@ -1517,6 +1673,36 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
                 "Để kết luận MQ là tiếp tuyến tại Q, em cần chứng minh góc nào vuông? "
                 "Em hãy tìm căn cứ từ những đoạn thẳng bằng nhau đã có.",
                 "Kiểm chứng suy luận vòng tròn liên bài · gợi mở an toàn",
+                meta,
+            )
+        if (lesson_id == "b16"
+                and pedagogy_state.get("stage") == "concluded"
+                and answer
+                and _b16_t2_leaks_position_before_student_revision(
+                    student_step, answer
+                )):
+            meta["api_error"] = False
+            meta["fallback_reason"] = "v58_b16_t2_answer_leak_rejected"
+            meta["diagnostic"] = (
+                "B16 T2: Gemini tiết lộ vị trí trước khi HS tự sửa kết luận"
+            )
+            return (
+                "Kết luận tiếp xúc của em cần được kiểm tra lại. "
+                "Để một đường thẳng tiếp xúc với đường tròn, khoảng cách từ "
+                "tâm đến đường thẳng phải có quan hệ gì với bán kính?",
+                "Kiểm soát gợi mở T2 · không tiết lộ kết luận B16",
+                meta,
+            )
+        if (answer and b14_t3_hint and
+                _b14_t3_ai_oversteps(answer, student_step)):
+            meta["api_error"] = False
+            meta["fallback_reason"] = "v58_b14_t3_two_steps_rejected"
+            meta["diagnostic"] = (
+                "B14 T3: phản hồi AI gộp bước góc bằng nhau và vuông góc"
+            )
+            return (
+                b14_t3_hint,
+                "Gợi mở T3 từng bước · kiểm chứng B14",
                 meta,
             )
         if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer and not off_task_answer:
