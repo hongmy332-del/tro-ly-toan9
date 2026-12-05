@@ -41,6 +41,48 @@ class B16LineCircleTests(unittest.TestCase):
             with self.subTest(case=expected):
                 self.assertEqual(line_circle_error(p,s,"b16"),expected)
 
+    def test_real_streamlit_trial_d_equals_r_phrasing(self):
+        # Exact wording from the teacher's live S1 test that bypassed the
+        # guard in issue #5 on revision 1fc8b468.
+        problem = (
+            "Cho đường tròn có bán kính 4 cm. Đường thẳng b cách tâm "
+            "của đường tròn đúng 4 cm. Hỏi đường thẳng b có vị trí "
+            "tương đối như thế nào với đường tròn?"
+        )
+        wrong = (
+            "Em thấy khoảng cách từ tâm đến đường thẳng b bằng bán kính "
+            "4 cm nên đường thẳng b là cát tuyến, cắt đường tròn tại "
+            "hai điểm. Em kết luận như vậy có đúng không?"
+        )
+        self.assertEqual(line_circle_error(problem, wrong, "b16"), EQUAL)
+
+        history = [
+            {"role": "assistant", "text": "Em đã thử cách nào?"},
+            {"role": "student", "text": wrong},
+        ]
+        reply, source, meta = ask_tutor(
+            problem, wrong, "b16", history, 1, True, phase="S1"
+        )
+        self.assertEqual(meta.get("fallback_reason"), "b16_student_distance_equal")
+        self.assertEqual(meta.get("b16_misconception"), EQUAL)
+        self.assertTrue(guided_line_circle_check(reply, EQUAL))
+        self.assertFalse(meta["ai_used"])
+        history.append({"role": "assistant", "text": reply})
+        report = audit_turn(
+            lesson="b16", problem=problem, student_step=wrong,
+            reply=reply, messages=history, meta=meta,
+        )
+        self.assertEqual(report["b16_student_error"], EQUAL)
+        self.assertEqual(report["b16_teaching_response"], "scaffold_rule_passed")
+        self.assertEqual(report["status"], "guard_intervened")
+
+    def test_other_unverified_distances_not_inferred(self):
+        p = (
+            "Cho đường tròn có bán kính 4 cm. Đường thẳng b đi qua B; "
+            "đoạn OB dài 4 cm. Hỏi vị trí tương đối của b với đường tròn."
+        )
+        self.assertIsNone(line_circle_error(p, W_EQUAL, "b16"))
+
     def test_negated_intersection_is_explicit_disjoint_claim(self):
         self.assertEqual(line_circle_error(
             P_LESS,

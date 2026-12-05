@@ -53,7 +53,7 @@ _RADIUS_PATTERNS = (
 )
 _DISTANCE_PATTERNS = (
     rf"khoảng\s*cách\s*từ\s*(?:tâm\s*)?O\s*đến\s*đường\s*thẳng\s*\w+\s*(?:bằng|là|=)\s*{_NUM}\s*cm\b",
-    rf"đường\s*thẳng\s*\w+\s*cách\s*tâm\s*(?:O\s*)?(?:một\s*khoảng\s*|đúng\s*|bằng\s*|là\s*)?{_NUM}\s*cm\b",
+    rf"đường\s*thẳng\s*\w+\s*cách\s*tâm\s*(?:O\s*|của\s*đường\s*tròn\s*)?(?:một\s*khoảng\s*|đúng\s*|bằng\s*|là\s*)?{_NUM}\s*cm\b",
     rf"đường\s*thẳng\s*\w+\s*cách\s*(?:tâm\s*)?O\s*một\s*khoảng\s*{_NUM}\s*cm\b",
     rf"\b(?:d|h)\s*=\s*{_NUM}\s*cm\b",
 )
