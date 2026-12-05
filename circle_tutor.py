@@ -39,6 +39,7 @@ from b14_b16_progress_v56 import (
     tangent_second_step_claim, next_congruence_question,
     circular_tangent_reply,
 )
+from b14_b16_completion_v56 import assess_chord_tangent_completion
 from sgk_2026_alignment_v56 import unsafe_sgk_claim, safe_sgk_prompt
 
   
@@ -1030,6 +1031,33 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["diagnostic"] = "Khoảng cách hai tâm trên hình không đúng dữ kiện"
             meta["ai_used"] = False
             return reply, "Hướng dẫn kiểm tra hình vẽ", meta
+
+    # Strictly scoped B14+B16 proof completion: require all the learner's
+    # mathematical premises across student turns and an explicit final
+    # conclusion; never infer completion from an AI compliment or T2.
+    linked_completion = assess_chord_tangent_completion(
+        problem, student_step, messages, link_route["lessons"]
+    )
+    if linked_completion is not None:
+        verified_reply, verified_code, verified_ok = linked_completion
+        meta["fallback_reason"] = "v56_interlesson_completion"
+        meta["interlesson_completion_check"] = verified_code
+        meta["lesson_completed"] = verified_ok
+        # Keep the thread open so a learner can request T3 proof writing.
+        meta["session_closed"] = False
+        meta["diagnostic"] = (
+            "Đã đối chiếu 4 mắt xích liên bài và kết luận tiếp tuyến"
+            if verified_ok else "Chứng minh liên bài còn một mắt xích cần bổ sung"
+        )
+        meta["support_level"] = "V5.6 · kiểm chứng kết luận liên bài"
+        plan["lesson_completed"] = verified_ok
+        plan["session_closed"] = False
+        pedagogy_state["conclusion_verified"] = verified_ok
+        return (
+            verified_reply,
+            "Kiểm chứng hoàn thành liên bài · SGK KNTT",
+            meta,
+        )
 
     # Verified completion has priority over Gemini and generic fallback.
     # The checker uses student evidence across turns; never infer completion

@@ -69,6 +69,14 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             if lid in (meta.get("linked_lessons") if
                        isinstance(meta.get("linked_lessons"), list) else [])
         ],
+        "interlesson_completion_check": (
+            meta.get("interlesson_completion_check")
+            if meta.get("interlesson_completion_check") in (
+                "verified_5_steps", "chord_congruence",
+                "perpendicular_bisector", "tangent_triangles_congruence",
+                "tangent_criterion", "out_of_order", "uncertain_conclusion",
+            ) else "not_applicable"
+        ),
         "interlesson_progress": (
             meta.get("interlesson_progress")
             if meta.get("interlesson_progress") in (
@@ -134,7 +142,8 @@ def upload_event(event, token):
             "requested_gemini", "channel", "ai_used", "api_error",
             "reason", "model", "completed", "closed",
             "quality_status", "quality_flags", "linked_lessons",
-            "interlesson_progress", "quality_scope",
+            "interlesson_progress", "interlesson_completion_check",
+            "quality_scope",
             "b14_student_error", "b14_teaching_response",
             "b15_student_error", "b15_teaching_response",
             "b16_student_error", "b16_teaching_response")

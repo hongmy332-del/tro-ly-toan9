@@ -57,6 +57,7 @@ jobs:
           python -m py_compile tests/test_end_to_end_interlesson_v56.py
           python -m py_compile b14_b16_progress_v56.py tests/test_b14_b16_progress_v56.py
           python -m py_compile tests/test_b14_b16_third_turn_v56.py
+          python -m py_compile b14_b16_completion_v56.py tests/test_b14_b16_completion_v56.py
           python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
 
       - name: Chay bo kiem thu V5.3
@@ -166,6 +167,10 @@ jobs:
       - name: Kiem thu luot 3 lien bai chong suy luan vong tron
         run: |
           python -m unittest discover -s tests -p 'test_b14_b16_third_turn_v56.py' -v
+
+      - name: Kiem thu xac nhan hoan thanh chung minh lien bai B14 B16
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_b16_completion_v56.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |
