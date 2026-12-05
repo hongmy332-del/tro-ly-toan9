@@ -19,6 +19,7 @@ from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, less
 from circle_tutor import ask_tutor, next_self_practice
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
+from drawing_support import drawing_for_problem
 from voice_reader import transcribe_math_audio, AudioReadingError, MAX_AUDIO_BYTES
 import streamlit.components.v1 as components
 from tutor_engine import feedback_on_attempt, generate_hint, secret_value, is_substantive_attempt, chat_response, ai_is_enabled, review_reasoning, gemini_connection_test
@@ -696,7 +697,7 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.2 · Hình động & học đa phương thức</div>
+        <div class="v5-subbrand">V5.7 · Đề bài trên hình vẽ · Gợi mở thích ứng</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
@@ -881,8 +882,38 @@ def circle_topic_tutor():
 
     with support_col:
         st.markdown('<div class="v5-pane-label">💡 Góc hỗ trợ</div>', unsafe_allow_html=True)
-        with st.expander("📄 Đề bài đang học", expanded=False):
-            st.write(ss["problem"])
+        # V5.7: đề nằm ngay trên hình; hội thoại giữ nguyên ở cột bên trái.
+        visible_problem = ss.get("s3_problem") if ss["phase"] == "S3" and ss.get("s3_problem") else ss["problem"]
+        st.markdown("**📄 Đề bài đang học**")
+        with st.container(border=True):
+            st.write(visible_problem)
+        st.markdown("**📐 Hình vẽ hỗ trợ**")
+        drawing = drawing_for_problem(visible_problem, ss.get("selected_lesson"))
+        components.html(drawing.html, height=235, scrolling=False)
+        st.caption(drawing.caption)
+        if ss["phase"] in ("S0", "S1", "S2"):
+            with st.expander("✏️ Hướng dẫn tự vẽ hình từng bước", expanded=False):
+                step_key = "v57_steps_" + ss["id"] + "_" + hashlib.sha256(
+                    visible_problem.encode("utf-8")).hexdigest()[:10]
+                revealed = min(int(st.session_state.get(step_key, 0)), len(drawing.steps))
+                if revealed == 0:
+                    st.caption("Em hãy thử tự vẽ trước. Chỉ mở từng bước nếu đang vướng.")
+                for ix in range(revealed):
+                    st.write(f"**Bước {ix+1}.** {drawing.steps[ix]}")
+                if revealed < len(drawing.steps):
+                    if st.button("Hiện bước vẽ tiếp theo", key="next_" + step_key,
+                                 use_container_width=True):
+                        st.session_state[step_key] = revealed + 1
+                        st.rerun()
+                else:
+                    st.success("Em đã xem đủ các bước. Hãy tự đối chiếu hình với đề.")
+            with st.expander("☑️ Tự kiểm tra hình đã vẽ", expanded=False):
+                st.checkbox("Em đã ghi đúng tâm và tên các điểm.", key="check_labels_" + ss["id"])
+                st.checkbox("Em đã kiểm tra đủ độ dài, bán kính và các quan hệ đề cho.",
+                            key="check_data_" + ss["id"])
+                st.checkbox("Em không tự thêm giả thiết chưa có trong đề.", key="check_assumptions_" + ss["id"])
+                st.caption("Đây là phiếu tự kiểm tra, KHÔNG phải chức năng tự động xác minh hình.")
+            st.caption("Muốn gửi ảnh hình em đã vẽ, chọn 'Bài làm của em' ở dưới rồi đính kèm ảnh trong ô chat. Trợ lý chỉ đọc và gợi ý kiểm tra, không xác nhận hình đúng tuyệt đối.")
         if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
             draft = ss["pending_image"]
             kind = draft.get("kind", "problem")
