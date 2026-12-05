@@ -40,10 +40,12 @@ def _congruent(s: str, a: str, b: str) -> bool:
 
 def _is_conclusion(s: str) -> bool:
     n=normalize(s)
+    # Identify a claim/attempt even if 'tai Q' was omitted. The precise
+    # tangent point and circle are separately checked in the final rubric.
     return any(x in n for x in (
         "mq la tiep tuyen", "mq cung la tiep tuyen",
         "suy ra mq la tiep tuyen", "nen mq la tiep tuyen",
-    )) and any(x in n for x in ("tai q", "duong tron o"))
+    ))
 
 
 def _final_request(s: str) -> bool:
@@ -57,10 +59,17 @@ def _final_request(s: str) -> bool:
 
 def _affirm_current(s: str) -> bool:
     n=normalize(s)
+    # Don't treat a polite review request ('Nếu còn thiếu bước nào...')
+    # as a hypothetical mathematical claim. Only filter explicit
+    # hesitation/negation about the actual conclusion or proof.
     if any(x in n for x in (
-        "chua the", "khong the", "khong phai",
-        "em nghi sai", "luc dau", "ban em noi",
-        "gia su", "neu", "nhung em khong dong y",
+        "mq khong phai tiep tuyen",
+        "khong the ket luan mq",
+        "chua the ket luan mq",
+        "em nghi ket luan sai",
+        "em khong dong y mq la tiep tuyen",
+        "ban em noi mq la tiep tuyen",
+        "luc dau em nghi mq",
     )):
         return False
     return True
@@ -99,7 +108,7 @@ def assess_chord_tangent_completion(problem: str, student_step: str,
 
     first=first_index(lambda s:
         _eq(s,"OP","OQ") and _eq(s,"IP","IQ")
-        and "oi la canh chung" in normalize(s) or False
+        and "oi la canh chung" in normalize(s)
     )
     # Prevent a bare equality collection from passing: both triangles,
     # c.c.c., claimed perpendicularity and the collinearity are mandatory.
@@ -126,6 +135,7 @@ def assess_chord_tangent_completion(problem: str, student_step: str,
         and (_perp(s,"OP","MP") or "goc opm 90" in normalize(s))
         and (_perp(s,"OQ","MQ") or "goc oqm 90" in normalize(s))
         and "q thuoc" in normalize(s)
+        and "tai q" in normalize(s)
         and _is_conclusion(s)
         and ("tiep tuyen" in normalize(s))
     )
