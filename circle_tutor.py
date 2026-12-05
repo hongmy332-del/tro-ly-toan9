@@ -33,7 +33,7 @@ from b15_sector_misconception_v55 import sector_area_error, sector_correction_hi
 from b16_line_circle_v55 import line_circle_error, line_circle_hint
 from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
 from b16_two_tangents_v55 import two_tangents_unjustified, two_tangents_hint
-from interlesson_router_v56 import detect_linked_lessons
+from interlesson_router_v56 import detect_linked_lessons, initial_linked_scaffold
 from sgk_2026_alignment_v56 import unsafe_sgk_claim, safe_sgk_prompt
 
   
@@ -1200,6 +1200,19 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["b16_correction"] = "deterministic_scaffold"
         return (two_tangents_hint(),
                 "Kiểm chứng sai lầm B16 · gợi mở hai tiếp tuyến", meta)
+
+    # Narrow B14 + B16 first-turn scaffold on an unseen chord-tangent
+    # task. This does not assert a right angle, solve the proof, or
+    # claim that other linked tasks need precisely this first step.
+    if turn == 1:
+        linked_hint = initial_linked_scaffold(
+            problem, student_step, link_route["lessons"], turn
+        )
+        if linked_hint is not None:
+            meta["diagnostic"] = "V5.6: gợi mở bước đầu trên đề liên bài B14 và B16"
+            meta["fallback_reason"] = "v56_interlesson_start"
+            meta["support_level"] = "V5.6 · gợi mở liên bài"
+            return (linked_hint, "Gợi mở liên bài · học liệu giáo viên", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.

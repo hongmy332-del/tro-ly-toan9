@@ -123,3 +123,33 @@ def detect_linked_lessons(problem: str, chosen: str = "auto") -> dict:
                    else "single_lesson_candidate"),
         "verification": "not_a_mathematical_proof",
     }
+
+
+def initial_linked_scaffold(problem: str, student_step: str,
+                            linked_lessons: list[str], turn: int) -> str | None:
+    """First-step B14+B16 scaffold for *stuck* learners, not a proof.
+
+    It deliberately asks for an elementary justification before treating a
+    midpoint-to-centre segment as perpendicular to a chord. The following
+    steps remain the learner's task; this does not certify tangency.
+    """
+    if turn != 1 or not {"b14", "b16"}.issubset(set(linked_lessons)):
+        return None
+    p = normalize(problem)
+    s = normalize(student_step)
+    if not ("day" in p and "trung diem" in p and "tiep tuyen" in p):
+        return None
+    if not any(x in s for x in (
+        "chua biet", "khong biet", "bat dau tu dau",
+        "chua tim duoc huong", "chua co huong",
+    )):
+        return None
+    if any(x in s for x in ("em da chung minh", "em da suy ra", "em da ket luan",
+                           "dung lai", "ket thuc")):
+        return None
+    return (
+        "Bài toán có thể cần kiến thức về dây (Bài 14) và tiếp tuyến (Bài 16). "
+        "Trước khi xét tiếp tuyến, em hãy bắt đầu từ dữ kiện trung điểm của "
+        "dây: em có thể xét hai tam giác nào để tìm căn cứ cho quan hệ "
+        "vuông góc cần chứng minh?"
+    )
