@@ -22,8 +22,8 @@ def _eq(s: str, a: str, b: str) -> bool:
 def _angle_eq(s: str, a: str, b: str) -> bool:
     # Student often writes 'góc OQM = góc OPM'; unlike plain segment
     # equalities, 'góc' can appear on BOTH sides of '='.
-    pat=rf"\\b(?:góc\\s+)?(?:{a})\\s*=\\s*(?:góc\\s+)?(?:{b})\\b"
-    inv=rf"\\b(?:góc\\s+)?(?:{b})\\s*=\\s*(?:góc\\s+)?(?:{a})\\b"
+    pat=rf"\b(?:góc\s+)?(?:{a})\s*=\s*(?:góc\s+)?(?:{b})\b"
+    inv=rf"\b(?:góc\s+)?(?:{b})\s*=\s*(?:góc\s+)?(?:{a})\b"
     return bool(re.search(pat,s,re.I) or re.search(inv,s,re.I))
 
 
