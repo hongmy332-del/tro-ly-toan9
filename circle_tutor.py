@@ -748,6 +748,10 @@ def _adaptive_b17_response(student_step: str, messages: list[dict], plan:dict, p
         return 'Em đã nêu d bằng hiệu hai bán kính. Em thử phác hai đường tròn rồi nhận xét: đường tròn nhỏ nằm ở đâu và hai đường tròn có mấy điểm chung?'
     if mode=='kiểm chứng':
         return 'Em thử nêu một căn cứ toán học khiến em tin bước mình vừa làm là hợp lý. Em đã dùng tính chất nào?'
+    if e['has_difference'] and e['has_sum']:
+        return ('Em đã tính được cả hai mốc |R−r| và R+r. '
+                'Em nhìn đoạn nối hai tâm OO′ trên hình: d nằm giữa hai mốc đó, '
+                'hay trùng với một mốc? Em thử viết thành bất đẳng thức.')
     if e['has_difference'] or e['has_sum']:
         return 'Em đã nhắc đến một mốc so sánh. Khoảng cách hai tâm d trùng với mốc nào, hay nằm giữa hai mốc đó?'
     if mode=='hình dung' or level>=3:
