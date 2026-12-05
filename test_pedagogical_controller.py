@@ -46,6 +46,40 @@ class PedagogyTests(unittest.TestCase):
     def test_conclusion_circle(self):
         self.assertEqual(self.state("Em nghĩ hai đường tròn tiếp xúc ngoài và có một điểm chung")['stage'], STAGE_CONCLUDED)
 
+    def test_t2_correct_conclusion_without_written_comparison(self):
+        # Actual V5.8 B17 screenshot: 'chưa trình bày' describes missing
+        # evidence, whereas 'kiểm tra' asks for conclusion verification.
+        message = (
+            "Em kết luận hai đường tròn cắt nhau tại hai điểm phân biệt. "
+            "Nhưng em chưa trình bày phép so sánh khoảng cách hai tâm "
+            "với tổng và hiệu hai bán kính. Thầy cô kiểm tra xem "
+            "kết luận và lập luận của em đã đầy đủ chưa?"
+        )
+        state = self.state(message)
+        self.assertEqual(state["stage"], STAGE_CONCLUDED)
+        self.assertFalse(state["writing_requested"])
+
+    def test_t2_already_written_requests_review_not_writing_again(self):
+        state = self.state(
+            "Em đã trình bày bất đẳng thức 2 < 7 < 8. "
+            "Em kết luận hai đường tròn cắt nhau tại hai điểm. "
+            "Thầy cô kiểm tra giúp em có đúng không?"
+        )
+        self.assertEqual(state["stage"], STAGE_CONCLUDED)
+
+    def test_t3_explicit_writing_request_even_if_not_written_yet(self):
+        state = self.state(
+            "Em có kết luận rồi nhưng chưa trình bày. "
+            "Em muốn được hướng dẫn viết lời giải từng câu."
+        )
+        self.assertEqual(state["stage"], STAGE_WRITING)
+
+    def test_t3_cannot_write_asks_for_help(self):
+        state = self.state(
+            "Em chưa biết trình bày chứng minh, thầy cô hướng dẫn em."
+        )
+        self.assertEqual(state["stage"], STAGE_WRITING)
+
     def test_writing_explicit(self):
         self.assertEqual(self.state("Em đã hiểu, hướng dẫn em trình bày lời giải cho chặt chẽ")['stage'], STAGE_WRITING)
 

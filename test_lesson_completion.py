@@ -58,6 +58,56 @@ class LessonCompletionTests(unittest.TestCase):
             "M nằm trong đường tròn. Vậy M không nằm trong đường tròn.")
         self.assertFalse(completed, response)
 
+    def test_natural_language_b13_correct_and_complete(self):
+        solution=(
+            "Em đã hiểu. Vì OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+            "nên điểm M nằm trong đường tròn (O), không phải nằm ngoài. "
+            "Em đã sửa lại kết luận của mình."
+        )
+        reply, completed=self.check(solution)
+        self.assertTrue(completed, reply)
+
+    def test_natural_language_b13_wrong_comparison_rejected(self):
+        reply, completed=self.check(
+            "Vì OM = 3 cm lớn hơn bán kính R = 5 cm "
+            "nên điểm M nằm trong đường tròn (O)."
+        )
+        self.assertFalse(completed, reply)
+
+    def test_natural_language_b13_wrong_conclusion_rejected(self):
+        reply, completed=self.check(
+            "Vì OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+            "nên điểm M nằm ngoài đường tròn (O)."
+        )
+        self.assertFalse(completed, reply)
+
+    def test_natural_language_b13_negated_true_claim_rejected(self):
+        reply, completed=self.check(
+            "Vì OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+            "nên không phải M nằm trong đường tròn (O)."
+        )
+        self.assertFalse(completed, reply)
+
+    def test_b13_corrected_answer_ends_dialogue_without_repeat(self):
+        correct=(
+            "Em đã hiểu. Vì OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+            "nên điểm M nằm trong đường tròn (O), không phải nằm ngoài. "
+            "Em đã sửa lại kết luận của mình."
+        )
+        wrong=("Em thấy OM = 3 cm nhỏ hơn bán kính R = 5 cm "
+               "nên em nghĩ điểm M nằm ngoài đường tròn (O).")
+        messages=[
+            {"role":"student","text":wrong},
+            {"role":"assistant","text":"Em hãy kiểm tra lại kết luận vị trí M nhé?"},
+            {"role":"student","text":correct},
+        ]
+        reply, source, meta=ask_tutor(PROBLEM,correct,"b13",messages,2,False)
+        self.assertTrue(meta["lesson_completed"],reply)
+        self.assertTrue(meta["session_closed"],reply)
+        self.assertIn("hoàn thành",reply.lower())
+        self.assertNotIn("kiểm tra lại dấu",reply.lower())
+        self.assertIn("kiểm chứng toán học",source.lower())
+
     def test_no_assumption_other_b13_exercises(self):
         self.assertIsNone(self.check(
             SOLUTION,

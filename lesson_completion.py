@@ -54,6 +54,16 @@ def _b13_single_point(problem: str, student_step: str) -> Optional[tuple[str, bo
         r"\bom\s*=\s*" + _NUM + r"\s*(?:cm)?\s*(<=|>=|[<>=])\s*r\s*=\s*"
         + _NUM, s
     )
+    # Học sinh lớp 9 có thể viết lời giải bằng lời, chẳng hạn:
+    # "OM = 3 cm nhỏ hơn bán kính R = 5 cm". Kiểm chứng đúng lời
+    # so sánh ấy, không yêu cầu chuyển sang ký hiệu nếu đã rõ ràng.
+    verbal = re.findall(
+        r"\bom\s*=\s*" + _NUM
+        + r"\s*(?:cm)?\s*(nho hon|lon hon|bang)\s+(?:ban kinh\s+)?r\s*=\s*"
+        + _NUM, s
+    )
+    verbal_ops = {"nho hon": "<", "lon hon": ">", "bang": "="}
+    comparisons.extend((a, verbal_ops[op], b) for a, op, b in verbal)
     expected_op = {"trong": "<", "tren": "=", "ngoai": ">"}[relation]
     if not comparisons:
         return "Em hãy viết phép so sánh OM với R để làm căn cứ kết luận.", False
@@ -77,6 +87,14 @@ def _b13_single_point(problem: str, student_step: str) -> Optional[tuple[str, bo
     if any(neg and loc in correct_locs and shape == "duong"
            for neg, _, loc, shape in claims):
         return "Trong lời giải còn có một câu phủ định mâu thuẫn với kết luận đúng.", False
+    # "Không phải M nằm trong" phủ định chính kết luận ở dòng sau;
+    # không được xác nhận hoàn thành nếu phát biểu mâu thuẫn.
+    if re.search(
+        r"\bkhong\s+(?:phai|dung)\s+(?:diem\s+)?m\s+"
+        r"(?:nam\s+)?(" + "|".join(correct_locs) + r")\s+duong\s+tron\b",
+        s,
+    ):
+        return "Em hãy kiểm tra câu phủ định trong kết luận của mình.", False
 
     if not re.search(r"\b(vi|do|boi vi)\b", s) or not re.search(r"\b(nen|suy ra|vay)\b", s):
         return "Em hãy nối phép so sánh và kết luận bằng một câu giải thích rõ ràng.", False

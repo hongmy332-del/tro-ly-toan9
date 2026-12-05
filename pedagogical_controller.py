@@ -110,6 +110,40 @@ def _student_turns(messages: Sequence[Mapping[str, Any]] | None) -> list[str]:
     return turns
 
 
+def _writing_intent(current: str) -> bool:
+    """Distinguish a request to WRITE from a report of MISSING writing.
+
+    E.g. "Em chưa trình bày phép so sánh, kiểm tra kết luận giúp em"
+    asks for T2 verification, not a T3 writing lesson. In contrast,
+    "Em chưa biết viết lời giải, hướng dẫn em" is a T3 request.
+    """
+    if not _has(current, _WRITING):
+        return False
+    explicit_writing_request = bool(re.search(
+        r"\b(?:muon|can|xin|nho|giup|huong dan|hay|chi|nen|thu)\b"
+        r"[^.!?;\n]{0,110}\b(?:trinh bay|viet|dien dat|bo cuc|sap xep)"
+        r"\b",
+        current,
+    ))
+    cannot_write = bool(re.search(
+        r"\bchua biet\s+(?:cach\s+)?(?:trinh bay|viet)\b",
+        current,
+    ))
+    if explicit_writing_request or cannot_write:
+        return True
+    checking_an_existing_conclusion = bool(re.search(
+        r"\b(?:kiem tra|day du chua|dung khong|co dung|nhan xet)\b",
+        current,
+    ))
+    merely_describing_writing = bool(re.search(
+        r"\b(?:chua|khong|da|vua)\s+(?:trinh bay|viet)\b",
+        current,
+    ))
+    if checking_an_existing_conclusion and merely_describing_writing:
+        return False
+    return True
+
+
 def analyze_pedagogical_state(
     student_step: str,
     messages: Sequence[Mapping[str, Any]] | None = None,
@@ -132,7 +166,7 @@ def analyze_pedagogical_state(
     if previous_stage not in STAGES:
         previous_stage = STAGE_EXPLORING
 
-    writing_now = _has(current, _WRITING)
+    writing_now = _writing_intent(current)
     claimed_now = _has(current, _CONCLUSION)
     # A claim is an assertion, not merely a quoted possibility or a question.
     uncertain_now = _has(current, _UNCERTAIN)
@@ -176,8 +210,11 @@ def pedagogy_instruction(state: Mapping[str, Any]) -> str:
     common = (
         "Chỉ dùng dữ kiện học sinh thực sự đã viết; không tự nhận là đã kiểm chứng "
         "một kết luận nếu chưa có bằng chứng toán học. Đừng hỏi lại dữ kiện hay "
-        "phép tính mà học sinh vừa nêu rõ. Mỗi lượt chỉ yêu cầu MỘT thao tác mới. "
-        "Không tự giải toàn bài. "
+        "phép tính mà học sinh vừa nêu rõ. Mỗi lượt chỉ yêu cầu MỘT thao tác mới; "
+        "khi đặt câu hỏi gợi mở chỉ hỏi MỘT câu rõ ràng, không nối hai câu hỏi. "
+        "Đánh giá đúng bước học sinh thực sự làm được; không khen quá mức kiểu "
+        "'tuyệt vời, em đã nắm rất chắc' nếu học sinh chưa tự chứng minh hoặc "
+        "trình bày hoàn chỉnh. Không tự giải toàn bài. "
     )
     if stage == STAGE_WRITING:
         return (common +
