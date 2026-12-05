@@ -94,8 +94,13 @@ class B14B16BoundedCompletionTests(unittest.TestCase):
                 self.assertIsNotNone(res)
                 self.assertFalse(res[2])
                 self.assertEqual(res[1],missing)
-        self.assertIsNone(assess_chord_tangent_completion(
-            P,"Em đã hoàn thành bài toán.",student_msgs(S2,S3,S4),["b14","b16"]))
+        # A completion request without the final proof must be evaluated,
+        # but NEVER marked completed merely because the pupil says "done".
+        review = assess_chord_tangent_completion(
+            P,"Em đã hoàn thành bài toán.",student_msgs(S2,S3,S4),["b14","b16"])
+        self.assertIsNotNone(review)
+        self.assertFalse(review[2])
+        self.assertEqual(review[1],"tangent_criterion")
 
     def test_assistant_must_not_supply_missing_student_evidence(self):
         msgs=student_msgs(S2,S4,S5)
