@@ -238,7 +238,8 @@ def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
         ][:12],
         # Open Chapter V concept retrieval does not depend on EXERCISES.
         # 40 examples are only an optional student practice bank.
-        "knowledge_mode": "open_chapter_v56_multilesson_pilot",
+        "knowledge_mode": "open_chapter_v_v56_pilot",
+        "interlesson_mode": "linked_lesson_candidates_v56",
         "linked_lessons": chosen_lessons,
         "linked_lesson_candidates_only": True,
         "linked_lesson_status": link["status"],
