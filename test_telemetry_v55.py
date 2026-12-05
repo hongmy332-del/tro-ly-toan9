@@ -1,0 +1,71 @@
+"""Opt-in, metadata-only test tracking. No student content or identifiers."""
+import json
+import re
+from datetime import datetime, timezone
+from urllib import request, error
+
+ISSUE_URL = "https://api.github.com/repos/hongmy332-del/tro-ly-toan9/issues/5/comments"
+VIEW_URL = "https://github.com/hongmy332-del/tro-ly-toan9/issues/5"
+
+
+def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai):
+    """Explicit allowlist; NEVER serialize problem, transcript, or student ID."""
+    meta = meta if isinstance(meta, dict) else {}
+    src = str(source).lower()
+    channel = ("gemini" if "gia sư ai gemini" in src
+               else "fallback" if "dự phòng" in src
+               else "verifier" if "kiểm chứng" in src else "other")
+    reason = str(meta.get("fallback_reason") or "none")
+    if not re.fullmatch(r"[A-Za-z0-9_:\-]{1,60}", reason):
+        reason = "redacted"
+    model = str(meta.get("model_used") or "none")
+    if not re.fullmatch(r"gemini-[A-Za-z0-9.\-]{1,40}", model):
+        model = "none"
+    rev = str(revision)
+    if not re.fullmatch(r"[0-9a-f]{8,12}", rev):
+        rev = "unknown"
+    return {
+        "kind": "v55_test_event",
+        "utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "revision": rev,
+        "lesson": lesson if lesson in ("b13", "b14", "b15", "b16", "b17") else "unknown",
+        "phase": phase if phase in ("S0", "S1", "S2", "S3") else "unknown",
+        "turn": max(0, min(100, int(turn))),
+        "requested_gemini": bool(use_ai),
+        "channel": channel,
+        "ai_used": bool(meta.get("ai_used")),
+        "api_error": bool(meta.get("api_error")),
+        "reason": reason,
+        "model": model,
+        "completed": bool(meta.get("lesson_completed")),
+        "closed": bool(meta.get("session_closed")),
+    }
+
+
+def upload_event(event, token):
+    """Only a synthetic-trial event may be posted; errors never block tutoring."""
+    if not token or not isinstance(event, dict) or event.get("kind") != "v55_test_event":
+        return False
+    keys = ("kind", "utc", "revision", "lesson", "phase", "turn",
+            "requested_gemini", "channel", "ai_used", "api_error",
+            "reason", "model", "completed", "closed")
+    safe = {key: event.get(key) for key in keys}
+    body = "V5.5 technical test report (no learner content):\n\n~~~json\n" + (
+        json.dumps(safe, ensure_ascii=False, indent=2)) + "\n~~~"
+    req = request.Request(
+        ISSUE_URL,
+        data=json.dumps({"body": body}).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "toan9-v55-anonymous-test",
+        },
+    )
+    try:
+        with request.urlopen(req, timeout=7) as res:
+            return res.status == 201
+    except (error.HTTPError, error.URLError, OSError, TimeoutError, ValueError):
+        return False

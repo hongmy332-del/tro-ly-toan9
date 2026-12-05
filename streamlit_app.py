@@ -18,6 +18,7 @@ from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
+from test_telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
 try:
@@ -833,6 +834,21 @@ def circle_topic_tutor():
         if not allow_ai:
             st.caption("Gemini chưa sẵn sàng trong cấu hình này; trợ lý vẫn dùng ngân hàng câu hỏi do giáo viên biên soạn.")
         st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
+        report_configured = bool(secret_value("GITHUB_TEST_REPORT_TOKEN"))
+        with st.expander("📡 Báo cáo kiểm thử tự động (giáo viên)", expanded=False):
+            st.caption("Chỉ dùng dữ liệu thử nghiệm giả định. Báo cáo GitHub công khai "
+                       "chỉ gồm phiên bản, bài học, nguồn trả lời, mã lỗi và trạng thái. "
+                       "Không gửi đề, lời học sinh, ảnh hay mã học sinh.")
+            if report_configured:
+                test_consent = st.checkbox(
+                    "Tôi thử bằng dữ liệu giả và đồng ý đồng bộ chỉ thông tin kỹ thuật lên GitHub",
+                    value=False, key="v55_test_sync_consent"
+                )
+            else:
+                test_consent = False
+                st.info("Chưa có GITHUB_TEST_REPORT_TOKEN trong Secrets V5.5. "
+                        "Sau lượt học, có thể sao chép báo cáo kỹ thuật thay cho ảnh.")
+            st.markdown(f"[Nhật ký GitHub]({VIEW_URL})")
         if st.button("🚀 Bắt đầu trao đổi với gia sư", type="primary", use_container_width=True):
             if not re.fullmatch(r"[A-Za-z0-9_-]{3,10}", code.strip()):
                 st.error("Mã học sinh gồm 3–10 ký tự, chỉ chữ, số, dấu gạch dưới hoặc gạch ngang.")
@@ -850,6 +866,8 @@ def circle_topic_tutor():
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
                     "started_at":now(), "answered_practice_id":None, "learner_model":{}, "style":"Gợi mở vừa sức", "last_source":"Khởi động S0", "support_log":[],
                     "lesson_completed":False, "session_closed":False,
+                    "test_sync": bool(test_consent and report_configured),
+                    "test_last_event": None, "test_last_upload": None,
                     "geometry_observations":[], "geometry_pending":False,
                 }
                 st.rerun()
@@ -1297,6 +1315,16 @@ def circle_topic_tutor():
                 "phase": ss["phase"]})
             ss["messages"].append({"role": "assistant", "text": reply,
                                     "source": source, "meta": meta})
+            report = event_from_turn(
+                revision=deployed_revision(), lesson=lid, phase=ss["phase"],
+                turn=ss["turns"], source=source, meta=meta,
+                use_ai=ss.get("use_ai", False),
+            )
+            ss["test_last_event"] = report
+            if ss.get("test_sync"):
+                ss["test_last_upload"] = upload_event(
+                    report, secret_value("GITHUB_TEST_REPORT_TOKEN")
+                )
             st.rerun()
     export = {"name":"TRỢ LÝ GỢI MỞ TOÁN 9", "topic":TOPIC_NAME,
               "student_code":ss["student_code"], "session_id":ss["id"], "started_at":ss["started_at"],
@@ -1306,6 +1334,19 @@ def circle_topic_tutor():
               "lesson_completed":bool(ss.get("lesson_completed", False)), "session_closed":bool(ss.get("session_closed", False)),
               "geometry_predictions_checked":ss.get("geometry_observations", []),
               "notes":"Dữ liệu lượt thử lưu trong phiên trình duyệt; không thay cho minh chứng có xác thực."}
+    with st.expander("📡 Kiểm tra kỹ thuật ẩn danh (không cần chụp ảnh)", expanded=False):
+        if ss.get("test_sync"):
+            if ss.get("test_last_upload") is True:
+                st.success("Đã đồng bộ lượt kiểm thử lên GitHub.")
+            elif ss.get("test_last_upload") is False:
+                st.warning("Chưa đồng bộ được; có thể sao chép báo cáo dưới đây.")
+        if ss.get("test_last_event"):
+            st.code(json.dumps(ss["test_last_event"], ensure_ascii=False, indent=2),
+                    language="json")
+            st.caption("Dùng biểu tượng sao chép để gửi báo cáo mà không cần ảnh.")
+        else:
+            st.info("Chưa có lượt trao đổi để lập báo cáo.")
+        st.markdown(f"[Nhật ký GitHub]({VIEW_URL})")
     with st.expander("💾 Tải nhật ký và lưu kết quả thử nghiệm", expanded=False):
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
             json.dumps(export,ensure_ascii=False,indent=2).encode("utf-8"),
