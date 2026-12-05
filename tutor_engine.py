@@ -5,6 +5,7 @@ import json
 import os
 import re
 from typing import Tuple
+from gemini_model_policy import generate_with_legacy_replacement
 
 SOLUTION_REQUEST = re.compile(
     r"(giải\s*(hộ|giùm|giúp)|làm\s*(hộ|giùm)|đáp\s*án|lời\s*giải\s*(đầy\s*đủ|hoàn\s*chỉnh)|"
@@ -327,12 +328,17 @@ def gemini_connection_test() -> tuple[bool, str]:
     try:
         from google import genai
         client = genai.Client(api_key=secret_value("GEMINI_API_KEY"))
-        result = client.models.generate_content(
-            model=secret_value("GEMINI_MODEL") or "gemini-3.8-flash",
+        result, actual_model, model_replaced = generate_with_legacy_replacement(
+            client.models,
+            model=secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite",
             contents="Chỉ trả lời một từ tiếng Việt: SẴN SÀNG",
         )
         if result.text and result.text.strip():
-            return True, "Gemini đã phản hồi được yêu cầu kiểm tra (không gửi dữ liệu học sinh)."
+            suffix = (
+                " Đã tự chuyển từ mô hình Gemini 2.5 cũ sang " + actual_model + "."
+                if model_replaced else " Mô hình: " + actual_model + "."
+            )
+            return True, "Gemini đã phản hồi kiểm tra; không gửi dữ liệu học sinh." + suffix
         return False, "Gemini không trả về văn bản; kiểm tra hạn mức và cấu hình mô hình."
     except Exception as error:
         label = type(error).__name__

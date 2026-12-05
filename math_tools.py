@@ -58,6 +58,39 @@ def sector_measure(R: float, angle: float) -> tuple[float, float]:
     return pi * R * angle / 180, pi * R * R * angle / 360
 
 
+
+def circle_observation_html(R: int, r: int, d: int) -> str:
+    """Non-interactive SVG of the same B17 geometry state held in Streamlit.
+
+    Sliders and prediction controls are on the Streamlit side, ensuring that
+    the picture and evidence always refer to the same numerical values.
+    """
+    classify_two_circles(R, r, d)  # Validate before producing the drawing.
+    if any(type(v) is not int for v in (R, r, d)):
+        raise ValueError("Thông số phải là số nguyên.")
+    if not (1 <= R <= 7 and 1 <= r <= 7 and 0 <= d <= 14):
+        raise ValueError("Thông số ngoài phạm vi mô phỏng.")
+    low, high = min(-R, d-r), max(R, d+r)
+    scale = min(26.0, 560.0 / max(1, high-low), 115.0 / max(R,r))
+    ox, oy = 350 - scale*(low+high)/2, 142
+    ex = ox + d*scale
+    return f"""<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<style>body{{background:#fbfdff;margin:0;padding:6px;font-family:system-ui,sans-serif}}
+svg{{width:100%;height:auto;display:block}}text{{font-size:14px;fill:#263b52}}
+</style></head><body>
+<svg viewBox="0 0 700 285" role="img" aria-label="Hai đường tròn bán kính {R}, {r}, khoảng cách hai tâm {d}">
+<line x1="50" y1="{oy}" x2="650" y2="{oy}" stroke="#d5dfe9"/>
+<circle cx="{ox}" cy="{oy}" r="{R*scale}" stroke="#2377c2" stroke-width="3" fill="none"/>
+<circle cx="{ex}" cy="{oy}" r="{r*scale}" stroke="#0a9b9a" stroke-width="3" fill="none"/>
+<line x1="{ox}" y1="{oy}" x2="{ex}" y2="{oy}" stroke="#ef9b33" stroke-width="2"/>
+<circle cx="{ox}" cy="{oy}" r="4" fill="#183653"/>
+<circle cx="{ex}" cy="{oy}" r="4" fill="#183653"/>
+<text x="{ox+7}" y="{oy-7}">O</text>
+<text x="{ex+7}" y="{oy-7}">O′</text>
+</svg></body></html>"""
+
+
+
 def geometry_html(initial: str = "circle_circle") -> str:
     """HTML độc lập dùng trong st.components.v1.html (iframe), không kết nối internet."""
     if initial not in MODEL_LABELS:

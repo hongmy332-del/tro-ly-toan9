@@ -1,0 +1,220 @@
+
+name: Kiem thu V5.3 KHKT
+
+on:
+  push:
+    branches:
+      - khkt-v5.3
+      - khkt-v5.3-supham
+      - fix-v54-hoan-thanh-bai
+      - fix-v54-b14-step-fallback-20261203
+      - quality-gate-v54-regression-20261203
+      - v55-unified-chapter-v-pedagogy-20261203
+      - main
+  pull_request:
+    branches:
+      - khkt-v5.3-supham
+      - v55-unified-chapter-v-pedagogy-20261203
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Tai ma nguon
+        uses: actions/checkout@v4
+
+      - name: Cai dat Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Kiem tra cu phap Python
+        run: |
+          python -m py_compile gemini_model_policy.py tests/test_gemini_model_policy.py
+          python -m py_compile telemetry_v55.py tests/test_telemetry_v55.py
+          python -m py_compile pedagogy_audit_v55.py tests/test_pedagogy_audit_v55.py
+          python -m py_compile b14_misconception_v55.py tests/test_b14_misconception_v55.py
+          python -m py_compile b15_misconception_v55.py tests/test_b15_misconception_v55.py
+          python -m py_compile b15_arc_misconception_v55.py tests/test_b15_arc_misconception_v55.py
+          python -m py_compile b15_sector_misconception_v55.py tests/test_b15_sector_misconception_v55.py
+          python -m py_compile b16_line_circle_v55.py tests/test_b16_line_circle_v55.py
+          python -m py_compile tests/test_b16_textbook_terms_v55.py
+          python -m py_compile b16_tangent_point_v55.py tests/test_b16_tangent_point_v55.py
+          python -m py_compile b16_two_tangents_v55.py tests/test_b16_two_tangents_v55.py
+          python -m py_compile circle_tutor.py
+          python -m py_compile khkt_v53.py
+          python -m py_compile test_khkt_v53.py
+          python -m py_compile math_tools.py geometry_evidence.py streamlit_app.py test_geometry_evidence.py
+          python -m py_compile unified_pedagogy_v55.py tests/test_unified_pedagogy_v55.py
+          python -m py_compile circle_curriculum.py tests/test_lesson_auto_routing_v55.py
+          python -m py_compile open_curriculum_v56.py tests/test_open_curriculum_v56.py
+          python -m py_compile interlesson_router_v56.py tests/test_interlesson_router_v56.py
+          python -m py_compile sgk_2026_alignment_v56.py tests/test_sgk_2026_alignment_v56.py
+          python -m py_compile tests/test_20_sgk_cards_v56.py
+          python -m py_compile tests/test_end_to_end_interlesson_v56.py
+          python -m py_compile b14_b16_progress_v56.py tests/test_b14_b16_progress_v56.py
+          python -m py_compile tests/test_b14_b16_third_turn_v56.py
+          python -m py_compile b14_b16_completion_v56.py tests/test_b14_b16_completion_v56.py
+          python -m py_compile geometry_diagram_v57.py image_reader.py tests/test_geometry_diagram_v57.py tests/test_student_diagram_review_v57.py
+          python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
+
+      - name: Chay bo kiem thu V5.3
+        run: |
+          python -m unittest -v test_khkt_v53.py
+
+      - name: Kiem thu du doan hinh hoc va ket noi Gemini
+        run: |
+          python -m unittest -v test_geometry_evidence.py
+
+      - name: Kiem thu bo dieu khien su pham T1-T3
+        run: |
+          python -m unittest -v test_pedagogical_controller.py
+
+      - name: Kiem thu xac nhan hoan thanh B13
+        run: |
+          python -m unittest -v test_lesson_completion.py
+
+      - name: Kiem thu hoi thoai B14 khi H la trung diem da cho
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_midpoint_completion.py' -v
+
+      - name: Kiem thu hoi thoai dau cuoi va Gemini outage
+        run: |
+          python -m unittest discover -s tests -p 'test_tutor_regression_gate.py' -v
+
+      - name: Kiem thu ma phien ban tren Streamlit
+        run: |
+          python -m unittest discover -s tests -p 'test_release_info.py' -v
+
+      - name: Kiem thu co che chung V5.5 ca 5 bai
+        run: |
+          python -m unittest discover -s tests -p 'test_unified_pedagogy_v55.py' -v
+
+      - name: Kiem thu tu nhan dien B15 do dai cung va B14 so do cung
+        run: |
+          python -m unittest discover -s tests -p 'test_lesson_auto_routing_v55.py' -v
+
+      - name: Kiem thu thay the mo hinh Gemini cu 404
+        run: |
+          python -m unittest discover -s tests -p 'test_gemini_model_policy.py' -v
+
+      - name: Kiem tra bao cao an danh V5.5
+        run: |
+          python -m unittest discover -s tests -p 'test_telemetry_v55.py' -v
+
+      - name: Kiem tra chat luong goi mo V5.5 theo bo quy tac
+        run: |
+          python -m unittest discover -s tests -p 'test_pedagogy_audit_v55.py' -v
+
+      - name: Kiem tra xu ly sai lam chung minh B14 va bao cao an danh
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_misconception_v55.py' -v
+
+      - name: Kiem thu nhan dien sai cong thuc vanh khuyen B15
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_misconception_v55.py' -v
+
+      - name: Kiem thu B15 sai cong thuc do dai cung va ti so goc o tam
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_arc_misconception_v55.py' -v
+
+      - name: Kiem thu B15 sai dien tich hinh quat va bai lam trung gian
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_sector_misconception_v55.py' -v
+
+      - name: Kiem thu B16 vi tri duong thang va duong tron
+        run: |
+          python -m unittest discover -s tests -p 'test_b16_line_circle_v55.py' -v
+
+      - name: Kiem tra thuat ngu Bai 16 theo SGK KNTT
+        run: |
+          python -m unittest discover -s tests -p 'test_b16_textbook_terms_v55.py' -v
+
+      - name: Kiem thu B16 dieu kien nhan biet tiep tuyen tai A
+        run: |
+          python -m unittest discover -s tests -p 'test_b16_tangent_point_v55.py' -v
+
+      - name: Kiem thu B16 hai tiep tuyen va dieu kien ap dung
+        run: |
+          python -m unittest discover -s tests -p 'test_b16_two_tangents_v55.py' -v
+
+      - name: Kiem thu hoc lieu mo Chương V V5.6
+        run: |
+          python -m unittest discover -s tests -p 'test_open_curriculum_v56.py' -v
+
+      - name: Kiem thu tu nhan dien lien bai Chuong V V5.6
+        run: |
+          python -m unittest discover -s tests -p 'test_interlesson_router_v56.py' -v
+
+      - name: Kiem tra tuan thu thuat ngu va can cu SGK Toan 9 KNTT
+        run: |
+          python -m unittest discover -s tests -p 'test_sgk_2026_alignment_v56.py' -v
+
+      - name: Kiem dinh 20 the kien thuc KNTT va 40 bai mau
+        run: |
+          python -m unittest discover -s tests -p 'test_20_sgk_cards_v56.py' -v
+
+      - name: Kiem thu dau cuoi bai toan lien bai tren Chatbox V5.6
+        run: |
+          python -m unittest discover -s tests -p 'test_end_to_end_interlesson_v56.py' -v
+
+      - name: Kiem thu B14 B16 tiep noi chung minh theo SGK
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_b16_progress_v56.py' -v
+
+      - name: Kiem thu luot 3 lien bai chong suy luan vong tron
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_b16_third_turn_v56.py' -v
+
+      - name: Kiem thu xac nhan hoan thanh chung minh lien bai B14 B16
+        run: |
+          python -m unittest discover -s tests -p 'test_b14_b16_completion_v56.py' -v
+
+      - name: Kiem thu V5.7 B17 hoi thoai giai doan dau
+        run: |
+          python -m unittest discover -s tests -p 'test_b17_visual_scaffold_v57.py' -v
+
+      - name: Kiem thu V5.7 T3 hoc sinh tu trinh bay B17
+        run: |
+          python -m unittest discover -s tests -p 'test_b17_t3_writing_v57.py' -v
+
+      - name: Kiem thu V5.7 hinh ve theo gia thiet va tu ve
+        run: |
+          python -m unittest discover -s tests -p 'test_geometry_diagram_v57.py' -v
+
+      - name: Cai dat thu vien de kiem tra khoi dong Streamlit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Kiem thu phan tich anh ve an toan V5.7
+        run: |
+          python -m unittest discover -s tests -p 'test_student_diagram_review_v57.py' -v
+
+      - name: Kiem tra khoi dong Streamlit V5.5
+        run: |
+          set -eu
+          streamlit run streamlit_app.py --server.headless true --server.port 8501 --server.address 127.0.0.1 > /tmp/streamlit-v55.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          healthy=0
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent --show-error http://127.0.0.1:8501/_stcore/health > /dev/null 2>&1; then
+              healthy=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" -ne 1 ]; then
+            cat /tmp/streamlit-v55.log
+            exit 1
+          fi
+          curl --fail --silent --show-error -o /tmp/streamlit-homepage.html http://127.0.0.1:8501/
+          test -s /tmp/streamlit-homepage.html
+          echo "Streamlit server health and homepage: OK"
