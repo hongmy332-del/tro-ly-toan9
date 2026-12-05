@@ -15,6 +15,7 @@ from b15_misconception_v55 import annulus_formula_misconception, guided_annulus_
 from b15_arc_misconception_v55 import arc_length_error, guided_arc_check
 from b15_sector_misconception_v55 import sector_area_error, guided_sector_check
 from b16_line_circle_v55 import line_circle_error, guided_line_circle_check
+from b16_tangent_point_v55 import tangent_at_a_unjustified, guided_tangent_point_check
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -29,7 +30,8 @@ AUDIT_FLAGS = frozenset({
     "b15_student_arc_area_formula", "b15_student_arc_missing_fraction",
     "b15_student_sector_full_circle",
     "b16_student_distance_less", "b16_student_distance_equal",
-    "b16_student_distance_greater", "b16_guidance_needs_review",
+    "b16_student_distance_greater", "b16_student_tangent_point",
+    "b16_guidance_needs_review",
 })
 
 
@@ -171,6 +173,21 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
             else:
                 b16_teaching_response = "needs_review"
                 flags.add("b16_guidance_needs_review")
+
+    # Independently cover the proof-gap case after the distance checks;
+    # do not relabel a turn already attributed to a different B16 error.
+    if lesson == "b16" and b16_student_error == "not_applicable" and (
+        tangent_at_a_unjustified(problem, student_step, lesson)
+    ):
+        b16_student_error = "tangent_point_not_verified"
+        flags.add("b16_student_tangent_point")
+        if (meta or {}).get("b16_correction") == "deterministic_scaffold" and (
+            guided_tangent_point_check(reply)
+        ):
+            b16_teaching_response = "scaffold_rule_passed"
+        else:
+            b16_teaching_response = "needs_review"
+            flags.add("b16_guidance_needs_review")
 
     items = sorted(flags & AUDIT_FLAGS)
     if b16_teaching_response == "scaffold_rule_passed":

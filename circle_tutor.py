@@ -31,6 +31,7 @@ from b15_misconception_v55 import annulus_formula_misconception, correction_hint
 from b15_arc_misconception_v55 import arc_length_error, arc_correction_hint
 from b15_sector_misconception_v55 import sector_area_error, sector_correction_hint
 from b16_line_circle_v55 import line_circle_error, line_circle_hint
+from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
 
   
 
@@ -1165,6 +1166,20 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["b16_correction"] = "deterministic_scaffold"
             return (line_circle_hint(b16_error),
                     "Kiểm chứng sai lầm B16 · gợi mở số điểm chung", meta)
+
+    # B16 textbook tangent criterion: a perpendicular at A is not
+    # sufficient unless A belongs to the circle (O). Scope is narrow;
+    # preserve proper proofs and learner questions without a conclusion.
+    if lesson_id == "b16" and tangent_at_a_unjustified(
+        problem, student_step, lesson_id
+    ):
+        meta["diagnostic"] = "B16: kết luận tiếp tuyến tại A khi chưa xác minh A thuộc đường tròn"
+        meta["fallback_reason"] = "b16_student_tangent_point"
+        meta["support_level"] = "B16 · kiểm chứng điều kiện nhận biết tiếp tuyến"
+        meta["b16_misconception"] = "tangent_point_not_verified"
+        meta["b16_correction"] = "deterministic_scaffold"
+        return (tangent_point_hint(),
+                "Kiểm chứng sai lầm B16 · gợi mở chứng minh tiếp tuyến", meta)
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.
