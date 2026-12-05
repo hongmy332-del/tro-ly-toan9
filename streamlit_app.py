@@ -1582,10 +1582,16 @@ with st.sidebar:
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
-        st.sidebar.info(
-            "Trạng thái T1–T3: "
-            + st.session_state.get("t1t3_stage", "chưa có")
+        # The sidebar must reflect the CURRENT exercise, not the last stage
+        # cached globally from an earlier exercise or chat session.
+        pedagogy_status = (
+            ((active.get("learner_model") or {}).get("pedagogy_state") or {})
+            if isinstance(active, dict) else {}
         )
+        stage_now = pedagogy_status.get(
+            "stage", "exploring" if isinstance(active, dict) else "chưa bắt đầu"
+        )
+        st.sidebar.info("Trạng thái T1–T3: " + stage_now)
         if isinstance(active, dict) and active.get("lesson_completed"):
             st.sidebar.success("✅ Bài học đã hoàn thành")
         elif isinstance(active, dict) and active.get("session_closed"):
