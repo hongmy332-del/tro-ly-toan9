@@ -192,6 +192,10 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_15_core_t1t3_v58.py' -v
 
+      - name: Kiem thu V5.8 phan biet ket luan va chung minh
+        run: |
+          python -m unittest discover -s tests -p 'test_v58_semantic_guards.py' -v
+
       - name: Kiem thu V5.7 hinh ve theo gia thiet va tu ve
         run: |
           python -m unittest discover -s tests -p 'test_geometry_diagram_v57.py' -v
