@@ -73,7 +73,7 @@ class SemanticGuardsV58(unittest.TestCase):
             "Thầy cô kiểm tra đúng không ạ?"
         )
         reply, source, meta = question("b17", text)
-        self.assertIn("tiếp xúc ngoài chưa phù hợp", reply.lower(), reply)
+        self.assertIn("tiếp xúc ngoài chưa đúng", reply.lower(), reply)
         self.assertIn("d = r + r", reply.lower(), reply)
         self.assertIn("tự so sánh", reply.lower(), reply)
         self.assertNotIn("cắt nhau tại hai điểm phân biệt", reply.lower())
