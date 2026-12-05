@@ -375,11 +375,33 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     from math_tools import classify_two_circles
     relationship, _ = classify_two_circles(R, r, d)
     if relationship == "Cắt nhau":
+        # T2: a mathematically correct final claim is NOT evidence that the
+        # student has actually supplied its supporting inequalities. Only call
+        # the student's reasoning correct if they supplied the numeric chain.
+        inequality_pairs = re.findall(
+            r"([^<>\\n.;]{0,80})<([^<>\\n.;]{0,80})<([^<>\\n.;]{0,80})",
+            student_step,
+        )
+        has_checked_inequality = False
+        for left, middle, right in inequality_pairs:
+            values = [re.findall(number, part) for part in (left, middle, right)]
+            if all(values):
+                x, y, zz = [float(group[-1].replace(",", ".")) for group in values]
+                if (abs(x - abs(R-r)) < 1e-6 and abs(y - d) < 1e-6
+                        and abs(zz - (R+r)) < 1e-6 and x < y < zz):
+                    has_checked_inequality = True
+                    break
+        if not has_checked_inequality:
+            return (
+                "Kết luận hai đường tròn cắt nhau tại hai điểm của em phù hợp "
+                "với dữ kiện đề. Tuy nhiên, em mới nêu kết luận, chưa trình bày "
+                "phép so sánh làm căn cứ. Em hãy tự viết bất đẳng thức so sánh "
+                "OO' với |R−r| và R+r; em sẽ viết như thế nào?"
+            )
         return (
             "Lập luận về vị trí tương đối và kết luận hai điểm chung của em đúng. "
-            f"Vì |R−r| = {abs(R-r):g} cm < OO' = {d:g} cm "
-            f"< R+r = {R+r:g} cm nên hai đường tròn cắt nhau tại hai điểm "
-            "phân biệt. Em không cần tính lại hay trả lời lại số điểm chung. "
+            "Em đã sử dụng phép so sánh khoảng cách hai tâm với tổng và hiệu "
+            "hai bán kính. Em không cần tính lại hay trả lời lại số điểm chung. "
             "Nếu muốn, em có thể tự viết lập luận ấy thành lời giải ngắn gọn."
         )
     return (
