@@ -19,6 +19,7 @@ from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, less
 from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
+from pedagogy_audit_v55 import audit_turn
 from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
 try:
@@ -1315,10 +1316,19 @@ def circle_topic_tutor():
                 "phase": ss["phase"]})
             ss["messages"].append({"role": "assistant", "text": reply,
                                     "source": source, "meta": meta})
+            try:
+                audit_result = audit_turn(
+                    lesson=lid, problem=ss["problem"], student_step=user_step,
+                    reply=reply, messages=ss["messages"], meta=meta,
+                )
+            except Exception:
+                # Audit must never prevent the learner from continuing.
+                audit_result = {"status": "not_evaluated", "flags": [],
+                                "scope": "limited_rules"}
             report = event_from_turn(
                 revision=deployed_revision(), lesson=lid, phase=ss["phase"],
                 turn=ss["turns"], source=source, meta=meta,
-                use_ai=ss.get("use_ai", False),
+                use_ai=ss.get("use_ai", False), audit=audit_result,
             )
             ss["test_last_event"] = report
             if ss.get("test_sync"):
@@ -1340,6 +1350,9 @@ def circle_topic_tutor():
                 st.success("Đã đồng bộ lượt kiểm thử lên GitHub.")
             elif ss.get("test_last_upload") is False:
                 st.warning("Chưa đồng bộ được; có thể sao chép báo cáo dưới đây.")
+        st.caption("Chất lượng: chỉ phát hiện một số quy tắc hình thức và lỗi "
+                   "suy luận B14 đã biết. Không có cảnh báo KHÔNG đồng nghĩa "
+                   "câu trả lời đúng hoàn toàn về toán học.")
         if ss.get("test_last_event"):
             st.code(json.dumps(ss["test_last_event"], ensure_ascii=False, indent=2),
                     language="json")

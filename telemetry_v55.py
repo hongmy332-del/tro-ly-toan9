@@ -8,7 +8,7 @@ ISSUE_URL = "https://api.github.com/repos/hongmy332-del/tro-ly-toan9/issues/5/co
 VIEW_URL = "https://github.com/hongmy332-del/tro-ly-toan9/issues/5"
 
 
-def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai):
+def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audit=None):
     """Explicit allowlist; NEVER serialize problem, transcript, or student ID."""
     meta = meta if isinstance(meta, dict) else {}
     src = str(source).lower()
@@ -39,6 +39,22 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai):
         "model": model,
         "completed": bool(meta.get("lesson_completed")),
         "closed": bool(meta.get("session_closed")),
+        # Whitelisted, fixed-value flags; never include text or student details.
+        "quality_status": (
+            audit.get("status") if isinstance(audit, dict)
+            and audit.get("status") in
+            ("no_rule_triggered", "flagged_for_review", "guard_intervened", "not_evaluated")
+            else "not_evaluated"
+        ),
+        "quality_flags": sorted({
+            code for code in (audit.get("flags", []) if isinstance(audit, dict) else [])
+            if isinstance(code, str) and code in (
+                "multiple_questions", "solution_dump", "repeated_prompt",
+                "b14_circular_right_triangle", "b14_unsupported_sgk",
+                "b14_blocked_ai_reply",
+            )
+        }),
+        "quality_scope": "limited_rules",
     }
 
 
@@ -48,7 +64,8 @@ def upload_event(event, token):
         return False
     keys = ("kind", "utc", "revision", "lesson", "phase", "turn",
             "requested_gemini", "channel", "ai_used", "api_error",
-            "reason", "model", "completed", "closed")
+            "reason", "model", "completed", "closed",
+            "quality_status", "quality_flags", "quality_scope")
     safe = {key: event.get(key) for key in keys}
     body = "V5.5 technical test report (no learner content):\n\n~~~json\n" + (
         json.dumps(safe, ensure_ascii=False, indent=2)) + "\n~~~"

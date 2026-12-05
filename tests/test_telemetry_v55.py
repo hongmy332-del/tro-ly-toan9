@@ -51,6 +51,20 @@ class TelemetryV55Tests(unittest.TestCase):
             self.assertIn("/issues/5/comments",req.full_url)
             self.assertNotIn("FAKE_TOKEN",json.loads(req.data)["body"])
 
+    def test_audit_flags_in_metadata_no_raw_text(self):
+        report=self.sample(audit={
+            "status":"flagged_for_review",
+            "flags":["repeated_prompt", "API_SECRET", "b14_circular_right_triangle"],
+            "learner_text":"PRIVATE"
+        })
+        raw=json.dumps(report,ensure_ascii=False)
+        self.assertEqual(report["quality_status"],"flagged_for_review")
+        self.assertEqual(report["quality_flags"],
+                         ["b14_circular_right_triangle","repeated_prompt"])
+        self.assertNotIn("PRIVATE",raw)
+        self.assertNotIn("API_SECRET",raw)
+        self.assertEqual(report["quality_scope"],"limited_rules")
+
     def test_github_error_does_not_block_chat(self):
         with patch("telemetry_v55.request.urlopen",
                    side_effect=HTTPError("url",403,"denied",{},None)):
