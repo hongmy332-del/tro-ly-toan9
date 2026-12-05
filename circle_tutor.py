@@ -1163,6 +1163,30 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     if lesson_id == "b13":
         checked_b13 = verify_lesson_completion("b13", problem, student_step, messages)
         if checked_b13 is not None and checked_b13[1]:
+            # A mathematically correct B13 explanation is not permission to
+            # terminate a T3 writing lesson. The learner may still be asking
+            # to practise a formal solution. Keep the dialogue open until an
+            # explicit end request, while recording the mathematics as checked.
+            if (pedagogy_state.get("stage") == "writing"
+                    and not finish_requested(student_step)):
+                meta["lesson_completed"] = False
+                meta["session_closed"] = False
+                meta["math_checked"] = True
+                meta["diagnostic"] = (
+                    "B13: toán học đúng; học sinh vẫn yêu cầu luyện trình bày T3"
+                )
+                meta["support_level"] = "V5.8 · tiếp tục luyện trình bày B13"
+                plan["lesson_completed"] = False
+                plan["session_closed"] = False
+                pedagogy_state["conclusion_verified"] = True
+                return (
+                    "Phép so sánh và kết luận về vị trí điểm M của em phù hợp "
+                    "với dữ kiện đề. Em đang muốn luyện cách trình bày tự luận "
+                    "nên gia sư sẽ tiếp tục hỗ trợ. Em hãy tự viết câu mở đầu "
+                    "nêu bán kính R và khoảng cách OM theo đề như thế nào?",
+                    "T3 · kiểm chứng toán học và gợi mở trình bày B13",
+                    meta,
+                )
             meta["lesson_completed"] = True
             meta["session_closed"] = True
             meta["diagnostic"] = "B13: đã kiểm chứng số liệu, phép so sánh và kết luận"
