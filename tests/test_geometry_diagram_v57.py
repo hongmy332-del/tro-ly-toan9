@@ -66,6 +66,25 @@ class DrawingTests(unittest.TestCase):
         self.assertEqual((spec["R"],spec["r"],spec["d"]),(5,3,7))
         self.assertIn(">O′<",render_diagram(spec))
 
+    def test_screenshot_20261205_exact_input_without_lesson_metadata(self):
+        # Hình bị bỏ qua trong bản triển khai dù có đủ R, r, OO'.
+        problem=("Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), "
+                 "biết OO' = 7 cm. Xác định vị trí tương đối của hai đường tròn.")
+        for related in ([], None, ["b17"]):
+            with self.subTest(related=related):
+                spec=match_diagram(problem,related)
+                self.assertIsNotNone(spec)
+                self.assertEqual(spec["kind"],"two_circles")
+                self.assertEqual((spec["R"],spec["r"],spec["d"]),(5,3,7))
+                self.assertIn(">O′<",render_diagram(spec))
+
+    def test_screenshot_problem_routes_to_b17(self):
+        from interlesson_router_v56 import detect_linked_lessons
+        problem=("Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), "
+                 "biết OO' = 7 cm. Xác định vị trí tương đối của hai đường tròn.")
+        route=detect_linked_lessons(problem)
+        self.assertIn("b17",route["lessons"])
+
     def test_b17_worded_radius_pair(self):
         spec=match_diagram(
             "Hai đường tròn có bán kính 4 cm và 3 cm, d = 7 cm.",
