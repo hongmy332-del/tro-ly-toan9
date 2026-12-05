@@ -34,7 +34,7 @@ jobs:
       - name: Kiem tra cu phap Python
         run: |
           python -m py_compile gemini_model_policy.py tests/test_gemini_model_policy.py
-          python -m py_compile test_telemetry_v55.py tests/test_telemetry_v55.py
+          python -m py_compile telemetry_v55.py tests/test_telemetry_v55.py
           python -m py_compile circle_tutor.py
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py

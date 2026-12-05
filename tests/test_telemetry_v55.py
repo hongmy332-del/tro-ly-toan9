@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
-from test_telemetry_v55 import event_from_turn, upload_event
+from telemetry_v55 import event_from_turn, upload_event
 
 
 class TelemetryV55Tests(unittest.TestCase):
@@ -36,7 +36,7 @@ class TelemetryV55Tests(unittest.TestCase):
         self.assertEqual(value["reason"],"ClientError:404")
 
     def test_no_token_no_network(self):
-        with patch("test_telemetry_v55.request.urlopen") as call:
+        with patch("telemetry_v55.request.urlopen") as call:
             self.assertFalse(upload_event(self.sample(),""))
         call.assert_not_called()
 
@@ -45,14 +45,14 @@ class TelemetryV55Tests(unittest.TestCase):
             status=201
             def __enter__(self): return self
             def __exit__(self,*args): pass
-        with patch("test_telemetry_v55.request.urlopen",return_value=Response()) as send:
+        with patch("telemetry_v55.request.urlopen",return_value=Response()) as send:
             self.assertTrue(upload_event(self.sample(),"FAKE_TOKEN"))
             req=send.call_args.args[0]
             self.assertIn("/issues/5/comments",req.full_url)
             self.assertNotIn("FAKE_TOKEN",json.loads(req.data)["body"])
 
     def test_github_error_does_not_block_chat(self):
-        with patch("test_telemetry_v55.request.urlopen",
+        with patch("telemetry_v55.request.urlopen",
                    side_effect=HTTPError("url",403,"denied",{},None)):
             self.assertFalse(upload_event(self.sample(),"FAKE_TOKEN"))
 
