@@ -43,5 +43,46 @@ class B17VisualScaffoldTest(unittest.TestCase):
         self.assertFalse(metadata["session_closed"])
 
 
+    def test_second_turn_verifies_two_intersections_without_reasking(self):
+        # Lượt T2: học sinh đã tự viết điều kiện đúng và muốn gia sư kiểm tra.
+        answer = (
+            "Em thấy |R−r|=2 < OO'=7 < R+r=8 nên hai đường tròn "
+            "cắt nhau tại hai điểm phân biệt. Thầy cô kiểm tra giúp em ạ."
+        )
+        history = [
+            {"role": "assistant", "text": "Em đã thử cách nào?"},
+            {"role": "student", "text": STUDENT},
+            {"role": "assistant", "text": "Em hãy tự viết một bất đẳng thức."},
+            {"role": "student", "text": answer},
+        ]
+        reply, source, meta = ask_tutor(
+            PROBLEM, answer, "b17", history, turn=2,
+            use_ai=False, learner_model={}, phase="S1",
+        )
+        self.assertIn("Lập luận về vị trí tương đối", reply, msg=reply)
+        self.assertIn("hai điểm", reply.lower(), msg=reply)
+        self.assertIn("Kiểm chứng", source)
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+
+    def test_wrong_b17_arithmetic_cannot_pass_even_with_correct_claim(self):
+        answer = (
+            "R + r = 5 + 3 = 9 cm, |R−r| = 2 cm. "
+            "Em kết luận hai đường tròn cắt nhau tại hai điểm. "
+            "Nhờ thầy cô kiểm tra."
+        )
+        history = [
+            {"role": "assistant", "text": "Em đã thử cách nào?"},
+            {"role": "student", "text": answer},
+        ]
+        reply, _, meta = ask_tutor(
+            PROBLEM, answer, "b17", history, turn=1,
+            use_ai=False, learner_model={}, phase="S1",
+        )
+        self.assertIn("kiểm tra lại phép tính", reply, msg=reply)
+        self.assertNotIn("Lập luận về vị trí tương đối", reply)
+        self.assertFalse(meta["lesson_completed"])
+
+
 if __name__ == "__main__":
     unittest.main()
