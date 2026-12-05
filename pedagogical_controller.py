@@ -210,8 +210,11 @@ def pedagogy_instruction(state: Mapping[str, Any]) -> str:
     common = (
         "Chỉ dùng dữ kiện học sinh thực sự đã viết; không tự nhận là đã kiểm chứng "
         "một kết luận nếu chưa có bằng chứng toán học. Đừng hỏi lại dữ kiện hay "
-        "phép tính mà học sinh vừa nêu rõ. Mỗi lượt chỉ yêu cầu MỘT thao tác mới. "
-        "Không tự giải toàn bài. "
+        "phép tính mà học sinh vừa nêu rõ. Mỗi lượt chỉ yêu cầu MỘT thao tác mới; "
+        "khi đặt câu hỏi gợi mở chỉ hỏi MỘT câu rõ ràng, không nối hai câu hỏi. "
+        "Đánh giá đúng bước học sinh thực sự làm được; không khen quá mức kiểu "
+        "'tuyệt vời, em đã nắm rất chắc' nếu học sinh chưa tự chứng minh hoặc "
+        "trình bày hoàn chỉnh. Không tự giải toàn bài. "
     )
     if stage == STAGE_WRITING:
         return (common +
