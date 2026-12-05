@@ -179,9 +179,9 @@ def _point_position_mismatch(problem: str, step: str) -> str | None:
     else:
         condition = "OM bằng bán kính R"
     return (
-        "Em đã nêu kết luận về vị trí M, nhưng cần kiểm tra lại với dữ kiện. "
-        f"Khi {condition}, em thử hình dung điểm M nằm ở đâu so với "
-        "đường tròn? Em có muốn sửa lại kết luận của mình không?"
+        "Kết luận về vị trí M chưa phù hợp với dữ kiện. "
+        f"Khi {condition}, em tự xác định lại vị trí của điểm M "
+        "so với đường tròn (O) như thế nào?"
     )
 
 
