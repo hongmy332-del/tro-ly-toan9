@@ -76,6 +76,18 @@ class TelemetryV55Tests(unittest.TestCase):
         self.assertEqual(report["b14_teaching_response"],"scaffold_rule_passed")
         self.assertNotIn("student_secret",json.dumps(report))
 
+    def test_b15_audit_enum_whitelisted(self):
+        report=self.sample(audit={
+            "b15_student_error":"user_STUDENT_SECRET",
+            "b15_teaching_response":"scaffold_rule_passed",
+            "flags":["b15_student_wrong_annulus_formula","UNTRUSTED"],
+            "status":"guard_intervened"
+        })
+        self.assertEqual(report["b15_student_error"],"not_applicable")
+        self.assertEqual(report["b15_teaching_response"],"scaffold_rule_passed")
+        self.assertEqual(report["quality_flags"],["b15_student_wrong_annulus_formula"])
+        self.assertNotIn("STUDENT_SECRET",json.dumps(report))
+
     def test_github_error_does_not_block_chat(self):
         with patch("telemetry_v55.request.urlopen",
                    side_effect=HTTPError("url",403,"denied",{},None)):

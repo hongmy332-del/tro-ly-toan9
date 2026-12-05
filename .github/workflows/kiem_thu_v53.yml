@@ -37,6 +37,7 @@ jobs:
           python -m py_compile telemetry_v55.py tests/test_telemetry_v55.py
           python -m py_compile pedagogy_audit_v55.py tests/test_pedagogy_audit_v55.py
           python -m py_compile b14_misconception_v55.py tests/test_b14_misconception_v55.py
+          python -m py_compile b15_misconception_v55.py tests/test_b15_misconception_v55.py
           python -m py_compile circle_tutor.py
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
@@ -91,6 +92,10 @@ jobs:
       - name: Kiem tra xu ly sai lam chung minh B14 va bao cao an danh
         run: |
           python -m unittest discover -s tests -p 'test_b14_misconception_v55.py' -v
+
+      - name: Kiem thu nhan dien sai cong thuc vanh khuyen B15
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_misconception_v55.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

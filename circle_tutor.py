@@ -27,6 +27,7 @@ from pedagogical_controller import (
 from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
 from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose_task_mismatch
 from b14_misconception_v55 import student_assumes_unproved_right_angle, correction_hint
+from b15_misconception_v55 import annulus_formula_misconception, correction_hint as b15_correction_hint
 
   
 
@@ -1103,6 +1104,18 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["b14_misconception"] = "unproved_right_triangle"
         meta["b14_correction"] = "deterministic_scaffold"
         return correction_hint(), "Kiểm chứng sai lầm B14 · gợi mở chứng minh", meta
+
+    # Specific B15 misconception: annulus area is not pi*(R-r)^2.
+    # Use one deterministic Socratic question and keep final answer withheld.
+    if lesson_id == "b15" and annulus_formula_misconception(
+        problem, student_step, lesson_id
+    ):
+        meta["diagnostic"] = "B15: nhầm bình phương hiệu hai bán kính với hiệu hai diện tích"
+        meta["fallback_reason"] = "b15_student_wrong_annulus_formula"
+        meta["support_level"] = "B15 · kiểm chứng công thức vành khuyên"
+        meta["b15_misconception"] = "annulus_radius_difference_squared"
+        meta["b15_correction"] = "deterministic_scaffold"
+        return b15_correction_hint(), "Kiểm chứng sai lầm B15 · gợi mở công thức", meta
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.
