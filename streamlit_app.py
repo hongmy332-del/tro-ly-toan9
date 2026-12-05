@@ -21,7 +21,11 @@ from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from pedagogy_audit_v55 import audit_turn
-from image_reader import read_math_image, read_student_work_image, ImageReadingError, MAX_IMAGE_BYTES
+from image_reader import (
+    read_math_image, read_student_work_image, read_student_diagram_image,
+    ImageReadingError, MAX_IMAGE_BYTES,
+)
+from geometry_diagram_v57 import match_diagram, render_diagram
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
 try:
     from math_tools import circle_observation_html
@@ -734,7 +738,7 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.4 · Dự đoán và gợi mở thích ứng</div>
+        <div class="v5-subbrand">Gia sư Chương V · V5.7 thử nghiệm · Hình vẽ hỗ trợ</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
@@ -923,7 +927,7 @@ def circle_topic_tutor():
         bits.append(f'<div class="v5-phase {css}"><strong>{phase}</strong> · {name}</div>')
     st.markdown('<div class="v5-phases">' + ''.join(bits) + '</div>', unsafe_allow_html=True)
 
-    chat_col, support_col = st.columns([2.15, 1], gap="medium")
+    chat_col, support_col = st.columns([1.85, 1.2], gap="medium")
     incoming_from_chat = None
     quick_message = None
     with chat_col:
@@ -964,6 +968,86 @@ def circle_topic_tutor():
             st.success("Em đã nộp bài tự làm. Giáo viên sẽ kiểm tra; ứng dụng không tự chấm điểm.")
 
     with support_col:
+        st.markdown("### 📐 Hình vẽ hỗ trợ")
+        diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
+        if diagram:
+            st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
+                       "KHÔNG dùng hình thay cho chứng minh.")
+            if not diagram["exact_given"]:
+                st.warning("Đây là hình minh họa dạng toán, chưa phải hình chuẩn "
+                           "chính xác của mọi đề. Em cần đối chiếu dữ kiện.")
+            mode_v57=st.radio(
+                "Cách sử dụng hình",
+                ["Xem hình theo đề","Tập tự vẽ từng bước"],
+                horizontal=True, key=f"v57_mode_{ss['id']}")
+            if mode_v57=="Tập tự vẽ từng bước":
+                stage_v57=st.slider(
+                    "Bước dựng hình",0,len(diagram["steps"])-1,0,
+                    key=f"v57_stage_{ss['id']}")
+                st.info(f"Bước {stage_v57+1}: {diagram['steps'][stage_v57]}")
+            else:
+                stage_v57=len(diagram["steps"])-1
+                st.caption("Chỉ thể hiện điều đã cho; không vẽ sẵn các dấu hiệu cần chứng minh.")
+            auxiliary_v57=st.checkbox(
+                "Hiện thêm OP, OQ (đường phụ)",
+                value=False, key=f"v57_aux_{ss['id']}",
+                disabled=diagram["kind"]!="pq")
+            components.html(render_diagram(
+                diagram,stage_v57,auxiliary=auxiliary_v57),
+                height=295,scrolling=False)
+            if diagram["kind"]=="pq":
+                st.caption("Nét đứt MQ: đường đang cần chứng minh là tiếp tuyến. "
+                           "Chưa đánh dấu MQ vuông góc OQ.")
+            with st.expander("🪜 Hướng dẫn em tự dựng hình"):
+                for k,instruction in enumerate(diagram["steps"],1):
+                    st.write(str(k)+". "+instruction)
+            with st.expander("📷 Kiểm tra hình em tự vẽ"):
+                st.caption("Ảnh được Gemini mô tả và so sánh dữ kiện khi em chủ động đồng ý. "
+                           "Không tự chấm hình đúng hoặc xác nhận lời giải.")
+                pic=st.file_uploader(
+                    "Chọn ảnh hình vẽ (JPG/PNG/WebP)",
+                    type=["jpg","jpeg","png","webp"],
+                    accept_multiple_files=False,
+                    key=f"v57_pic_{ss['id']}")
+                consent=st.checkbox(
+                    "Em đã che tên, lớp và đồng ý gửi ảnh cho Gemini",
+                    key=f"v57_pic_consent_{ss['id']}")
+                if st.button(
+                    "🔍 So sánh hình với dữ kiện đề",
+                    disabled=not (pic is not None and consent and ai_is_enabled()),
+                    key=f"v57_pic_check_{ss['id']}",
+                    use_container_width=True):
+                    with st.spinner("Đang kiểm tra nhãn và nét hình, chưa chấm đúng sai…"):
+                        try:
+                            diagnosis=read_student_diagram_image(
+                                pic.getvalue(),ss["problem"],
+                                secret_value("GEMINI_API_KEY"),
+                                secret_value("GEMINI_MODEL") or "gemini-2.5-flash")
+                        except ImageReadingError as error:
+                            st.error(str(error))
+                        else:
+                            ss["v57_diagram_review"]=diagnosis
+                            st.rerun()
+                review=ss.get("v57_diagram_review")
+                if isinstance(review,dict):
+                    st.warning("Kết quả quan sát AI còn cần em hoặc giáo viên xác nhận.")
+                    for caption,key in (
+                        ("Chi tiết nhìn thấy","observed"),
+                        ("Điểm có thể thiếu/sai","possible_mismatches"),
+                        ("Điểm chưa chắc chắn","uncertain"),
+                    ):
+                        if review.get(key):
+                            st.write("**"+caption+":**")
+                            for entry in review[key]:
+                                st.write("• "+entry)
+                    st.caption("Độ rõ ảnh: "+review.get("image_quality","cần kiểm tra"))
+                if not ai_is_enabled():
+                    st.caption("Gemini chưa sẵn sàng, em có thể tự đối chiếu từng bước dựng hình.")
+        else:
+            st.info("Chưa có mẫu hình được kiểm chứng phù hợp hoàn toàn với đề này. "
+                    "Trợ lý không tự vẽ hình có thể sai giả thiết. "
+                    "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
+        st.divider()
         st.markdown('<div class="v5-pane-label">💡 Góc hỗ trợ</div>', unsafe_allow_html=True)
         with st.expander("📄 Đề bài đang học", expanded=False):
             st.write(ss["problem"])
@@ -1020,7 +1104,10 @@ def circle_topic_tutor():
                                 verified_text += "\n[Mô tả hình đã được đối chiếu: " + sketch.strip()[:900] + "]"
                             if how == "Bắt đầu đề mới":
                                 ss["problem"] = verified_text[:2500]
-                                ss["selected_lesson"] = guess_lesson(ss["problem"])[0]
+                                fresh_route=detect_linked_lessons(ss["problem"])
+                                ss["selected_lesson"] = fresh_route["primary_lesson"]
+                                ss["related_lessons"] = fresh_route["lessons"]
+                                ss.pop("v57_diagram_review",None)
                                 ss["chosen_exercise"] = None
                                 ss["messages"] = [{"role":"assistant", "text":
                                     "Mình đã nhận đề mới sau khi em kiểm tra ảnh. Em hãy thử nêu một dữ kiện trước nhé?",
@@ -1035,6 +1122,7 @@ def circle_topic_tutor():
                                 ss["messages"].append({"role":"assistant", "text":
                                     "Mình đã bổ sung thông tin từ ảnh. Em muốn thử bước nào tiếp theo?",
                                     "source":"Ảnh đã được đối chiếu"})
+                            ss.pop("v57_diagram_review",None)
                             ss["problem_from_image"] = True
                             ss.pop("pending_image", None)
                             st.rerun()
