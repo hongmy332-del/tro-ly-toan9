@@ -13,3 +13,6 @@
 **Giới hạn:** Chưa tạo chính xác mọi loại hình từ đề tự nhập. Chưa thể chấm đúng/sai hình vẽ. Các nội dung tham khảo dựa trên bản mẫu SGK KNTT; chưa đối chiếu đầy đủ bản in 2026.
 
 **Thử nghiệm:** Kiểm thử hình trong tests/test_geometry_diagram_v57.py và giới hạn nhận xét ảnh trong tests/test_student_diagram_review_v57.py; CI chạy kiểm thử hồi quy và khởi động Streamlit. Nhánh ổn định khkt-v5.3-supham không thay đổi.
+
+
+Mở rộng thí điểm theo số liệu: Bài 13 khi R và OM rõ ràng; Bài 15 vành khuyên khi R>r>0; Bài 17 vị trí hai đường tròn khi đủ R, r, d. Thiếu dữ kiện hoặc có giá trị mâu thuẫn thì không dựng hình tự động.

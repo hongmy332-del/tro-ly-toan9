@@ -29,8 +29,35 @@ class DrawingTests(unittest.TestCase):
         self.assertGreater(c.count('stroke-dasharray='),1)
     def test_no_invented_geometry_for_unknown(self):
         self.assertIsNone(match_diagram("Cho đường tròn, điểm A nằm ngoài, chứng minh tiếp tuyến",["b16"]))
-        self.assertIsNone(match_diagram("Hai đường tròn (O) và (O') có R=4, r=1, d=9",["b17"]))
+        self.assertIsNone(match_diagram("Hai đường tròn (O) và (O') chưa cho bán kính và khoảng cách",["b17"]))
         self.assertIsNone(match_diagram("",[]))
+    def test_b13_point_cannot_invent_distance(self):
+        p="Cho đường tròn (O; 5 cm), điểm M có OM = 7 cm. Xét vị trí điểm M."
+        spec=match_diagram(p,["b13"])
+        self.assertEqual(spec["kind"],"point_circle")
+        self.assertEqual(spec["R"],5)
+        self.assertEqual(spec["om"],7)
+        self.assertIn(">M<",render_diagram(spec))
+        self.assertIsNone(match_diagram("Cho đường tròn (O), điểm M.",["b13"]))
+
+    def test_b15_annulus_correct_radii(self):
+        spec=match_diagram("Hình vành khuyên có R=8 cm, r=3 cm.",["b15"])
+        self.assertEqual(spec["kind"],"annulus")
+        self.assertEqual((spec["R"],spec["r"]),(8,3))
+        self.assertEqual(render_diagram(spec,0).count('stroke="#2675aa"'),1)
+        self.assertEqual(render_diagram(spec,1).count('stroke="#2675aa"'),2)
+        self.assertIsNone(match_diagram("Hình vành khuyên R=3 cm, r=8 cm.",["b15"]))
+
+    def test_b17_two_circles_numerical_positions(self):
+        spec=match_diagram("Cho hai đường tròn với R=5 cm, r=3 cm, d=7 cm.",["b17"])
+        self.assertEqual(spec["kind"],"two_circles")
+        self.assertEqual((spec["R"],spec["r"],spec["d"]),(5,3,7))
+        image=render_diagram(spec)
+        self.assertEqual(image.count('stroke="#2675aa"'),2)
+        self.assertIn(">O′<",image)
+        self.assertIsNone(match_diagram("Cho hai đường tròn R=5 cm, r=3 cm.",["b17"]))
+        self.assertIsNone(match_diagram("Cho hai đường tròn R=5, R=6, r=3, d=4.",["b17"]))
+
     def test_simple_lesson_templates(self):
         a=match_diagram("Cho đường tròn (O), dây AB và H là trung điểm AB",["b14"])
         self.assertEqual(a["kind"],"ab_mid")
