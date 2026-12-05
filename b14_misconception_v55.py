@@ -18,7 +18,7 @@ def _is_midpoint_task(problem: str, lesson: str | None) -> bool:
     if not ("h la trung diem" in p and "ab" in p and "oh" in p):
         return False
     # Perpendicularity stated in the *problem* is a given, not an assumption.
-    if re.search(r"\b(?:oh|ho)\s*⊥\s*(?:ab|ba)\b", problem, re.I):
+    if re.search(r"\b(?:oh|ho)\s*[⊥⟂]\s*(?:ab|ba)\b", problem, re.I):
         return False
     if re.search(r"\b(?:oh|ho)\s+vuong goc(?: voi)?\s+(?:ab|ba)\b", p):
         return False
