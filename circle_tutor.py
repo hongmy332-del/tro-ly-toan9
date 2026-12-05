@@ -952,14 +952,21 @@ def _b14_t3_congruence_hint(problem: str, student_step: str) -> str | None:
     n = normalize(student_step)
     if not ("trung diem" in p and "ab" in p and "oh" in p):
         return None
-    if not (
-        "tam giac oha" in n and "tam giac ohb" in n
-        and ("bang nhau" in n or "c.c.c" in n or "canh - canh - canh" in n)
-    ):
+    # Accept both "hai tam giác OHA và OHB" and the longer
+    # "tam giác OHA và tam giác OHB" wording from student essays.
+    named_triangles = (
+        "tam giac oha" in n
+        and ("tam giac ohb" in n or bool(re.search(r"\boha\s+va\s+ohb\b", n)))
+    )
+    if not (named_triangles and (
+        "bang nhau" in n or "c.c.c" in n or "canh - canh - canh" in n
+    )):
         return None
-    if "goc oha" in n and "goc ohb" in n and (
-        "bang nhau" in n or "=" in student_step
-    ):
+    has_equal_angles = (
+        "goc oha" in n and "ohb" in n
+        and ("bang nhau" in n or "goc oha =" in n or "∠" in student_step)
+    )
+    if has_equal_angles:
         return (
             "Em đã nêu quan hệ giữa hai góc tại H. Vì A, H, B thẳng hàng "
             "và H nằm giữa A, B, hai góc OHA và OHB có quan hệ gì?"
