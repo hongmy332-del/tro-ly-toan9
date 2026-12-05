@@ -208,6 +208,10 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_geometry_diagram_v57.py' -v
 
+      - name: Kiem thu V5.8 hinh quat va duong thang - duong tron
+        run: |
+          python -m unittest discover -s tests -p 'test_b15_b16_diagrams_v58.py' -v
+
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |
           python -m pip install --upgrade pip
