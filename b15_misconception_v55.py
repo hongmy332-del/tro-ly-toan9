@@ -56,7 +56,7 @@ def annulus_formula_misconception(problem: str, student_step: str,
 
     # Numerical: the student computes the difference of the radii, then
     # uses that SAME numerical difference as the squared radius in S.
-    explicit = re.search(r"\bs=pi\*?(\d+(?:[.,]\d+)?)\^2", math)
+    explicit = re.search(r"s=pi\*?(\d+(?:[.,]\d+)?)\^2", math)
     if not explicit:
         return False
     try:
