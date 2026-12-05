@@ -26,6 +26,7 @@ from pedagogical_controller import (
 )
 from lesson_completion import verify_lesson_completion, b14_midpoint_guidance
 from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose_task_mismatch
+from b14_misconception_v55 import student_assumes_unproved_right_angle, correction_hint
 
   
 
@@ -1088,6 +1089,20 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         else:
             meta["diagnostic"] = "Chưa đủ căn cứ xác nhận hoàn thành bài học"
         return ending_reply, "Đánh giá kết thúc bài học", meta
+
+    # Specific B14 mathematical misconception: midpoint of a chord ALONE
+    # does not justify calling OHA/OHB right or applying Pythagoras yet.
+    # Priority: only after verified completion and explicit stop request.
+    # This response is a deterministic scaffold, not a Gemini-generated claim.
+    if lesson_id == "b14" and student_assumes_unproved_right_angle(
+        problem, student_step, lesson_id
+    ):
+        meta["diagnostic"] = "B14: điều kiện tam giác vuông chưa được chứng minh"
+        meta["fallback_reason"] = "b14_student_unproved_right"
+        meta["support_level"] = "B14 · kiểm chứng căn cứ dùng Pythagore"
+        meta["b14_misconception"] = "unproved_right_triangle"
+        meta["b14_correction"] = "deterministic_scaffold"
+        return correction_hint(), "Kiểm chứng sai lầm B14 · gợi mở chứng minh", meta
 
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.

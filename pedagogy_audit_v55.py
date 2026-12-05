@@ -10,6 +10,7 @@ from difflib import SequenceMatcher
 import re
 
 from circle_curriculum import normalize
+from b14_misconception_v55 import student_assumes_unproved_right_angle, guided_proof_check
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -18,7 +19,8 @@ from circle_tutor import (
 AUDIT_FLAGS = frozenset({
     "multiple_questions", "solution_dump", "repeated_prompt",
     "b14_circular_right_triangle", "b14_unsupported_sgk",
-    "b14_blocked_ai_reply",
+    "b14_blocked_ai_reply", "b14_student_unproved_right",
+    "b14_guidance_needs_review",
 })
 
 
@@ -26,9 +28,13 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
                messages: list, meta: dict) -> dict:
     """Return ONLY fixed flag names and status; never return raw source text."""
     if lesson not in ("b13", "b14", "b15", "b16", "b17"):
-        return {"status": "not_evaluated", "flags": [], "scope": "limited_rules"}
+        return {"status": "not_evaluated", "flags": [], "scope": "limited_rules",
+                "b14_student_error": "not_applicable",
+                "b14_teaching_response": "not_applicable"}
     if not isinstance(reply, str) or not reply.strip():
-        return {"status": "not_evaluated", "flags": [], "scope": "limited_rules"}
+        return {"status": "not_evaluated", "flags": [], "scope": "limited_rules",
+                "b14_student_error": "not_applicable",
+                "b14_teaching_response": "not_applicable"}
     flags: set[str] = set()
     n = normalize(reply)
     if reply.count("?") > 2:
@@ -64,11 +70,35 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
         if (meta or {}).get("fallback_reason") == "b14_unproved_right_angle":
             flags.add("b14_blocked_ai_reply")
 
+    b14_student_error = "not_applicable"
+    b14_teaching_response = "not_applicable"
+    if lesson == "b14" and student_assumes_unproved_right_angle(
+        problem, student_step, lesson
+    ):
+        b14_student_error = "unproved_right_triangle"
+        flags.add("b14_student_unproved_right")
+        # A fixed scaffold can be checked against this narrowly defined rubric.
+        # AI replies and other open-ended explanations need teacher review;
+        # absence of other flags is NOT enough to certify them.
+        if (meta or {}).get("b14_correction") == "deterministic_scaffold" and (
+            guided_proof_check(reply)
+        ):
+            b14_teaching_response = "scaffold_rule_passed"
+        else:
+            b14_teaching_response = "needs_review"
+            flags.add("b14_guidance_needs_review")
+
     items = sorted(flags & AUDIT_FLAGS)
-    if "b14_blocked_ai_reply" in items:
+    if b14_teaching_response == "scaffold_rule_passed":
+        status = "guard_intervened"
+    elif "b14_blocked_ai_reply" in items:
         status = "guard_intervened"
     elif items:
         status = "flagged_for_review"
     else:
         status = "no_rule_triggered"
-    return {"status": status, "flags": items, "scope": "limited_rules"}
+    return {
+        "status": status, "flags": items, "scope": "limited_rules",
+        "b14_student_error": b14_student_error,
+        "b14_teaching_response": b14_teaching_response,
+    }

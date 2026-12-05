@@ -70,7 +70,8 @@ class AuditTests(unittest.TestCase):
                          reply="TEACHER_PRIVATE_SENTENCE? " + GOOD_B14)
         blob=str(a)
         self.assertNotIn("PRIVATE",blob)
-        self.assertEqual(set(a),{"status","flags","scope"})
+        self.assertEqual(set(a),{"status","flags","scope","b14_student_error",
+                                 "b14_teaching_response"})
 
 
 if __name__ == "__main__":

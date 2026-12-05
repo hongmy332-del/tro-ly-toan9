@@ -65,6 +65,17 @@ class TelemetryV55Tests(unittest.TestCase):
         self.assertNotIn("API_SECRET",raw)
         self.assertEqual(report["quality_scope"],"limited_rules")
 
+    def test_b14_audit_enum_whitelisted(self):
+        report=self.sample(audit={
+            "b14_student_error":"student_secret",
+            "b14_teaching_response":"scaffold_rule_passed",
+            "flags":["b14_student_unproved_right"],
+            "status":"guard_intervened"
+        })
+        self.assertEqual(report["b14_student_error"],"not_applicable")
+        self.assertEqual(report["b14_teaching_response"],"scaffold_rule_passed")
+        self.assertNotIn("student_secret",json.dumps(report))
+
     def test_github_error_does_not_block_chat(self):
         with patch("telemetry_v55.request.urlopen",
                    side_effect=HTTPError("url",403,"denied",{},None)):

@@ -51,10 +51,24 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             if isinstance(code, str) and code in (
                 "multiple_questions", "solution_dump", "repeated_prompt",
                 "b14_circular_right_triangle", "b14_unsupported_sgk",
-                "b14_blocked_ai_reply",
+                "b14_blocked_ai_reply", "b14_student_unproved_right",
+                "b14_guidance_needs_review",
             )
         }),
         "quality_scope": "limited_rules",
+        "b14_student_error": (
+            audit.get("b14_student_error")
+            if isinstance(audit, dict)
+            and audit.get("b14_student_error") in ("unproved_right_triangle", "not_applicable")
+            else "not_applicable"
+        ),
+        "b14_teaching_response": (
+            audit.get("b14_teaching_response")
+            if isinstance(audit, dict)
+            and audit.get("b14_teaching_response") in
+            ("scaffold_rule_passed", "needs_review", "not_applicable")
+            else "not_applicable"
+        ),
     }
 
 
@@ -65,7 +79,8 @@ def upload_event(event, token):
     keys = ("kind", "utc", "revision", "lesson", "phase", "turn",
             "requested_gemini", "channel", "ai_used", "api_error",
             "reason", "model", "completed", "closed",
-            "quality_status", "quality_flags", "quality_scope")
+            "quality_status", "quality_flags", "quality_scope",
+            "b14_student_error", "b14_teaching_response")
     safe = {key: event.get(key) for key in keys}
     body = "V5.5 technical test report (no learner content):\n\n~~~json\n" + (
         json.dumps(safe, ensure_ascii=False, indent=2)) + "\n~~~"
