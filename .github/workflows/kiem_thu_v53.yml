@@ -41,6 +41,7 @@ jobs:
           python -m py_compile b15_arc_misconception_v55.py tests/test_b15_arc_misconception_v55.py
           python -m py_compile b15_sector_misconception_v55.py tests/test_b15_sector_misconception_v55.py
           python -m py_compile b16_line_circle_v55.py tests/test_b16_line_circle_v55.py
+          python -m py_compile tests/test_b16_textbook_terms_v55.py
           python -m py_compile circle_tutor.py
           python -m py_compile khkt_v53.py
           python -m py_compile test_khkt_v53.py
@@ -116,6 +117,10 @@ jobs:
       - name: Kiem thu B16 vi tri duong thang va duong tron
         run: |
           python -m unittest discover -s tests -p 'test_b16_line_circle_v55.py' -v
+
+      - name: Kiem tra thuat ngu Bai 16 theo SGK KNTT
+        run: |
+          python -m unittest discover -s tests -p 'test_b16_textbook_terms_v55.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

@@ -49,16 +49,16 @@ LESSONS = {
         "foundational_question": "Bài yêu cầu độ dài hay diện tích? Em xác định bán kính và số đo góc ở tâm trước nhé.",
     },
     "b16": {
-        "title": "Bài 16 · Vị trí tương đối của đường thẳng và đường tròn", "short": "Tiếp tuyến và cát tuyến", "icon": "⊙",
+        "title": "Bài 16 · Vị trí tương đối của đường thẳng và đường tròn", "short": "Cắt nhau – tiếp xúc – không giao nhau", "icon": "⊙",
         "summary": "So sánh khoảng cách từ tâm đến đường thẳng với bán kính; tiếp tuyến và tính chất liên quan.",
         "concepts": [
-            ("Ba vị trí", "Gọi h là khoảng cách từ O đến đường thẳng a: h < R ⇒ cắt tại hai điểm; h = R ⇒ tiếp xúc; h > R ⇒ không giao điểm."),
-            ("Tiếp tuyến", "Đường thẳng tiếp xúc đường tròn tại A vuông góc với bán kính OA; đảo lại, đường thẳng vuông góc OA tại A thuộc đường tròn là tiếp tuyến."),
+            ("Ba vị trí", "Gọi d là khoảng cách từ O đến đường thẳng a: d < R ⇒ cắt nhau tại hai điểm; d = R ⇒ tiếp xúc nhau tại một điểm; d > R ⇒ không giao nhau."),
+            ("Tiếp tuyến", "Nếu đường thẳng a tiếp xúc đường tròn tại A thì OA vuông góc với a. Nếu một đường thẳng đi qua A thuộc đường tròn và vuông góc với bán kính OA tại A, thì đường thẳng ấy là tiếp tuyến."),
             ("Hai tiếp tuyến", "Từ điểm M ngoài (O), nếu MA, MB là hai tiếp tuyến tại A, B thì MA = MB."),
             ("Bài tính toán", "Dựng OH ⟂ a để dùng tam giác vuông. Chỉ áp dụng tính chất sau khi xác nhận chân H và các dữ kiện."),
         ],
         "misconceptions": ["Nhầm khoảng cách từ tâm đến đường thẳng với độ dài đoạn bất kỳ", "Cho h < R là tiếp tuyến", "Thiếu điều kiện A thuộc đường tròn", "Suy ra hai tiếp tuyến bằng nhau khi không cùng xuất phát từ một điểm"],
-        "keywords": ["đường thẳng", "tiếp tuyến", "cát tuyến", "tiếp điểm", "khoảng cách từ tâm", "tiếp xúc", "vuông góc bán kính", "hai tiếp tuyến"],
+        "keywords": ["đường thẳng", "cắt nhau", "tiếp tuyến", "tiếp điểm", "khoảng cách từ tâm", "tiếp xúc", "không giao nhau", "vuông góc bán kính", "hai tiếp tuyến"],
         "foundational_question": "Em đã dựng đoạn vuông góc từ tâm O đến đường thẳng chưa? Độ dài đó so với bán kính R thế nào?",
     },
     "b17": {
@@ -112,14 +112,14 @@ EXERCISES = [
     _e("15-07","b15","Bánh xe","Một bánh xe có bán kính 35 cm. Tính độ dài cung trên vành tương ứng với góc ở tâm 180°.","l = π·35 cm.",["Quay 180° tương ứng mấy phần vòng?","Chu vi bánh xe tính theo bán kính thế nào?","Lấy nửa chu vi 2π·35."],["bánh xe", "độ dài cung"],2),
     _e("15-08","b15","Vành khuyên ứng dụng","Một vành khuyên có đường kính ngoài 20 cm, đường kính trong 12 cm. Tính diện tích.","R = 10, r = 6; S = π(100 − 36) = 64π cm².",["Đề cho đường kính, công thức vành khuyên cần đại lượng nào?","Hãy đổi đường kính ngoài/trong thành hai bán kính.","Thay R = 10, r = 6 vào π(R² − r²)."],["vành khuyên", "đường kính", "diện tích"],3),
     # Bài 16 – 8 bài
-    _e("16-01","b16","Cát tuyến","Đường tròn (O; 5 cm), khoảng cách từ O đến đường thẳng a bằng 3 cm. a có bao nhiêu điểm chung với đường tròn?","Vì h = 3 < R = 5, a cắt đường tròn tại 2 điểm.",["Đại lượng nào quyết định vị trí đường thẳng với đường tròn?","So sánh h với R.","h nhỏ hơn R tương ứng đường thẳng đi qua phần nào của đường tròn?"],["cát tuyến", "đường thẳng", "khoảng cách"],1),
+    _e("16-01","b16","Cắt nhau tại hai điểm","Đường tròn (O; 5 cm), khoảng cách từ O đến đường thẳng a bằng 3 cm. a có bao nhiêu điểm chung với đường tròn?","Vì h = 3 < R = 5, a cắt đường tròn tại 2 điểm.",["Đại lượng nào quyết định vị trí đường thẳng với đường tròn?","So sánh h với R.","h nhỏ hơn R tương ứng đường thẳng đi qua phần nào của đường tròn?"],["cắt nhau", "đường thẳng", "khoảng cách"],1),
     _e("16-02","b16","Tiếp tuyến","Đường tròn bán kính 4 cm, đường thẳng b cách tâm đúng 4 cm. b có vị trí nào với đường tròn?","b là tiếp tuyến vì h = R = 4.",["Đề cho khoảng cách tâm đến đường thẳng bằng mấy?","Em so sánh h với R.","Trường hợp h = R có mấy điểm chung?"],["tiếp tuyến", "tiếp xúc"],1),
     _e("16-03","b16","Không giao nhau","Đường tròn (O; 6 cm), đường thẳng m cách tâm O một khoảng 8 cm. Tìm số điểm chung.","Không có điểm chung vì 8 > 6.",["Khoảng cách từ tâm đến m đã được cho chưa?","So sánh h = 8 với R = 6.","Đường thẳng cách tâm xa hơn bán kính có cắt hình tròn không?"],["đường thẳng", "không giao", "khoảng cách"],1),
     _e("16-04","b16","Chứng minh tiếp tuyến","A thuộc (O; R). Đường thẳng d đi qua A và vuông góc OA. Chứng minh d tiếp xúc (O).","Vì A thuộc (O) và d ⟂ OA tại A, d là tiếp tuyến của (O) tại A.",["Để một đường thẳng là tiếp tuyến tại A, có điều kiện nào?","Em đã có A thuộc đường tròn chưa?","d vuông góc bán kính OA tại A có đủ theo dấu hiệu nhận biết không?"],["chứng minh tiếp tuyến", "vuông góc"],2),
     _e("16-05","b16","Hai tiếp tuyến","Từ điểm M ngoài (O) kẻ hai tiếp tuyến MA, MB (A, B là tiếp điểm). MA = 7 cm. Tính MB.","MB = MA = 7 cm.",["MA và MB được kẻ từ cùng điểm nào?","Hai đoạn tiếp tuyến xuất phát từ một điểm ngoài có tính chất gì?","Áp dụng MA = MB khi MA = 7 cm."],["hai tiếp tuyến", "tính độ dài"],2),
     _e("16-06","b16","Độ dài tiếp tuyến","Cho (O; 5 cm), M ở ngoài sao cho OM = 13 cm. MA là tiếp tuyến tại A. Tính MA.","OA ⟂ MA; MA² = OM² − OA² = 169 − 25 = 144; MA = 12 cm.",["Bán kính OA có quan hệ gì với tiếp tuyến MA?","Tam giác OAM có vuông không? Cạnh nào là cạnh huyền?","Dùng Pythagore với OM = 13, OA = 5 để tìm MA."],["tiếp tuyến", "pythagore", "độ dài"],3),
     _e("16-07","b16","Tìm bán kính khi tiếp xúc","Khoảng cách từ O đến đường thẳng t là 7 cm; t là tiếp tuyến của đường tròn tâm O. Tìm bán kính.","R = 7 cm vì khoảng cách tâm đến tiếp tuyến bằng R.",["Trong trường hợp tiếp xúc h liên hệ R thế nào?","Em viết điều kiện h = R.","Thay h = 7 cm vào quan hệ vừa nêu."],["bán kính", "tiếp tuyến", "khoảng cách"],2),
-    _e("16-08","b16","Bác bỏ kết luận sai","Một bạn nói: 'Nếu đường thẳng a cắt đường tròn thì khoảng cách từ tâm đến a bằng R'. Em có đồng ý không? Vì sao?","Không. Nếu cắt tại hai điểm thì h < R; h = R là trường hợp tiếp xúc tại một điểm.",["Em phân biệt cắt tại hai điểm và tiếp xúc tại một điểm nhé.","Trong hai trường hợp, h so với R khác nhau ra sao?","Vẽ một đường qua tâm, h = 0 < R: có phải tiếp tuyến không?"],["sai lầm", "cát tuyến", "tiếp tuyến"],2),
+    _e("16-08","b16","Bác bỏ kết luận sai","Một bạn nói: 'Nếu đường thẳng a cắt đường tròn thì khoảng cách từ tâm đến a bằng R'. Em có đồng ý không? Vì sao?","Không. Nếu cắt tại hai điểm thì h < R; h = R là trường hợp tiếp xúc tại một điểm.",["Em phân biệt cắt tại hai điểm và tiếp xúc tại một điểm nhé.","Trong hai trường hợp, h so với R khác nhau ra sao?","Vẽ một đường qua tâm, h = 0 < R: có phải tiếp tuyến không?"],["sai lầm", "cắt nhau", "tiếp tuyến"],2),
     # Bài 17 – 8 bài
     _e("17-01","b17","Tiếp xúc trong","Hai đường tròn có R = 5 cm, r = 3 cm, khoảng cách hai tâm d = 2 cm. Xác định vị trí tương đối.","d = |R−r| = 2 > 0: tiếp xúc trong, 1 điểm chung.",["Em có đủ R, r, d chưa?","Tính cả tổng và hiệu hai bán kính.","So sánh d = 2 với |5−3|, rồi dùng số điểm chung để phân loại."],["hai đường tròn", "tiếp xúc trong", "bán kính"],1),
     _e("17-02","b17","Hai điểm chung","Hai đường tròn có R = 6 cm, r = 2 cm, d = 5 cm. Có bao nhiêu điểm chung?","|R−r| = 4 < 5 < R+r = 8, nên cắt nhau tại 2 điểm.",["Hai mốc cần dùng để xét cắt nhau là gì?","Tính |6−2| và 6+2.","Đặt d = 5 vào khoảng giữa hai mốc và xét bất đẳng thức nghiêm."],["hai đường tròn", "cắt nhau", "khoảng cách"],1),
@@ -173,7 +173,7 @@ def guess_lesson(problem: str, selected: str = "auto") -> tuple[str | None, int]
             "b13": ["tâm đối xứng", "trục đối xứng", "thuộc đường tròn"],
             "b14": ["cung nhỏ", "cung lớn", "dây", "góc ở tâm"],
             "b15": ["hình quạt", "vành khuyên", "độ dài cung", "diện tích quạt"],
-            "b16": ["tiếp tuyến", "đường thẳng", "cát tuyến", "tiếp điểm"],
+            "b16": ["tiếp tuyến", "đường thẳng", "cắt nhau", "tiếp điểm"],
             "b17": ["hai đường tròn", "hai tâm", "tiếp xúc trong", "tiếp xúc ngoài", "r+r", "r-r"],
         }
         for term in tokens[lid]:

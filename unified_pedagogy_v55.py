@@ -54,7 +54,7 @@ TASKS = {
          ("Em hãy chỉ ra điểm tiếp xúc dự kiến và bán kính đi qua điểm ấy.",
           "Để chứng minh tiếp tuyến, em cần kiểm tra điểm thuộc đường tròn và điều kiện vuông góc nào?",
           "Em kiểm tra cả hai điều kiện trước khi kết luận tiếp tuyến nhé.")),
-        ("line_circle", ("duong thang", "tiep tuyen", "cat tuyen", "khoang cach tu tam"),
+        ("line_circle", ("duong thang", "tiep tuyen", "cat nhau", "khoang cach tu tam"),
          ("Em hãy xác định khoảng cách h từ tâm đến đường thẳng và bán kính R.",
           "Em hãy so sánh h với R rồi dự đoán số điểm chung.",
           "Em kiểm tra dấu so sánh và số điểm chung trước khi kết luận.")),
