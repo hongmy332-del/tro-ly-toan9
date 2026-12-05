@@ -19,6 +19,14 @@ def _eq(s: str, a: str, b: str) -> bool:
     return bool(re.search(rf"\b(?:{a}\s*=\s*{b}|{b}\s*=\s*{a})\b", s, re.I))
 
 
+def _angle_eq(s: str, a: str, b: str) -> bool:
+    # Student often writes 'góc OQM = góc OPM'; unlike plain segment
+    # equalities, 'góc' can appear on BOTH sides of '='.
+    pat=rf"\\b(?:góc\\s+)?(?:{a})\\s*=\\s*(?:góc\\s+)?(?:{b})\\b"
+    inv=rf"\\b(?:góc\\s+)?(?:{b})\\s*=\\s*(?:góc\\s+)?(?:{a})\\b"
+    return bool(re.search(pat,s,re.I) or re.search(inv,s,re.I))
+
+
 def _perp(s: str, a: str, b: str) -> bool:
     n=normalize(s)
     return (bool(re.search(rf"\b(?:{a}|{b})\s*[⊥⟂]\s*(?:{b}|{a})\b",s,re.I))
@@ -131,7 +139,7 @@ def assess_chord_tangent_completion(problem: str, student_step: str,
         and ("om la canh chung" in normalize(s)
              or "om canh chung" in normalize(s)))
     final=first_index(lambda s:
-        (_eq(s,"OQM","OPM") or "goc oqm bang goc opm" in normalize(s))
+        (_angle_eq(s,"OQM","OPM") or "goc oqm bang goc opm" in normalize(s))
         and (_perp(s,"OP","MP") or "goc opm 90" in normalize(s))
         and (_perp(s,"OQ","MQ") or "goc oqm 90" in normalize(s))
         and "q thuoc" in normalize(s)
