@@ -251,5 +251,17 @@ def safe_teacher_context(problem: str, lesson_id: str | None) -> dict:
             {"type": k["type"], "hint_1": k["check_question"]}
             for k in matched_knowledge
         ],
-        "source_policy": "Teacher-curated in-repo notes; check SGK wording before claiming an official theorem.",
+        # This provenance is deliberately conservative: a 2026 school-year
+        # book catalog plus 2023 NXBGDVN sample does not verify every
+        # phrase in the currently printed 2026 edition.
+        "sgk_alignment_status": (
+            "schoolyear_2026_catalog_checked__2023_sample_compared__not_full_2026_verification"
+        ),
+        "sgk_exact_2026_wording_verified": False,
+        "source_policy": (
+            "Use only teacher-curated Chapter V notes as guidance; do not "
+            "quote them as exact SGK text. Check prerequisites for each "
+            "theorem. If source or proof is uncertain, ask one clarification "
+            "and avoid assertions of correctness or completion."
+        ),
     }
