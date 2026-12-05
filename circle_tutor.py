@@ -250,8 +250,8 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
         )
     if relationship == "Cắt nhau":
         return (
-            "Kết luận tiếp xúc ngoài chưa phù hợp với đề: điều kiện tiếp xúc "
-            "ngoài đòi hỏi d = R + r, nhưng hai giá trị này không bằng nhau. "
+            f"Kết luận tiếp xúc ngoài chưa đúng. Theo đề R + r = {R+r:g} cm, "
+            f"trong khi OO' = {d:g} cm nên d = R + r không thỏa mãn. "
             "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
         )
     return (
