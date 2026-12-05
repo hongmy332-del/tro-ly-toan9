@@ -208,37 +208,14 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     ):
         return None
 
+    # Use the conservative parser also used by the validated diagram:
+    # parenthesized radii, R/r notation and contradictory givens are all checked.
+    from geometry_diagram_v57 import _two_circle_measurements
+    measures = _two_circle_measurements(problem)
+    if measures is None:
+        return None
+    R, r, d = measures
     number = r"(\d+(?:[.,]\d+)?)"
-    radius_R = re.findall(r"\bR\s*=\s*" + number + r"\s*cm\b", problem)
-    radius_r = re.findall(r"\br\s*=\s*" + number + r"\s*cm\b", problem)
-    if len(radius_R) == len(radius_r) == 1:
-        radius_values = (radius_R[0], radius_r[0])
-    else:
-        pairs = re.findall(
-            r"bán kính(?: lần lượt)?(?: là| bằng)?\s*" + number +
-            r"\s*cm\s*và\s*" + number + r"\s*cm",
-            problem, flags=re.IGNORECASE,
-        )
-        if len(pairs) != 1:
-            return None
-        radius_values = pairs[0]
-
-    distances = (
-        re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", problem)
-        + re.findall(r"OO\s*['’′]\s*=\s*" + number + r"\s*cm\b", problem)
-    )
-    if not distances:
-        return None
-    try:
-        R, r = (float(x.replace(",", ".")) for x in radius_values)
-        d_values = [float(x.replace(",", ".")) for x in distances]
-    except ValueError:
-        return None
-    if R <= 0 or r <= 0 or any(d < 0 for d in d_values):
-        return None
-    d = d_values[0]
-    if any(abs(d - x) > 1e-6 for x in d_values[1:]):
-        return None  # Dữ kiện mâu thuẫn: không tự xác nhận.
 
     student_distances = (
         re.findall(r"\bd\s*=\s*" + number + r"\s*cm\b", student_step)
@@ -273,9 +250,9 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
         )
     if relationship == "Cắt nhau":
         return (
-            f"Kết luận tiếp xúc ngoài chưa đúng. Vì |R-r| = {abs(R-r):g} cm "
-            f"< OO' = {d:g} cm < R + r = {R+r:g} cm, hai đường tròn "
-            "cắt nhau tại hai điểm phân biệt, không phải tiếp xúc ngoài."
+            f"Kết luận tiếp xúc ngoài chưa đúng. Theo đề R + r = {R+r:g} cm, "
+            f"trong khi OO' = {d:g} cm nên d = R + r không thỏa mãn. "
+            "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
         )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
@@ -375,11 +352,33 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     from math_tools import classify_two_circles
     relationship, _ = classify_two_circles(R, r, d)
     if relationship == "Cắt nhau":
+        # T2: a mathematically correct final claim is NOT evidence that the
+        # student has actually supplied its supporting inequalities. Only call
+        # the student's reasoning correct if they supplied the numeric chain.
+        inequality_pairs = re.findall(
+            r"([^<>\n.;]{0,80})<([^<>\n.;]{0,80})<([^<>\n.;]{0,80})",
+            student_step,
+        )
+        has_checked_inequality = False
+        for left, middle, right in inequality_pairs:
+            values = [re.findall(number, part) for part in (left, middle, right)]
+            if all(values):
+                x, y, zz = [float(group[-1].replace(",", ".")) for group in values]
+                if (abs(x - abs(R-r)) < 1e-6 and abs(y - d) < 1e-6
+                        and abs(zz - (R+r)) < 1e-6 and x < y < zz):
+                    has_checked_inequality = True
+                    break
+        if not has_checked_inequality:
+            return (
+                "Kết luận hai đường tròn cắt nhau tại hai điểm của em phù hợp "
+                "với dữ kiện đề. Tuy nhiên, em mới nêu kết luận, chưa trình bày "
+                "phép so sánh làm căn cứ. Em hãy tự viết bất đẳng thức so sánh "
+                "OO' với |R−r| và R+r; em sẽ viết như thế nào?"
+            )
         return (
             "Lập luận về vị trí tương đối và kết luận hai điểm chung của em đúng. "
-            f"Vì |R−r| = {abs(R-r):g} cm < OO' = {d:g} cm "
-            f"< R+r = {R+r:g} cm nên hai đường tròn cắt nhau tại hai điểm "
-            "phân biệt. Em không cần tính lại hay trả lời lại số điểm chung. "
+            "Em đã sử dụng phép so sánh khoảng cách hai tâm với tổng và hiệu "
+            "hai bán kính. Em không cần tính lại hay trả lời lại số điểm chung. "
             "Nếu muốn, em có thể tự viết lập luận ấy thành lời giải ngắn gọn."
         )
     return (
@@ -1360,6 +1359,45 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         if b14_guidance is not None:
             fallback = b14_guidance[0]
             meta["diagnostic"] = b14_guidance[1]
+
+    # V5.8: T3 is a request to learn WRITING, not to re-check the first
+    # formula automatically. Apply this AFTER verified-completion, error and
+    # misconception guards; do not bypass those mathematical safeguards.
+    # Gemini still receives the stage-specific fallback as context.
+    if pedagogy_state.get("stage") == "writing" and lesson_id in (
+        "b13", "b14", "b15", "b16"
+    ):
+        written = normalize(student_step)
+        if "theo de" in written or "ta co" in written:
+            fallback = (
+                "Em đã bắt đầu trình bày rồi. Hãy dựa trên dữ kiện em vừa "
+                "viết để nêu một phép so sánh, công thức hoặc căn cứ cần "
+                "dùng cho kết luận; em định viết câu tiếp theo thế nào?"
+            )
+        else:
+            t3_openers = {
+                "b13": (
+                    "Em hãy tự viết câu mở đầu nêu dữ kiện về đường tròn "
+                    "hoặc điểm đang xét. Em muốn bắt đầu bằng dữ kiện nào?"
+                ),
+                "b14": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về cung, dây "
+                    "hoặc các điểm đã cho. Em sẽ bắt đầu bằng câu nào?"
+                ),
+                "b15": (
+                    "Em hãy tự viết câu mở đầu nêu các số đo bài đã cho "
+                    "và đại lượng cần tính. Em sẽ diễn đạt ra sao?"
+                ),
+                "b16": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về đường thẳng "
+                    "và đường tròn. Em sẽ ghi dữ kiện nào trước?"
+                ),
+            }
+            fallback = (
+                "Em đang tập trình bày, gia sư sẽ không viết lời giải hộ. "
+                + t3_openers[lesson_id]
+            )
+        meta["support_level"] = "V5.8 · gợi mở cách trình bày T3"
 
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
