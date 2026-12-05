@@ -4,7 +4,7 @@ Only explicit and validated construction patterns produce a figure.
 A diagram illustrates GIVEN information, not mathematical proof.
 """
 from __future__ import annotations
-from math import sqrt, isfinite
+from math import sqrt, isfinite, sin, cos, radians
 import re
 from circle_curriculum import normalize
 
@@ -109,6 +109,66 @@ def _two_circle_measurements(problem: str) -> tuple[float, float, float] | None:
         return None
     return R,r,d
 
+
+def _explicit_unique_number(text: str, patterns: tuple[str, ...]) -> float | None:
+    """Return only a unique, finite, non-negative explicit numeric value.
+
+    Read all compatible expressions to reject contradictory data. The diagram
+    renderer never infers radius, central angle or line distance from labels.
+    """
+    numbers = []
+    for pattern in patterns:
+        for raw in re.findall(pattern, text, flags=re.I):
+            if isinstance(raw, tuple):
+                raw = raw[0]
+            v = float(raw.replace(",", "."))
+            if not isfinite(v) or v < 0 or v > 10000:
+                return None
+            numbers.append(v)
+    if not numbers or any(abs(v-numbers[0]) > 1e-8 for v in numbers[1:]):
+        return None
+    return numbers[0]
+
+
+_DIAGRAM_NUM = r"(\d+(?:[.,]\d+)?)"
+_RADIUS_GIVEN = (
+    r"\(\s*O\s*;\s*" + _DIAGRAM_NUM + r"\s*cm\s*\)",
+    r"\bR\s*=\s*" + _DIAGRAM_NUM + r"\s*(?:cm)?",
+    r"\bban kinh(?:\s+(?:hinh quat|duong tron))?\s*(?:R\s*=\s*|bang\s*|la\s*)" + _DIAGRAM_NUM + r"\s*cm",
+)
+_ANGLE_GIVEN = (
+    r"\bgoc\s+o\s+tam\s*(?:la\s*|bang\s*|n\s*=\s*)?" + _DIAGRAM_NUM + r"\s*(?:°|do\b)",
+    r"\bn\s*=\s*" + _DIAGRAM_NUM + r"\s*(?:°|do\b)",
+)
+_LINE_DISTANCE_GIVEN = (
+    r"\bduong thang\s+\w+\s+cach\s+tam\s+o\s+(?:mot\s+khoang\s+)?(?:bang\s*|la\s*)?" + _DIAGRAM_NUM + r"\s*cm",
+    r"\bkhoang cach\s+tu\s+tam\s+o\s+den\s+duong thang\s+\w+\s*(?:bang\s*|la\s*|=\s*)" + _DIAGRAM_NUM + r"\s*cm",
+    r"\bd\s*\(\s*o\s*,\s*\w+\s*\)\s*=\s*" + _DIAGRAM_NUM + r"\s*cm",
+    r"\bh\s*=\s*" + _DIAGRAM_NUM + r"\s*cm",
+)
+
+
+def _sector_measurements(problem: str) -> tuple[float, float] | None:
+    n = normalize(problem or "")
+    if "hinh quat" not in n or "goc o tam" not in n:
+        return None
+    R = _explicit_unique_number(n, _RADIUS_GIVEN)
+    angle = _explicit_unique_number(n, _ANGLE_GIVEN)
+    if R is None or angle is None or not (0 < R <= 10000 and 0 < angle <= 360):
+        return None
+    return R, angle
+
+
+def _line_circle_measurements(problem: str) -> tuple[float, float] | None:
+    n = normalize(problem or "")
+    if "duong tron" not in n or "duong thang" not in n or "tam o" not in n:
+        return None
+    R = _explicit_unique_number(n, _RADIUS_GIVEN)
+    d = _explicit_unique_number(n, _LINE_DISTANCE_GIVEN)
+    if R is None or d is None or not (0 < R <= 10000 and 0 <= d <= 10000):
+        return None
+    return R, d
+
 def match_diagram(problem: str, related_lessons=None) -> dict | None:
     n=normalize(problem)
     related=set(related_lessons or ())
@@ -130,6 +190,24 @@ def match_diagram(problem: str, related_lessons=None) -> dict | None:
                              "Đặt O′ sao cho OO′ = d.",
                              "Vẽ đường tròn tâm O′ bán kính r."),
                     "R":R,"r":r,"d":d,"exact_given":True}
+    # Only exact numerical text produces these diagrams. Do not infer the
+    # answer (e.g. number of intersections) from a placeholder illustration.
+    sector = _sector_measurements(problem)
+    if sector is not None:
+        R, angle = sector
+        return {"kind": "sector", "title": "Hình quạt theo bán kính và góc ở tâm",
+                "steps": ("Vẽ đường tròn tâm O với bán kính theo đề.",
+                          "Xác định hai bán kính tạo thành góc ở tâm theo đề.",
+                          "Tô vùng hình quạt để quan sát phần diện tích cần xét."),
+                "R": R, "angle": angle, "exact_given": True}
+    line_circle = _line_circle_measurements(problem)
+    if line_circle is not None:
+        R, d = line_circle
+        return {"kind": "line_circle", "title": "Đường thẳng và đường tròn",
+                "steps": ("Vẽ đường tròn tâm O với bán kính R theo đề.",
+                          "Vẽ đường thẳng a cách tâm O một khoảng đúng dữ kiện.",
+                          "Xác định H là hình chiếu vuông góc của O lên a để biểu diễn khoảng cách."),
+                "R": R, "d": d, "exact_given": True}
     if "b15" in related and "vanh khuyen" in n:
         R,r=_number(problem,"R"),_number(problem,"r")
         if R is not None and r is not None and R>r>0:
@@ -253,6 +331,47 @@ def _numeric_drawing(spec,stage):
         if stage>=1:
             shapes.append(_circle(x,y,r*scale))
         return "".join(shapes)
+    if kind=="sector":
+        R,angle=spec["R"],spec["angle"]
+        x,y,r=230.0,165.0,117.0
+        start=radians(-90.0)
+        end=radians(-90.0+angle)
+        x0,y0=x+r*cos(start),y+r*sin(start)
+        x1,y1=x+r*cos(end),y+r*sin(end)
+        s=[_circle(x,y,r),_point(x,y,"O",-20,-10)]
+        if stage>=1:
+            s.extend((_line(x,y,x0,y0),_line(x,y,x1,y1)))
+            if stage>=2:
+                if abs(angle-360)<1e-8:
+                    s.insert(0,f'<circle cx="{x}" cy="{y}" r="{r}" fill="#dbeafe"/>')
+                else:
+                    large=1 if angle>180 else 0
+                    sector=(f'<path d="M {x:.2f} {y:.2f} L {x0:.2f} {y0:.2f} '
+                            f'A {r:.2f} {r:.2f} 0 {large} 1 {x1:.2f} {y1:.2f} Z" '
+                            'fill="#dbeafe" stroke="none"/>')
+                    s.insert(0,sector)
+            txt=f'{angle:g}°'
+            s.append(f'<text x="{x+22:.1f}" y="{y-18:.1f}" font-family="Arial,sans-serif" '
+                     f'font-size="16" fill="#34546e">{txt}</text>')
+        return "".join(s)
+    if kind=="line_circle":
+        R,d=spec["R"],spec["d"]
+        # Same scale for both R and center-to-line distance.
+        # Do not mark a tangency or classify the relation for the student.
+        scale=110.0/max(R,d,1e-6)
+        x,y=145.0,165.0
+        radius=R*scale
+        xx=x+d*scale
+        s=[_circle(x,y,radius),_point(x,y,"O",-19,-12)]
+        if stage>=1:
+            s.extend((_line(xx,30.0,xx,300.0,"#c17a20"),
+                      f'<text x="{xx+8:.2f}" y="45" fill="#a26115" '
+                      'font-size="17">a</text>'))
+        if stage>=2:
+            if d>1e-8:
+                s.append(_line(x,y,xx,y,"#64748b",True))
+            s.append(_point(xx,y,"H",9,-12))
+        return "".join(s)
     if kind=="point_circle":
         R,d=spec["R"],spec["om"]
         ox,oy=160.0,165.0
@@ -270,7 +389,7 @@ def _numeric_drawing(spec,stage):
 
 def render_diagram(spec:dict,stage:int|None=None,auxiliary=False)->str:
     kind=spec.get("kind")
-    if kind not in ("pq","ab","ab_mid","tangent","two_circles","annulus","point_circle"):
+    if kind not in ("pq","ab","ab_mid","tangent","two_circles","annulus","point_circle","sector","line_circle"):
         raise ValueError("No approved construction")
     steps=spec["steps"]
     if stage is None: stage=len(steps)-1
