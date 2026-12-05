@@ -809,7 +809,11 @@ def _adaptive_fallback(problem:str, student_step:str, lesson_id:str|None,
                       plan.get("hint_level", 1), phase)
     b17_evidence = (_evidence_b17(student_step) if lesson_id == "b17" else {})
     b17_special = any(b17_evidence.values()) if b17_evidence else False
-    if shared is not None and not b17_special:
+    # Khi B17 đang ở T3, giữ câu hỏi về cách viết lời giải.
+    # Bộ scaffold chung không nên kéo học sinh quay lại T1 nếu dữ kiện đã nêu.
+    writing_b17 = (lesson_id == 'b17'
+                   and (plan.get('pedagogy_state') or {}).get('stage') == 'writing')
+    if shared is not None and not b17_special and not writing_b17:
         candidate = shared[0]
     # Hỏi lặp thì chuyển góc nhìn, không lặp y nguyên.
     former=[normalize(x.get('text','')) for x in messages if x.get('role')=='assistant'][-6:]
