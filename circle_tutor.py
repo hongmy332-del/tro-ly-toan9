@@ -1361,6 +1361,45 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             fallback = b14_guidance[0]
             meta["diagnostic"] = b14_guidance[1]
 
+    # V5.8: T3 is a request to learn WRITING, not to re-check the first
+    # formula automatically. Apply this AFTER verified-completion, error and
+    # misconception guards; do not bypass those mathematical safeguards.
+    # Gemini still receives the stage-specific fallback as context.
+    if pedagogy_state.get("stage") == "writing" and lesson_id in (
+        "b13", "b14", "b15", "b16"
+    ):
+        written = normalize(student_step)
+        if "theo de" in written or "ta co" in written:
+            fallback = (
+                "Em đã bắt đầu trình bày rồi. Hãy dựa trên dữ kiện em vừa "
+                "viết để nêu một phép so sánh, công thức hoặc căn cứ cần "
+                "dùng cho kết luận; em định viết câu tiếp theo thế nào?"
+            )
+        else:
+            t3_openers = {
+                "b13": (
+                    "Em hãy tự viết câu mở đầu nêu dữ kiện về đường tròn "
+                    "hoặc điểm đang xét. Em muốn bắt đầu bằng dữ kiện nào?"
+                ),
+                "b14": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về cung, dây "
+                    "hoặc các điểm đã cho. Em sẽ bắt đầu bằng câu nào?"
+                ),
+                "b15": (
+                    "Em hãy tự viết câu mở đầu nêu các số đo bài đã cho "
+                    "và đại lượng cần tính. Em sẽ diễn đạt ra sao?"
+                ),
+                "b16": (
+                    "Em hãy tự viết câu mở đầu nêu giả thiết về đường thẳng "
+                    "và đường tròn. Em sẽ ghi dữ kiện nào trước?"
+                ),
+            }
+            fallback = (
+                "Em đang tập trình bày, gia sư sẽ không viết lời giải hộ. "
+                + t3_openers[lesson_id]
+            )
+        meta["support_level"] = "V5.8 · gợi mở cách trình bày T3"
+
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
         return fallback,'Học liệu giáo viên · dự phòng thích ứng',meta
