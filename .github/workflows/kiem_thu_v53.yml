@@ -10,10 +10,12 @@ on:
       - fix-v54-b14-step-fallback-20261203
       - quality-gate-v54-regression-20261203
       - v55-unified-chapter-v-pedagogy-20261203
+      - main
   pull_request:
     branches:
       - khkt-v5.3-supham
       - v55-unified-chapter-v-pedagogy-20261203
+      - main
   workflow_dispatch:
 
 permissions:
