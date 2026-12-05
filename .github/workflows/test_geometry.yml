@@ -1,0 +1,29 @@
+name: Kiểm thử hình vẽ V5.7
+
+on:
+  pull_request:
+    paths:
+      - "drawing_support.py"
+      - "streamlit_app.py"
+      - "tests/**"
+      - ".github/workflows/test_geometry.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "drawing_support.py"
+      - "streamlit_app.py"
+      - "tests/**"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check Python syntax
+        run: python -m compileall -q drawing_support.py streamlit_app.py tests
+      - name: Test geometry diagrams
+        run: python -m unittest discover -s tests -v
