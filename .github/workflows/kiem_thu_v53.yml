@@ -10,10 +10,12 @@ on:
       - fix-v54-b14-step-fallback-20261203
       - quality-gate-v54-regression-20261203
       - v55-unified-chapter-v-pedagogy-20261203
+      - main
   pull_request:
     branches:
       - khkt-v5.3-supham
       - v55-unified-chapter-v-pedagogy-20261203
+      - main
   workflow_dispatch:
 
 permissions:
@@ -181,6 +183,18 @@ jobs:
       - name: Kiem thu V5.7 T3 hoc sinh tu trinh bay B17
         run: |
           python -m unittest discover -s tests -p 'test_b17_t3_writing_v57.py' -v
+
+      - name: Kiem thu giao dien hoc sinh T1 T3
+        run: |
+          python -m unittest discover -s tests -p 'test_student_ui_t1t3_v58.py' -v
+
+      - name: Kiem thu V5.8 15 tinh huong B13 B17 T1 T3
+        run: |
+          python -m unittest discover -s tests -p 'test_15_core_t1t3_v58.py' -v
+
+      - name: Kiem thu V5.8 phan biet ket luan va chung minh
+        run: |
+          python -m unittest discover -s tests -p 'test_v58_semantic_guards.py' -v
 
       - name: Kiem thu V5.7 hinh ve theo gia thiet va tu ve
         run: |
