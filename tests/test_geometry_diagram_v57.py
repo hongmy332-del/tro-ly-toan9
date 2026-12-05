@@ -58,6 +58,43 @@ class DrawingTests(unittest.TestCase):
         self.assertIsNone(match_diagram("Cho hai đường tròn R=5 cm, r=3 cm.",["b17"]))
         self.assertIsNone(match_diagram("Cho hai đường tròn R=5, R=6, r=3, d=4.",["b17"]))
 
+    def test_b17_named_circles_use_actual_problem_measurements(self):
+        problem="Cho hai đường tròn (O; 5 cm) và (O′; 3 cm), biết OO′ = 7 cm."
+        spec=match_diagram(problem,["b17"])
+        self.assertIsNotNone(spec)
+        self.assertEqual(spec["kind"],"two_circles")
+        self.assertEqual((spec["R"],spec["r"],spec["d"]),(5,3,7))
+        self.assertIn(">O′<",render_diagram(spec))
+
+    def test_b17_worded_radius_pair(self):
+        spec=match_diagram(
+            "Hai đường tròn có bán kính 4 cm và 3 cm, d = 7 cm.",
+            ["b17"])
+        self.assertEqual((spec["R"],spec["r"],spec["d"]),(4,3,7))
+
+    def test_b17_concentric_without_explicit_center_distance(self):
+        spec=match_diagram(
+            "Hai đường tròn có cùng tâm, bán kính lần lượt 4 cm và 6 cm.",
+            ["b17"])
+        self.assertEqual((spec["R"],spec["r"],spec["d"]),(4,6,0))
+
+    def test_b17_rejects_conflicting_and_missing_data(self):
+        self.assertIsNone(match_diagram(
+            "Hai đường tròn (O; 5 cm) và (O′; 3 cm), R = 4 cm, OO′ = 7 cm.",
+            ["b17"]))
+        self.assertIsNone(match_diagram(
+            "Hai đường tròn (O; 5 cm) và (O′; 3 cm), d là số nguyên dương.",
+            ["b17"]))
+
+    def test_problem_panel_precedes_diagram_and_chat_on_mobile(self):
+        from pathlib import Path
+        app=Path(__file__).resolve().parents[1].joinpath("streamlit_app.py").read_text(
+            encoding="utf-8")
+        self.assertIn('support_col, chat_col = st.columns([1.25, 1.85]',app)
+        self.assertLess(app.index('st.markdown("### 📄 Đề bài đang học")'),
+                        app.index('st.markdown("### 📐 Hình vẽ hỗ trợ")'))
+        self.assertNotIn('with st.expander("📄 Đề bài đang học"',app)
+
     def test_simple_lesson_templates(self):
         a=match_diagram("Cho đường tròn (O), dây AB và H là trung điểm AB",["b14"])
         self.assertEqual(a["kind"],"ab_mid")

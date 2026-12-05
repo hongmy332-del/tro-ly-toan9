@@ -46,6 +46,69 @@ def _number(problem: str, symbol: str) -> float | None:
     return v[0]
 
 
+
+def _two_circle_measurements(problem: str) -> tuple[float, float, float] | None:
+    """Extract only mutually consistent, explicit data for two named circles.
+
+    Recognizes R/r/d notation, (O; 5 cm), (O′; 3 cm), OO′=7 cm,
+    'bán kính ... và ...', and đồng tâm. It does NOT infer unknown lengths.
+    """
+    text=(problem or "").split("\n[",1)[0]
+    text=text.replace("′", "'").replace("’", "'").replace("‘", "'")
+    values={"R":_number(text,"R"),"r":_number(text,"r"),"d":_number(text,"d")}
+
+    def assign(key, raw):
+        value=float(raw.replace(",","."))
+        if not isfinite(value) or abs(value)>10000:
+            return False
+        if values[key] is not None and abs(values[key]-value)>1e-8:
+            return False
+        values[key]=value
+        return True
+
+    for label,number in re.findall(
+        r"\(\s*(O\s*'?)\s*;\s*(\d+(?:[.,]\d+)?)\s*cm\s*\)",
+        text,flags=re.I,
+    ):
+        if not assign("r" if "'" in label else "R",number):
+            return None
+
+    # Explicitly stated pair (no named centers).
+    if values["R"] is None or values["r"] is None:
+        pair=re.search(
+            r"bán kính(?:\s+lần lượt)?\s*(?:là|:)?\s*"
+            r"(\d+(?:[.,]\d+)?)\s*cm\s*(?:và|,|;)\s*"
+            r"(\d+(?:[.,]\d+)?)\s*cm",text,flags=re.I,
+        )
+        if pair and (not assign("R",pair.group(1)) or
+                     not assign("r",pair.group(2))):
+            return None
+
+    # Check ALL mentions of OO′ to prevent drawing contradictory givens.
+    for dist in re.findall(
+        r"OO'\s*=\s*(\d+(?:[.,]\d+)?)",text,flags=re.I,
+    ):
+        if not assign("d",dist):
+            return None
+    if values["d"] is None:
+        m=re.search(
+            r"khoảng cách hai tâm\s*(?:là|bằng|:)\s*(\d+(?:[.,]\d+)?)",
+            text,flags=re.I,
+        )
+        if m and not assign("d",m.group(1)):
+            return None
+    if values["d"] is None and (
+        "dong tam" in normalize(text) or "cung tam" in normalize(text)
+    ):
+        values["d"]=0.0
+
+    R,r,d=values["R"],values["r"],values["d"]
+    if any(v is None or not isfinite(v) for v in (R,r,d)):
+        return None
+    if not (0<R<=10000 and 0<r<=10000 and 0<=d<=10000):
+        return None
+    return R,r,d
+
 def match_diagram(problem: str, related_lessons=None) -> dict | None:
     n=normalize(problem)
     related=set(related_lessons or ())
@@ -56,7 +119,8 @@ def match_diagram(problem: str, related_lessons=None) -> dict | None:
         return {"kind":"pq","title":"Dây PQ và tiếp tuyến tại P",
                 "steps":CHORD_TANGENT_STEPS,"exact_given":True}
     if "b17" in related and "hai duong tron" in n:
-        R,r,d=(_number(problem,k) for k in ("R","r","d"))
+        measurements=_two_circle_measurements(problem)
+        R,r,d=measurements if measurements else (None,None,None)
         if R is not None and r is not None and d is not None and R>0 and r>0 and d>=0:
             return {"kind":"two_circles","title":"Hai đường tròn từ R, r, d",
                     "steps":("Vẽ đường tròn tâm O bán kính R.",
