@@ -161,6 +161,72 @@ class TutorRegressionGate(unittest.TestCase):
         self.assertIn("Gia sư AI Gemini",source)
         self.assertIn("vuông góc",reply.lower())
 
+    def test_b14_rejects_ai_assuming_right_triangles_before_proof(self):
+        import json
+        from circle_tutor import _b14_assumes_unproved_right_triangles, _b14_sgk_safe_hint
+
+        midpoint_problem=(
+            "Cho đường tròn (O; 13 cm), dây AB = 10 cm. "
+            "Gọi H là trung điểm của dây AB. Tính OH."
+        )
+        step=(
+            "Em biết H là trung điểm của dây AB và OA = OB, nhưng em "
+            "chưa hiểu vì sao OH vuông góc với AB. Em nên dùng kiến thức nào?"
+        )
+        bad_hint=(
+            "Em đã nhận thấy OA = OB và H là trung điểm AB. Em hãy thử xét xem "
+            "hai tam giác vuông OHA và OHB có cạnh huyền nào bằng nhau không?"
+        )
+        self.assertTrue(_b14_assumes_unproved_right_triangles(
+            midpoint_problem,step,bad_hint,"b14"
+        ))
+        self.assertFalse(_b14_assumes_unproved_right_triangles(
+            midpoint_problem,step,
+            "Hai tam giác OHA và OHB có những cặp cạnh nào bằng nhau?","b14"
+        ))
+        self.assertNotIn("tam giác vuông",_b14_sgk_safe_hint())
+
+        modules=fake_gemini_failure()
+        genai=modules["google.genai"]
+
+        class Client:
+            def __init__(self, **kwargs):
+                self.models=types.SimpleNamespace(generate_content=self.generate_content)
+
+            @staticmethod
+            def generate_content(**kwargs):
+                return types.SimpleNamespace(text=json.dumps({
+                    "reply":bad_hint, "evidence_quote":"",
+                    "needs_work":"", "misconception":"", "ready_to_check":False
+                },ensure_ascii=False))
+
+        genai.Client=Client
+        history=turns(step)
+        with patch.dict(sys.modules,modules), (
+            patch("circle_tutor.ai_is_enabled",return_value=True)
+        ), patch("circle_tutor.secret_value",side_effect=lambda key:{
+            "GEMINI_API_KEY":"TEST_ONLY","GEMINI_MODEL":"gemini-3.5-flash-lite"
+        }.get(key,"")):
+            reply,source,meta=ask_tutor(
+                midpoint_problem,step,"b14",history,1,True
+            )
+        self.assertFalse(meta["ai_used"])
+        self.assertFalse(meta["api_error"])
+        self.assertEqual(meta["fallback_reason"],"b14_unproved_right_angle")
+        self.assertNotIn("tam giác vuông",reply)
+        self.assertIn("cạnh bằng nhau",reply)
+        self.assertIn("chống suy luận vòng tròn",source)
+
+    def test_b14_does_not_block_right_triangles_if_perpendicular_given(self):
+        from circle_tutor import _b14_assumes_unproved_right_triangles
+        problem=(
+            "Trong (O) dây AB = 10 cm, OH vuông góc AB tại H. Tính AH."
+        )
+        self.assertFalse(_b14_assumes_unproved_right_triangles(
+            problem,"Em muốn chứng minh OH vuông góc AB?",
+            "Hai tam giác vuông OHA và OHB có cạnh huyền bằng nhau không?","b14"
+        ))
+
     def test_gemini_api_failure_has_contextual_fallback(self):
         with patch.dict(sys.modules, fake_gemini_failure()), (
             patch("circle_tutor.ai_is_enabled", return_value=True)

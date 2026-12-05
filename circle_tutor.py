@@ -843,10 +843,49 @@ def _b14_false_sgk_attribution(reply: str, lesson_id: str | None) -> bool:
 
 def _b14_sgk_safe_hint() -> str:
     return (
-        "Ở Bài 14, em không nên viện dẫn trực tiếp một định lí chưa được SGK "
-        "phát biểu. Em có thể tự chứng minh AH = HB từ kiến thức đã học. "
-        "Em hãy xét hai tam giác vuông OHA và OHB: OA và OB có quan hệ gì, "
-        "và chúng có cạnh OH như thế nào?"
+        "Em hãy bắt đầu từ đúng giả thiết của đề rồi tự lập luận, "
+        "không viện dẫn một định lí chưa được xác nhận trong SGK. "
+        "Nếu H là trung điểm AB, em có OA = OB, AH = HB và OH chung. "
+        "Em có thể xét hai tam giác OHA và OHB để tìm quan hệ giữa các góc tại H không?"
+    )
+
+
+def _b14_assumes_unproved_right_triangles(
+    problem: str, student_step: str, answer: str, lesson_id: str | None
+) -> bool:
+    """Reject a circular B14 hint: treating OHA/OHB as right to prove OH ⟂ AB.
+
+    Only apply to the explicit midpoint-of-chord task (not to cases where
+    OH perpendicular AB is itself a given). This is a narrowly scoped
+    mathematical guard, not an automatic theorem prover.
+    """
+    if lesson_id != "b14":
+        return False
+    p, s, a = (normalize(x) for x in (problem, student_step, answer))
+    if not (("h la trung diem" in p or "ah = hb" in p)
+            and "ab" in p and "oh" in p):
+        return False
+    if re.search(r"\boh\s*(?:⊥|vuong goc(?: voi)?)\s*ab\b", problem, re.I):
+        return False
+    if not ("vi sao oh vuong goc" in s
+            or "chung minh oh vuong goc" in s
+            or "oh vuong goc" in s and "chua hieu" in s):
+        return False
+    # The actual problematic phrases call the triangles RIGHT before
+    # perpendicularity has been established.
+    return bool(re.search(
+        r"(?:tam giac vuong\s+(?:oha|ohb|oah|obh)\b|"
+        r"tam giac\s+(?:oha|ohb|oah|obh)\s+vuong\b|"
+        r"hai tam giac vuong\s+(?:oha|ohb|oah|obh)\b)",
+        a,
+    ))
+
+
+def _b14_non_circular_hint() -> str:
+    return (
+        "Em đã biết OA = OB, H là trung điểm của AB nên AH = HB, "
+        "và OH là cạnh chung. Em thử xét hai tam giác OHA và OHB: "
+        "từ ba cặp cạnh bằng nhau, em có thể nhận xét gì về hai góc tại H?"
     )
 
 
@@ -1130,6 +1169,12 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Nếu bài cần chứng minh hệ quả, gợi học sinh lập luận từ các kiến thức SGK đã học. '
         'Đặc biệt Bài 14: phải phân biệt H là trung điểm dây AB ĐÃ CHO trong giả thiết và H là trung điểm CẦN chứng minh. ' +
         'Nếu đề đã cho H là trung điểm của AB, không yêu cầu HS chứng minh lại AH=HB. ' +
+        'B14: Nếu đang yêu cầu chứng minh OH vuông góc AB từ giả thiết H là trung điểm, '
+        'TUYỆT ĐỐI không gọi OHA hay OHB là tam giác vuông trước khi có chứng minh vuông góc; '
+        'không dùng kết luận cần chứng minh làm giả thiết. '
+        'Hãy gợi mở dựa vào OA=OB, AH=HB, OH chung và hai tam giác bằng nhau theo c.c.c.; '
+        'sau đó đối chiếu hai góc kề bù tại H để suy ra vuông góc. '
+        'Chỉ dùng tam giác vuông và Pythagore SAU khi đã chứng minh được vuông góc. ' +
         'Đối chiếu đúng lời giải qua các lượt trước khi hỏi tiếp. ' +
         'Nếu đề chỉ cho OH vuông góc dây AB, không tự coi AH=HB là định lí SGK được phát biểu trực tiếp; '
         'hãy hướng dẫn chứng minh H là trung điểm bằng OA=OB và hai tam giác vuông, rồi mới chia đôi dây. '
@@ -1199,6 +1244,15 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         # Reject obviously mismatched AI questions with the same task policy
         # used by the fallback. Never substitute an unverified answer.
         off_task_answer = bool(answer) and off_topic(problem, lesson_id, answer)
+        circular_b14 = bool(answer) and _b14_assumes_unproved_right_triangles(
+            problem, student_step, answer, lesson_id
+        )
+        if circular_b14:
+            meta["api_error"] = False
+            meta["fallback_reason"] = "b14_unproved_right_angle"
+            meta["diagnostic"] = "Gemini giả định hai tam giác vuông trước khi chứng minh vuông góc"
+            meta["support_level"] = "Kiểm chứng lập luận hình học B14"
+            return _b14_non_circular_hint(), "Kiểm chứng hình học B14 · chống suy luận vòng tròn", meta
         if unsupported_sgk_attribution:
             meta['fallback_reason'] = "unverified_sgk_attribution_b14"
             meta['diagnostic'] = "Chỉnh phát biểu kiến thức theo SGK Bài 14"
