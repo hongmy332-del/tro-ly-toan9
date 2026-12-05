@@ -188,6 +188,10 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_student_ui_t1t3_v58.py' -v
 
+      - name: Kiem thu V5.8 15 tinh huong B13 B17 T1 T3
+        run: |
+          python -m unittest discover -s tests -p 'test_15_core_t1t3_v58.py' -v
+
       - name: Kiem thu V5.7 hinh ve theo gia thiet va tu ve
         run: |
           python -m unittest discover -s tests -p 'test_geometry_diagram_v57.py' -v
