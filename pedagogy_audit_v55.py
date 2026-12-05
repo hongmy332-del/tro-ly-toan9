@@ -17,6 +17,8 @@ from b15_sector_misconception_v55 import sector_area_error, guided_sector_check
 from b16_line_circle_v55 import line_circle_error, guided_line_circle_check
 from b16_tangent_point_v55 import tangent_at_a_unjustified, guided_tangent_point_check
 from b16_two_tangents_v55 import two_tangents_unjustified, guided_two_tangents_check
+from b14_b16_progress_v56 import circular_tangent_reply, verify_third_turn_hint
+from interlesson_router_v56 import detect_linked_lessons
 from circle_tutor import (
     _b14_assumes_unproved_right_triangles,
     _b14_false_sgk_attribution,
@@ -34,6 +36,8 @@ AUDIT_FLAGS = frozenset({
     "b16_student_distance_greater", "b16_student_tangent_point",
     "b16_student_two_tangents",
     "b16_guidance_needs_review",
+    "b14_b16_circular_tangent_triangle", "interlesson_proof_step_guard",
+    "interlesson_circular_ai_rejected", "interlesson_guidance_needs_review",
 })
 
 
@@ -204,8 +208,24 @@ def audit_turn(*, lesson: str, problem: str, student_step: str, reply: str,
             b16_teaching_response = "needs_review"
             flags.add("b16_guidance_needs_review")
 
+    # Scope this guard to the actual B14+B16 combined problem, regardless
+    # of which primary lesson the original router selected.
+    interlinked = detect_linked_lessons(problem, lesson).get("lessons", [])
+    if circular_tangent_reply(problem, student_step, reply, interlinked):
+        flags.add("b14_b16_circular_tangent_triangle")
+    if (meta or {}).get("fallback_reason") == "v56_interlesson_second_step":
+        if verify_third_turn_hint(reply):
+            flags.add("interlesson_proof_step_guard")
+        else:
+            flags.add("interlesson_guidance_needs_review")
+    if (meta or {}).get("fallback_reason") == "v56_interlesson_circular_rejected":
+        flags.add("interlesson_circular_ai_rejected")
+
     items = sorted(flags & AUDIT_FLAGS)
-    if b16_teaching_response == "scaffold_rule_passed":
+    if ("interlesson_proof_step_guard" in items or
+            "interlesson_circular_ai_rejected" in items):
+        status = "guard_intervened"
+    elif b16_teaching_response == "scaffold_rule_passed":
         status = "guard_intervened"
     elif b15_teaching_response == "scaffold_rule_passed":
         status = "guard_intervened"

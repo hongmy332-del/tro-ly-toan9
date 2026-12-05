@@ -34,7 +34,11 @@ from b16_line_circle_v55 import line_circle_error, line_circle_hint
 from b16_tangent_point_v55 import tangent_at_a_unjustified, tangent_point_hint
 from b16_two_tangents_v55 import two_tangents_unjustified, two_tangents_hint
 from interlesson_router_v56 import detect_linked_lessons, initial_linked_scaffold
-from b14_b16_progress_v56 import chord_tangent_progress, next_interlesson_question
+from b14_b16_progress_v56 import (
+    chord_tangent_progress, next_interlesson_question,
+    tangent_second_step_claim, next_congruence_question,
+    circular_tangent_reply,
+)
 from sgk_2026_alignment_v56 import unsafe_sgk_claim, safe_sgk_prompt
 
   
@@ -1234,6 +1238,23 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta,
         )
 
+    # V5.6 third-turn progression: learner explicitly writes MP=MQ from
+    # the chord's perpendicular bisector. Do NOT call OQM a right triangle
+    # before the learner proves it; only cue the next congruence step.
+    second_step = tangent_second_step_claim(
+        problem, student_step, link_route["lessons"], turn
+    )
+    if second_step is not None:
+        meta["fallback_reason"] = "v56_interlesson_second_step"
+        meta["diagnostic"] = "V5.6: tiếp nối MP=MQ đến hai tam giác OPM và OQM"
+        meta["support_level"] = "V5.6 · kiểm chứng lập luận liên bài"
+        meta["interlesson_progress"] = second_step
+        return (
+            next_congruence_question(second_step),
+            "Kiểm chứng tiến trình liên bài · gợi mở c.c.c.",
+            meta,
+        )
+
     # Never intercept an explicit request to STOP a session.
     # Finish/conditional-finish semantics are handled above this block.
     # On non-terminal turns, simple numeric errors take precedence over
@@ -1427,6 +1448,19 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["support_level"] = "V5.6 · kiểm chứng phát biểu SGK"
             return (safe_sgk_prompt(sgk_issue),
                     "Kiểm chứng thuật ngữ và căn cứ SGK · gợi mở", meta)
+        # Defend against the observed Gemini turn-3 circular reasoning:
+        # "two right triangles" when OQM is exactly the conclusion to prove.
+        if circular_tangent_reply(problem, student_step, answer, link_route["lessons"]):
+            meta["api_error"] = False
+            meta["fallback_reason"] = "v56_interlesson_circular_rejected"
+            meta["diagnostic"] = "Phản hồi AI coi tam giác OQM vuông trước khi chứng minh"
+            meta["support_level"] = "V5.6 · kiểm chứng chống suy luận vòng tròn"
+            return (
+                "Để kết luận MQ là tiếp tuyến tại Q, em cần chứng minh góc nào vuông? "
+                "Em hãy tìm căn cứ từ những đoạn thẳng bằng nhau đã có.",
+                "Kiểm chứng suy luận vòng tròn liên bài · gợi mở an toàn",
+                meta,
+            )
         if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer and not off_task_answer:
             evidence=raw.get('evidence_quote','') if isinstance(raw,dict) else ''
             # Chỉ lưu trích dẫn nếu thực sự có trong câu HS vừa gửi.

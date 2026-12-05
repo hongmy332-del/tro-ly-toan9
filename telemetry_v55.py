@@ -60,6 +60,8 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
                 "b16_student_distance_greater", "b16_student_tangent_point",
                 "b16_student_two_tangents",
                 "b16_guidance_needs_review",
+                "b14_b16_circular_tangent_triangle", "interlesson_proof_step_guard",
+                "interlesson_circular_ai_rejected", "interlesson_guidance_needs_review",
             )
         }),
         "linked_lessons": [
@@ -71,6 +73,7 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             meta.get("interlesson_progress")
             if meta.get("interlesson_progress") in (
                 "chord_congruence_perpendicular_claimed",
+                "equal_tangents_segments_claimed",
             ) else "not_applicable"
         ),
         "quality_scope": "limited_rules",

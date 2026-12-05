@@ -88,3 +88,94 @@ def verify_next_question(reply: str) -> bool:
         and "q nam tren duong tron" not in n
         and "gia thiet cho biet dieu gi ve tiep tuyen tai p" not in n
     )
+
+
+def tangent_second_step_claim(problem: str, student_step: str,
+                              linked_lessons: list[str],
+                              turn: int) -> str | None:
+    """Spot the student's *claim* MP=MQ after midpoint/line reasoning.
+
+    This is task-specific, not a proof verifier; the teacher still needs to
+    check the logical justification and whether the goal was demonstrated.
+    """
+    if turn < 3 or not _proper_chord_tangent_task(problem, linked_lessons):
+        return None
+    s = normalize(student_step)
+    if any(x in s for x in (
+        "chua suy ra", "khong bang", "khong the suy ra",
+        "chua chung minh", "em chi doan", "gia su", "neu",
+        "ban em", "em nghi minh sai",
+    )):
+        return None
+    has_equality = _has_equality(student_step, "MP", "MQ") or any(
+        x in s for x in ("mp bang mq", "mq bang mp")
+    )
+    if not has_equality:
+        return None
+    if not any(x in s for x in (
+        "trung truc", "mi la duong trung truc",
+        "oi vuong goc pq", "oi la duong trung truc",
+    )):
+        return None
+    if not any(x in s for x in (
+        "tiep theo", "lam gi", "hai tam giac nao",
+        "can xet", "huong dan", "buoc sau",
+    )):
+        return None
+    return "equal_tangents_segments_claimed"
+
+
+def next_congruence_question(state: str) -> str:
+    """Explicitly respond to 'which triangles?' without giving full proof."""
+    if state != "equal_tangents_segments_claimed":
+        raise ValueError("Unknown stage")
+    return (
+        "Em đã nêu MP = MQ từ lập luận về đường trung trực của PQ. "
+        "Để tiếp tục, hãy xét hai tam giác OPM và OQM. "
+        "Với OP = OQ và OM là cạnh chung, "
+        "em còn cần đối chiếu cặp cạnh nào để áp dụng trường hợp c.c.c.?"
+    )
+
+
+def circular_tangent_reply(problem: str, student_step: str, reply: str,
+                           linked_lessons: list[str]) -> bool:
+    """Catch high-confidence premature 'OQM is right' in this narrow task.
+
+    Do not flag a *goal* such as 'cần chứng minh OQM vuông tại Q', or
+    a learner whose proof already includes Q-perpendicularity.
+    """
+    if not _proper_chord_tangent_task(problem, linked_lessons) or not reply:
+        return False
+    n = normalize(reply)
+    st = normalize(student_step)
+    if any(x in st for x in (
+        "mq vuong goc oq", "oq vuong goc mq",
+        "goc oqm bang 90", "goc oqm la goc vuong",
+    )):
+        return False
+    if "hai tam giac vuong" in n and any(
+        term in n for term in ("oq", "om", "opm", "oqm")
+    ):
+        return True
+    if "tam giac oqm vuong" in n and not any(
+        x in n for x in (
+            "can chung minh", "hay chung minh",
+            "de chung minh", "chua chung minh",
+            "co the chung minh", "muon chung minh",
+        )
+    ):
+        return True
+    return False
+
+
+def verify_third_turn_hint(reply: str) -> bool:
+    n=normalize(reply)
+    return (
+        reply.count("?")==1
+        and all(x in n for x in ("mp", "mq", "opm", "oqm", "op", "oq",
+                                "om", "canh", "c c c"))
+        and "tam giac vuong" not in n
+        and "goc oqm" not in n
+        and "mq la tiep tuyen" not in n
+        and "mp bang mq" not in n.replace("em da neu mp bang mq","")
+    )
