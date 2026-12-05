@@ -87,6 +87,12 @@ class ChapterVT1T3Matrix(unittest.TestCase):
                 self.assertEqual("writing", stage, msg=reply)
                 self.assertTrue(reply.strip(), msg=lid)
                 self.assertIn("?", reply, msg=reply)
+                # T3 must actually scaffold writing, not merely ask the
+                # learner to re-check arithmetic or old T1 given data.
+                self.assertTrue(
+                    any(word in reply.lower() for word in ("viết", "câu", "trình bày")),
+                    msg=reply,
+                )
                 self.assertFalse(meta["lesson_completed"], msg=reply)
                 self.assertFalse(meta["session_closed"], msg=reply)
                 self.assertNotIn("bài này đã hoàn thành", reply.lower())
