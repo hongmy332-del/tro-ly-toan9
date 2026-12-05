@@ -942,6 +942,48 @@ def _non_leaking_reply(response:str, lesson_id:str|None, messages:list[dict], st
     return not any(s in normalized for s in ('dap an cuoi cung la','loi giai hoan chinh', 'ta ket luan rang'))
 
 
+def _b14_t3_congruence_hint(problem: str, student_step: str) -> str | None:
+    """Single-step scaffold after the student states triangle congruence.
+
+    Text-based check only: do not certify congruence or a right angle from
+    unverified claims. Restricted to a midpoint-of-chord proof task.
+    """
+    p = normalize(problem)
+    n = normalize(student_step)
+    if not ("trung diem" in p and "ab" in p and "oh" in p):
+        return None
+    if not (
+        "tam giac oha" in n and "tam giac ohb" in n
+        and ("bang nhau" in n or "c.c.c" in n or "canh - canh - canh" in n)
+    ):
+        return None
+    if "goc oha" in n and "goc ohb" in n and (
+        "bang nhau" in n or "=" in student_step
+    ):
+        return (
+            "Em đã nêu quan hệ giữa hai góc tại H. Vì A, H, B thẳng hàng "
+            "và H nằm giữa A, B, hai góc OHA và OHB có quan hệ gì?"
+        )
+    return (
+        "Em đã nêu hai tam giác OHA và OHB bằng nhau. "
+        "Từ đó, em tự viết được quan hệ gì giữa góc OHA và góc OHB?"
+    )
+
+
+def _b14_t3_ai_oversteps(response: str, student_step: str) -> bool:
+    """Detect a two-conclusion AI suggestion on the congruence-to-perp step.
+
+    This does not itself prove the student's geometry; it guards tutor pacing.
+    """
+    n = normalize(response)
+    return bool(
+        ("ket luan vuong goc" in n or "suy ra vuong goc" in n)
+        and any(x in n for x in (
+            "hai goc", "goc tuong ung", "goc oha", "goc ohb"
+        ))
+    )
+
+
 def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
               messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
               learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
@@ -1399,6 +1441,16 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             )
         meta["support_level"] = "V5.8 · gợi mở cách trình bày T3"
 
+    # B14: after a student *states* triangle congruence, stay with the
+    # immediate angle relationship. Never jump straight to perpendicularity.
+    b14_t3_hint = (
+        _b14_t3_congruence_hint(problem, student_step)
+        if lesson_id == "b14" and pedagogy_state.get("stage") == "writing"
+        else None
+    )
+    if b14_t3_hint:
+        fallback = b14_t3_hint
+
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):
         return fallback,'Học liệu giáo viên · dự phòng thích ứng',meta
@@ -1484,6 +1536,16 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     )
   
     system += "\n\n" + pedagogy_instruction(pedagogy_state)
+    if b14_t3_hint:
+        system += (
+            "\nT3 Bài 14 – chỉ MỘT bước tiếp nối sau khi HS nêu hai tam giác "
+            "OHA, OHB bằng nhau: hỏi HS tự suy ra quan hệ giữa hai góc tại H; "
+            "sang lượt sau mới kiểm tra tính kề bù và suy ra vuông góc. "
+            "Không gộp suy ra góc bằng nhau và kết luận vuông góc trong cùng "
+            "một lượt; không nói HS đã hoàn thành cả chứng minh. "
+            "Nếu HS đã thực sự viết hai góc bằng nhau thì chỉ hỏi quan hệ "
+            "kề bù, không hỏi lại sự bằng nhau."
+        )
     try:
         from google import genai
         from google.genai import types
@@ -1555,6 +1617,18 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
                 "Để kết luận MQ là tiếp tuyến tại Q, em cần chứng minh góc nào vuông? "
                 "Em hãy tìm căn cứ từ những đoạn thẳng bằng nhau đã có.",
                 "Kiểm chứng suy luận vòng tròn liên bài · gợi mở an toàn",
+                meta,
+            )
+        if (answer and b14_t3_hint and
+                _b14_t3_ai_oversteps(answer, student_step)):
+            meta["api_error"] = False
+            meta["fallback_reason"] = "v58_b14_t3_two_steps_rejected"
+            meta["diagnostic"] = (
+                "B14 T3: phản hồi AI gộp bước góc bằng nhau và vuông góc"
+            )
+            return (
+                b14_t3_hint,
+                "Gợi mở T3 từng bước · kiểm chứng B14",
                 meta,
             )
         if answer and not is_repeated and not violates_non_leaking and not repeats_student_answer and not off_task_answer:
