@@ -1064,7 +1064,8 @@ def circle_topic_tutor():
                     "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
         st.divider()
         st.markdown('<div class="v5-pane-label">💡 Góc hỗ trợ</div>', unsafe_allow_html=True)
-        # Đề đã đặt trên hình; không lặp lại phía dưới.        if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
+        # Đề đã đặt trên hình; không lặp lại phía dưới.
+        if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
             draft = ss["pending_image"]
             kind = draft.get("kind", "problem")
             st.warning("**Bắt buộc kiểm tra ảnh:** AI có thể đọc nhầm ký hiệu, số liệu hoặc nét chữ viết tay.")
