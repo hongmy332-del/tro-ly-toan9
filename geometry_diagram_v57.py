@@ -5,6 +5,7 @@ A diagram illustrates GIVEN information, not mathematical proof.
 """
 from __future__ import annotations
 from math import sqrt, isfinite, sin, cos, radians
+import unicodedata
 import re
 from circle_curriculum import normalize
 
@@ -110,6 +111,14 @@ def _two_circle_measurements(problem: str) -> tuple[float, float, float] | None:
     return R,r,d
 
 
+def _diagram_text(text: str) -> str:
+    """Accent-fold while preserving symbols (=, (), comma, degrees, etc.)."""
+    value = unicodedata.normalize("NFD", (text or "").lower().replace("đ", "d"))
+    return " ".join(
+        "".join(c for c in value if unicodedata.category(c) != "Mn").split()
+    )
+
+
 def _explicit_unique_number(text: str, patterns: tuple[str, ...]) -> float | None:
     """Return only a unique, finite, non-negative explicit numeric value.
 
@@ -134,7 +143,7 @@ _DIAGRAM_NUM = r"(\d+(?:[.,]\d+)?)"
 _RADIUS_GIVEN = (
     r"\(\s*O\s*;\s*" + _DIAGRAM_NUM + r"\s*cm\s*\)",
     r"\bR\s*=\s*" + _DIAGRAM_NUM + r"\s*(?:cm)?",
-    r"\bban kinh(?:\s+(?:hinh quat|duong tron))?\s*(?:R\s*=\s*|bang\s*|la\s*)" + _DIAGRAM_NUM + r"\s*cm",
+    r"\bban kinh(?:\s+(?:hinh quat|duong tron))?\s*(?:R\s*=\s*|bang\s*|la\s*)?" + _DIAGRAM_NUM + r"\s*cm",
 )
 _ANGLE_GIVEN = (
     r"\bgoc\s+o\s+tam\s*(?:la\s*|bang\s*|n\s*=\s*)?" + _DIAGRAM_NUM + r"\s*(?:°|do\b)",
@@ -149,7 +158,7 @@ _LINE_DISTANCE_GIVEN = (
 
 
 def _sector_measurements(problem: str) -> tuple[float, float] | None:
-    n = normalize(problem or "")
+    n = _diagram_text(problem or "")
     if "hinh quat" not in n or "goc o tam" not in n:
         return None
     R = _explicit_unique_number(n, _RADIUS_GIVEN)
@@ -160,7 +169,7 @@ def _sector_measurements(problem: str) -> tuple[float, float] | None:
 
 
 def _line_circle_measurements(problem: str) -> tuple[float, float] | None:
-    n = normalize(problem or "")
+    n = _diagram_text(problem or "")
     if "duong tron" not in n or "duong thang" not in n or "tam o" not in n:
         return None
     R = _explicit_unique_number(n, _RADIUS_GIVEN)
