@@ -927,7 +927,8 @@ def circle_topic_tutor():
         bits.append(f'<div class="v5-phase {css}"><strong>{phase}</strong> · {name}</div>')
     st.markdown('<div class="v5-phases">' + ''.join(bits) + '</div>', unsafe_allow_html=True)
 
-    chat_col, support_col = st.columns([1.85, 1.2], gap="medium")
+    # Trên màn hình nhỏ, đề bài + hình cần xuất hiện trước hội thoại.
+    support_col, chat_col = st.columns([1.25, 1.85], gap="medium")
     incoming_from_chat = None
     quick_message = None
     with chat_col:
@@ -968,6 +969,10 @@ def circle_topic_tutor():
             st.success("Em đã nộp bài tự làm. Giáo viên sẽ kiểm tra; ứng dụng không tự chấm điểm.")
 
     with support_col:
+        # V5.7: hiển thị đề NGAY TRÊN hình, không giấu trong expander.
+        st.markdown("### 📄 Đề bài đang học")
+        with st.container(border=True):
+            st.write(ss["problem"])
         st.markdown("### 📐 Hình vẽ hỗ trợ")
         diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
         if diagram:
@@ -1059,9 +1064,7 @@ def circle_topic_tutor():
                     "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
         st.divider()
         st.markdown('<div class="v5-pane-label">💡 Góc hỗ trợ</div>', unsafe_allow_html=True)
-        with st.expander("📄 Đề bài đang học", expanded=False):
-            st.write(ss["problem"])
-        if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
+        # Đề đã đặt trên hình; không lặp lại phía dưới.        if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
             draft = ss["pending_image"]
             kind = draft.get("kind", "problem")
             st.warning("**Bắt buộc kiểm tra ảnh:** AI có thể đọc nhầm ký hiệu, số liệu hoặc nét chữ viết tay.")
