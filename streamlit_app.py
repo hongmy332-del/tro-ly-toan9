@@ -745,7 +745,7 @@ def circle_topic_tutor():
     ss = st.session_state.circle_chat
     if not ss:
         st.subheader("Chọn đề toán để bắt đầu")
-        st.caption("Học liệu mở Chương V (thử nghiệm V5.6): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
+        st.caption("Học liệu mở Chương V (thử nghiệm V5.7): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
         with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
             mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
@@ -1009,6 +1009,16 @@ def circle_topic_tutor():
                     type=["jpg","jpeg","png","webp"],
                     accept_multiple_files=False,
                     key=f"v57_pic_{ss['id']}")
+                # Clear stale commentary whenever a different drawing is
+                # uploaded; one AI observation must never attach to a new image.
+                if pic is None:
+                    ss.pop("v57_diagram_review",None)
+                    ss.pop("v57_diagram_image_hash",None)
+                else:
+                    new_hash=hashlib.sha256(pic.getvalue()).hexdigest()[:16]
+                    if ss.get("v57_diagram_image_hash")!=new_hash:
+                        ss["v57_diagram_image_hash"]=new_hash
+                        ss.pop("v57_diagram_review",None)
                 consent=st.checkbox(
                     "Em đã che tên, lớp và đồng ý gửi ảnh cho Gemini",
                     key=f"v57_pic_consent_{ss['id']}")
@@ -1198,7 +1208,7 @@ def circle_topic_tutor():
                         st.write(concepts[selected_concept][1])
                 else:
                     st.caption("Chưa nhận diện chắc mạch kiến thức. Em có thể hỏi giáo viên.")
-            st.markdown('**🧰 Công cụ học Toán V5.4**')
+            st.markdown('**🧰 Công cụ bổ trợ khác**')
             with st.expander("📐 Hình học động – tự kéo để quan sát", expanded=False):
                 default_model = LESSON_DEFAULT.get(ss.get("selected_lesson"), "circle_circle")
                 st.caption("Di chuyển thanh trượt và dự đoán trước khi mở nhận xét. Mô hình là ví dụ kiến thức nền, không tự vẽ hình riêng của đề.")
@@ -1548,7 +1558,7 @@ with st.sidebar:
         elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
             st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("Phiên bản 5.5 thử nghiệm · Bộ gợi mở thống nhất Chương V")
+    st.caption("Phiên bản V5.7 thử nghiệm · Học liệu mở, nhận diện liên bài và hình vẽ hỗ trợ")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
