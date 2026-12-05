@@ -47,6 +47,25 @@ class SemanticGuardsV58(unittest.TestCase):
                 self.assertTrue(any(word in reply.lower() for word in relevant), reply)
                 self.assertFalse(meta["lesson_completed"], reply)
 
+    def test_t2_b17_unwritten_comparison_does_not_switch_to_t3(self):
+        # Real teacher pilot: "chưa trình bày" means missing proof, NOT
+        # requesting T3 help to draft an essay.
+        statement = (
+            "Em kết luận hai đường tròn cắt nhau tại hai điểm phân biệt. "
+            "Nhưng em chưa trình bày phép so sánh khoảng cách hai tâm "
+            "với tổng và hiệu hai bán kính. Thầy cô kiểm tra xem "
+            "kết luận và lập luận của em đã đầy đủ chưa?"
+        )
+        reply, source, meta = question("b17", statement)
+        self.assertEqual(
+            meta["learning"]["pedagogy_state"]["stage"],
+            "concluded", msg=reply,
+        )
+        self.assertIn("Kết luận", reply)
+        self.assertIn("chưa trình bày", reply)
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+
     def test_t2_b17_claim_without_inequality_is_not_proved(self):
         reply, source, meta = question("b17", CASES["b17"]["claim"])
         self.assertIn("kết luận", reply.lower(), reply)
