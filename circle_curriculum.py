@@ -152,6 +152,15 @@ def guess_lesson(problem: str, selected: str = "auto") -> tuple[str | None, int]
     p = normalize(problem)
     if not p:
         return None, 0
+    # An explicit request for ARC LENGTH belongs to B15, even if the
+    # setup mentions a minor/major arc (which otherwise boosts B14).
+    # These are narrow quantity-intent rules, not a general proof checker.
+    if any(phrase in p for phrase in (
+        "tinh do dai cung", "tim do dai cung", "xac dinh do dai cung",
+        "hay tinh do dai cung", "tinh chieu dai cung",
+        "do dai cung nho", "do dai cung lon", "do dai cung tron",
+    )):
+        return "b15", 99
     scores: dict[str, int] = {}
     for lid, lesson in LESSONS.items():
         score = 0
