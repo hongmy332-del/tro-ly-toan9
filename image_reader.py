@@ -186,8 +186,8 @@ def read_student_work_image(image_bytes: bytes, api_key: str, model: str) -> dic
 def parse_student_diagram_review(text: str) -> dict[str, Any]:
     """AI observation is never mathematical certification."""
     raw=(text or "").strip()
-    if raw.startswith("``"):
-        raw=raw.split("\n",1)[-1].rsplit("``",1)[0].strip()
+    if raw.startswith(chr(96)*3):
+        raw=raw.split("\n",1)[-1].rsplit(chr(96)*3,1)[0].strip()
     try:
         obj=json.loads(raw)
     except (ValueError,TypeError) as exc:
