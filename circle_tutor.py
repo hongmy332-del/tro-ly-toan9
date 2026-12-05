@@ -942,6 +942,26 @@ def _non_leaking_reply(response:str, lesson_id:str|None, messages:list[dict], st
     return not any(s in normalized for s in ('dap an cuoi cung la','loi giai hoan chinh', 'ta ket luan rang'))
 
 
+
+def _b16_t2_leaks_position_before_student_revision(
+    student_step: str, response: str
+) -> bool:
+    """Conservative guard for a B16 T2 slip observed in the teacher pilot.
+
+    When the learner claims tangency and has not yet proposed a secant,
+    don't give away "đường thẳng cắt đường tròn" as the next hint.
+    This is a pacing check, never a proof of the student's conclusion.
+    """
+    student = normalize(student_step)
+    answer = normalize(response)
+    return bool(
+        ("tiep xuc" in student or "tiep tuyen" in student)
+        and not ("cat duong tron" in student or "cat nhau" in student)
+        and ("khi duong thang cat duong tron" in answer
+             or "duong thang a cat duong tron" in answer)
+    )
+
+
 def _b14_t3_congruence_hint(problem: str, student_step: str) -> str | None:
     """Single-step scaffold after the student states triangle congruence.
 
@@ -1543,6 +1563,11 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         'Quyết định V5.3 chỉ là dấu hiệu tạm thời cần kiểm chứng; dùng để lựa chọn câu hỏi gợi mở, không khẳng định học sinh đúng hoặc sai khi chưa đủ bằng chứng. '
 
         'Mỗi lượt ghi nhận điều học sinh đã làm; T1/T3 đặt tối đa MỘT câu hỏi gợi mở vừa sức. T2 ưu tiên kiểm chứng trực tiếp và không bắt buộc đặt câu hỏi nếu đã đủ căn cứ. Nếu học sinh yêu cầu kết thúc, không mở bài toán mới hay hỏi tiếp. '
+        'Riêng B16: khi học sinh kết luận tiếp xúc sai, hãy giúp tự đối chiếu d(O,a) và R; '
+        'tránh dùng trước cụm \"khi đường thẳng cắt đường tròn\" hoặc nêu tên vị trí đúng '
+        'trong câu hỏi gợi mở trước khi học sinh tự sửa. '
+        'Khen dựa trên bước đã kiểm chứng; không nói \"em đã nắm rất chắc\" hoặc '
+        '\"tuyệt vời\" chỉ vì học sinh mới sửa một nhận định. '
         'Phản hồi như người bạn đồng hành, không thuyết giảng và không giải nguyên bài. '
         'Mức 1: chỉ hỏi định hướng. Mức 2: chia bước nhỏ hoặc liên hệ hình. Mức 3: giải thích MỘT kiến thức nền/ví dụ tương tự KHÔNG trùng đề, rồi hỏi bước kế tiếp. '
         'Nếu em nói chưa hiểu qua nhiều lượt: PHẢI đổi phương thức gợi mở, không chỉ thay vài từ. '
@@ -1648,6 +1673,24 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
                 "Để kết luận MQ là tiếp tuyến tại Q, em cần chứng minh góc nào vuông? "
                 "Em hãy tìm căn cứ từ những đoạn thẳng bằng nhau đã có.",
                 "Kiểm chứng suy luận vòng tròn liên bài · gợi mở an toàn",
+                meta,
+            )
+        if (lesson_id == "b16"
+                and pedagogy_state.get("stage") == "concluded"
+                and answer
+                and _b16_t2_leaks_position_before_student_revision(
+                    student_step, answer
+                )):
+            meta["api_error"] = False
+            meta["fallback_reason"] = "v58_b16_t2_answer_leak_rejected"
+            meta["diagnostic"] = (
+                "B16 T2: Gemini tiết lộ vị trí trước khi HS tự sửa kết luận"
+            )
+            return (
+                "Kết luận tiếp xúc của em cần được kiểm tra lại. "
+                "Để một đường thẳng tiếp xúc với đường tròn, khoảng cách từ "
+                "tâm đến đường thẳng phải có quan hệ gì với bán kính?",
+                "Kiểm soát gợi mở T2 · không tiết lộ kết luận B16",
                 meta,
             )
         if (answer and b14_t3_hint and
