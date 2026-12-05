@@ -79,7 +79,7 @@ class B17VisualScaffoldTest(unittest.TestCase):
             PROBLEM, answer, "b17", history, turn=1,
             use_ai=False, learner_model={}, phase="S1",
         )
-        self.assertIn("sửa phép tính", reply, msg=reply)
+        self.assertIn("kiểm tra lại phép tính", reply, msg=reply)
         self.assertNotIn("Lập luận về vị trí tương đối", reply)
         self.assertFalse(meta["lesson_completed"])
 
