@@ -1,0 +1,135 @@
+"""Conservative Chapter V KNTT diagram builder (V5.7 pilot).
+
+Only explicit and validated construction patterns produce a figure.
+A diagram illustrates GIVEN information, not mathematical proof.
+"""
+from __future__ import annotations
+from math import sqrt
+from circle_curriculum import normalize
+
+CHORD_TANGENT_STEPS=(
+ "Vẽ đường tròn tâm O, không tự đặt độ dài bán kính.",
+ "Lấy P, Q trên đường tròn, kẻ dây PQ không qua tâm.",
+ "Xác định trung điểm I của PQ, kẻ đường thẳng OI.",
+ "Kẻ tiếp tuyến tại P, xác định M là giao điểm với OI.",
+ "Nối M với Q: đây là đường CẦN CHỨNG MINH là tiếp tuyến.",
+)
+CHORD_STEPS=(
+ "Vẽ đường tròn tâm O.",
+ "Lấy A, B trên đường tròn rồi kẻ dây AB.",
+ "Nếu đề cho H là trung điểm của AB thì xác định H.",
+ "Nối OH, không tự suy ra OH vuông góc AB.",
+)
+TANGENT_STEPS=(
+ "Vẽ đường tròn tâm O và A trên đường tròn.",
+ "Nối OA để thể hiện bán kính.",
+ "Vẽ tiếp tuyến a tại A theo giả thiết.",
+)
+
+def match_diagram(problem: str, related_lessons=None) -> dict | None:
+    n=normalize(problem)
+    related=set(related_lessons or ())
+    if ({"b14","b16"}.issubset(related) and
+        all(x in n for x in ("day pq","trung diem","tiep tuyen tai p",
+                             "duong thang oi","mq")) and
+        ("i la trung diem" in n or "goi i la trung diem" in n)):
+        return {"kind":"pq","title":"Dây PQ và tiếp tuyến tại P",
+                "steps":CHORD_TANGENT_STEPS,"exact_given":True}
+    if "b14" in related and ("day ab" in n or "day cung ab" in n):
+        mid=any(x in n for x in ("h la trung diem","goi h la trung diem"))
+        return {"kind":"ab_mid" if mid else "ab",
+                "title":"Dây AB" + (" với trung điểm H" if mid else ""),
+                "steps":CHORD_STEPS if mid else CHORD_STEPS[:2],
+                "exact_given":False}
+    if ("b16" in related
+        and any(x in n for x in ("ke tiep tuyen tai a",
+                                  "tiep tuyen tai a cat"))
+        and "chung minh la tiep tuyen tai a" not in n):
+        return {"kind":"tangent","title":"Tiếp tuyến tại A",
+                "steps":TANGENT_STEPS,"exact_given":False}
+    return None
+
+def _circle(x,y,r):
+    return f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r:.2f}" fill="none" stroke="#2675aa" stroke-width="2.8"/>'
+
+def _line(x,y,u,v,color="#34546e",dash=False):
+    dd=' stroke-dasharray="7 5"' if dash else ""
+    return (f'<line x1="{x:.2f}" y1="{y:.2f}" x2="{u:.2f}" y2="{v:.2f}"'
+            f' stroke="{color}" stroke-width="2.5"{dd}/>')
+
+def _point(x,y,name,dx=8,dy=-10):
+    return (f'<circle cx="{x:.2f}" cy="{y:.2f}" r="3.5" fill="#18364f"/>'
+            f'<text x="{x+dx:.2f}" y="{y+dy:.2f}" font-family="Arial,sans-serif"'
+            f' font-size="17" fill="#18364f" font-weight="bold">{name}</text>')
+
+def _pq(stage,aux):
+    ox,oy=153.0,165.0
+    r,dist=125.0,85.0
+    ix=ox+dist
+    offset=sqrt(r*r-dist*dist)
+    py,qy=oy-offset,oy+offset
+    mx=ox+r*r/dist
+    s=[_circle(ox,oy,r),_point(ox,oy,"O",-19,-11)]
+    if stage>=1:
+        s += [_line(ix,py,ix,qy),_point(ix,py,"P",-20,-9),
+              _point(ix,qy,"Q",-20,21)]
+    if stage>=2:
+        s += [_line(ox,oy,mx+10,oy),_point(ix,oy,"I",-18,-10)]
+    if stage>=3:
+        # Tangent direction (offset, dist) is perpendicular to OP=(dist,-offset).
+        x0,x1=ix-25,mx+35
+        y0=py+(x0-ix)*dist/offset
+        y1=py+(x1-ix)*dist/offset
+        s += [_line(x0,y0,x1,y1,"#c17a20"),_point(mx,oy,"M")]
+    if stage>=4:
+        # MQ: candidate to prove tangent; NO right-angle mark at Q.
+        s.append(_line(mx,oy,ix,qy,"#6f7f90",True))
+    if aux and stage>=4:
+        s += [_line(ox,oy,ix,py,"#8063a3",True),
+              _line(ox,oy,ix,qy,"#8063a3",True)]
+    return "".join(s)
+
+def _ab(stage,mid):
+    ox,oy,r=168.0,165.0,118.0
+    ax=240.0
+    dy=sqrt(r*r-(ax-ox)**2)
+    s=[_circle(ox,oy,r),_point(ox,oy,"O",-17,-10)]
+    if stage>=1:
+        s += [_line(ax,oy-dy,ax,oy+dy),_point(ax,oy-dy,"A"),
+              _point(ax,oy+dy,"B",8,21)]
+    if mid and stage>=2:
+        s.append(_point(ax,oy,"H"))
+    if mid and stage>=3:
+        s.append(_line(ox,oy,ax,oy,"#8063a3",True))
+    return "".join(s)
+
+def _tangent(stage):
+    ox,oy,r=170.0,165.0,116.0
+    ax=ox+r
+    s=[_circle(ox,oy,r),_point(ox,oy,"O",-18,-11)]
+    if stage>=1:
+        s += [_line(ox,oy,ax,oy),_point(ax,oy,"A")]
+    if stage>=2:
+        s += [_line(ax,35,ax,294,"#c17a20"),
+              '<text x="300" y="48" fill="#a26115" font-size="18">a</text>']
+    return "".join(s)
+
+def render_diagram(spec:dict,stage:int|None=None,auxiliary=False)->str:
+    kind=spec.get("kind")
+    if kind not in ("pq","ab","ab_mid","tangent"):
+        raise ValueError("No approved construction")
+    steps=spec["steps"]
+    if stage is None: stage=len(steps)-1
+    if not isinstance(stage,int) or not 0<=stage<len(steps):
+        raise ValueError("Invalid drawing step")
+    drawing=(_pq(stage,bool(auxiliary)) if kind=="pq" else
+             _ab(stage,kind=="ab_mid") if kind.startswith("ab") else
+             _tangent(stage))
+    return ('<!doctype html><html lang="vi"><meta charset="utf-8">'
+            '<style>html,body{margin:0;background:#f8fbff}'
+            'svg{width:100%;height:auto;display:block}</style>'
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 330"'
+            ' role="img" aria-label="Hình vẽ giả thiết, không phải lời giải">'
+            '<rect x="1" y="1" width="488" height="328" rx="12"'
+            ' fill="#f8fbff" stroke="#d5e3f1"/>'
+            +drawing+'</svg></html>')
