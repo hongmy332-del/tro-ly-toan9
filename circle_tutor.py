@@ -39,7 +39,9 @@ from b14_b16_progress_v56 import (
     tangent_second_step_claim, next_congruence_question,
     circular_tangent_reply,
 )
-from b14_b16_completion_v56 import assess_chord_tangent_completion
+from b14_b16_completion_v56 import (
+    assess_chord_tangent_completion, completion_gate,
+)
 from sgk_2026_alignment_v56 import unsafe_sgk_claim, safe_sgk_prompt
 
   
@@ -1035,6 +1037,9 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # Strictly scoped B14+B16 proof completion: require all the learner's
     # mathematical premises across student turns and an explicit final
     # conclusion; never infer completion from an AI compliment or T2.
+    meta["interlesson_completion_gate"] = completion_gate(
+        problem, student_step, link_route["lessons"]
+    )
     linked_completion = assess_chord_tangent_completion(
         problem, student_step, messages, link_route["lessons"]
     )

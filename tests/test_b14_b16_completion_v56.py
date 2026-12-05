@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from circle_tutor import ask_tutor
-from b14_b16_completion_v56 import assess_chord_tangent_completion
+from b14_b16_completion_v56 import assess_chord_tangent_completion, completion_gate
 from telemetry_v55 import event_from_turn
 from pedagogy_audit_v55 import audit_turn
 
@@ -103,6 +103,42 @@ class B14B16BoundedCompletionTests(unittest.TestCase):
         res=assess_chord_tangent_completion(P,S5,msgs,["b14","b16"])
         self.assertEqual(res[1],"perpendicular_bisector")
         self.assertFalse(res[2])
+
+    def test_metadata_gate_and_polite_review_request(self):
+        self.assertEqual(completion_gate(P,S5,["b14","b16"]),
+                         "review_intent_matched")
+        self.assertEqual(completion_gate(P,"Em chưa biết bắt đầu từ đâu.",
+                                         ["b14","b16"]),
+                         "not_review_turn")
+        self.assertEqual(completion_gate("Tính độ dài cung AB.",S5,["b14","b16"]),
+                         "out_of_scope")
+        short="Em đã hoàn thành. Hãy kiểm tra giúp em; em chưa rõ bước cuối."
+        p=assess_chord_tangent_completion(
+            P, short, student_msgs(S2,S3,S4,short), ["b14","b16"])
+        self.assertIsNotNone(p)
+        self.assertFalse(p[2])
+        self.assertEqual(p[1],"tangent_criterion")
+
+    def test_complete_proof_single_new_student_message_is_supported(self):
+        # A learner may paste one complete proof after a Streamlit refresh.
+        # The checker must verify content, not hard-code a 5-turn sequence.
+        full=" ".join([S2, S3, S4, S5])
+        got=assess_chord_tangent_completion(P,full,
+                                            student_msgs(full),["b14","b16"])
+        self.assertIsNotNone(got)
+        self.assertEqual(got[1],"verified_5_steps")
+        self.assertTrue(got[2])
+
+    def test_false_positive_does_not_complete_without_actual_proof(self):
+        false_positive=(
+            "Em đã hoàn thành bài toán. Vì MP là tiếp tuyến tại P nên MQ "
+            "cũng là tiếp tuyến tại Q, thầy cô hãy kiểm tra giúp em."
+        )
+        out=assess_chord_tangent_completion(
+            P,false_positive,student_msgs(false_positive),["b14","b16"])
+        self.assertIsNotNone(out)
+        self.assertFalse(out[2])
+        self.assertEqual(out[1],"chord_congruence")
 
     def test_no_cross_task_completion(self):
         other=("Cho đường tròn (O), tiếp tuyến MA và MB tại A, B. "

@@ -69,6 +69,12 @@ def event_from_turn(*, revision, lesson, phase, turn, source, meta, use_ai, audi
             if lid in (meta.get("linked_lessons") if
                        isinstance(meta.get("linked_lessons"), list) else [])
         ],
+        "interlesson_completion_gate": (
+            meta.get("interlesson_completion_gate")
+            if meta.get("interlesson_completion_gate") in (
+                "out_of_scope", "not_review_turn", "review_intent_matched",
+            ) else "not_applicable"
+        ),
         "interlesson_completion_check": (
             meta.get("interlesson_completion_check")
             if meta.get("interlesson_completion_check") in (
@@ -143,7 +149,7 @@ def upload_event(event, token):
             "reason", "model", "completed", "closed",
             "quality_status", "quality_flags", "linked_lessons",
             "interlesson_progress", "interlesson_completion_check",
-            "quality_scope",
+            "interlesson_completion_gate", "quality_scope",
             "b14_student_error", "b14_teaching_response",
             "b15_student_error", "b15_teaching_response",
             "b16_student_error", "b16_teaching_response")

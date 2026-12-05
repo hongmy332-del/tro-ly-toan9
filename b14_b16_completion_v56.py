@@ -57,12 +57,27 @@ def _is_conclusion(s: str) -> bool:
 
 
 def _final_request(s: str) -> bool:
+    # Completion is an explicit *review intent*, not yet a verified claim.
+    # Even if the learner omits their final tangent conclusion, the tutor
+    # should enter the checking stage and point out that missing step.
     n=normalize(s)
-    return _is_conclusion(s) and any(x in n for x in (
-        "em da hoan thanh", "kiem tra toan bo", "kiem tra loi giai",
-        "dung va day du", "hay kiem tra", "em da chung minh xong",
-        "em xin ket luan", "em ket luan",
+    return any(x in n for x in (
+        "em da hoan thanh", "em da lam xong", "kiem tra toan bo",
+        "kiem tra loi giai", "dung va day du", "hay kiem tra",
+        "em da chung minh xong", "em xin ket luan",
+        "em ket luan", "thay co kiem tra", "kiem tra giup em",
+        "co dung khong", "co chinh xac khong",
     ))
+
+
+def completion_gate(problem: str, student_step: str,
+                    linked_lessons: list[str]) -> str:
+    """Metadata-only gate diagnosis; never returns learner prose."""
+    if not _proper_chord_tangent_task(problem, linked_lessons):
+        return "out_of_scope"
+    if not _final_request(student_step):
+        return "not_review_turn"
+    return "review_intent_matched"
 
 
 def _affirm_current(s: str) -> bool:
@@ -97,9 +112,8 @@ def assess_chord_tangent_completion(problem: str, student_step: str,
                                     messages: list[dict] | None,
                                     linked_lessons: list[str]) -> tuple[str, str, bool] | None:
     """Return (response, fixed status, complete), or None if not in scope."""
-    if not _proper_chord_tangent_task(problem, linked_lessons):
-        return None
-    if not _final_request(student_step):
+    gate = completion_gate(problem, student_step, linked_lessons)
+    if gate != "review_intent_matched":
         return None
     if not _affirm_current(student_step):
         return (
