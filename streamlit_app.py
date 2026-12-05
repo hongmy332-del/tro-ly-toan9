@@ -83,17 +83,17 @@ h1,h2,h3{letter-spacing:-.03em;color:#12396b}
 [data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px!important;background:#fff}
 [data-testid="stChatMessage"]{border-radius:15px;padding:10px 14px;margin:8px 0;border:1px solid #e3eaf7}
 [data-testid="stProgress"]{margin-top:12px}
-.hero{position:relative;overflow:hidden;border-radius:24px;padding:32px 36px;margin:0 0 20px;
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:24px 30px;margin:0 0 12px;
 background:radial-gradient(circle at 86% 18%,rgba(114,231,224,.24) 0,transparent 30%),linear-gradient(115deg,#113775,#155ec8 63%,#1595ae);color:#fff;box-shadow:0 14px 30px rgba(16,76,153,.16)}
 .hero:after{content:'∑  π  √  x²';position:absolute;right:15px;bottom:-30px;color:#d5fbff;opacity:.16;transform:rotate(-13deg);font-size:72px;letter-spacing:12px;white-space:nowrap}
-.hero h1{color:white;font-size:clamp(1.65rem,3.6vw,2.5rem);font-weight:800;margin:7px 0 9px;letter-spacing:-.035em}
+.hero h1{color:white;font-size:clamp(1.65rem,3.6vw,2.25rem);font-weight:800;margin:6px 0 7px;letter-spacing:-.035em}
 .hero p{color:#eefaff;font-size:clamp(.85rem,1.2vw,1.02rem);line-height:1.75;margin:0}
 .eyebrow{display:inline-block;background:rgba(255,255,255,.18);color:white;border:1px solid rgba(255,255,255,.24);padding:6px 11px;border-radius:100px;font-size:.78rem;font-weight:700}
-.phase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 28px}
-.phase-card{min-width:0;min-height:118px;border-radius:17px;padding:17px 14px;background:white;border:1px solid #e2ebf7;box-shadow:0 5px 16px rgba(49,95,163,.05)}
-.phase-card .tag{display:block;font-weight:800;letter-spacing:.05em;font-size:.71rem;color:#506c96;margin-bottom:7px}
+.phase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 12px}
+.phase-card{min-width:0;min-height:102px;border-radius:17px;padding:14px 15px;background:white;border:1px solid #e2ebf7;box-shadow:0 5px 16px rgba(49,95,163,.05)}
+.phase-card .tag{display:block;font-weight:800;letter-spacing:.05em;font-size:.78rem;color:#506c96;margin-bottom:7px}
 .phase-card .title{color:#173963;font-size:1rem;font-weight:800;line-height:1.5}
-.phase-card .desc{font-size:.78rem;color:#687f9c;line-height:1.55;margin-top:5px}
+.phase-card .desc{font-size:.88rem;color:#536d8b;line-height:1.5;margin-top:5px}
 .task{background:#fff;border:1px solid #cfdff2;border-left:5px solid #159eb6;border-radius:16px;padding:20px 23px;margin:12px 0 20px;font-size:1.06rem;line-height:1.85;box-shadow:0 4px 14px rgba(35,90,145,.05)}
 .notice{padding:14px 17px;background:#f3f8ff;border-radius:14px;border:1px solid #d6e4f6}
 .stage-tag{display:inline-block;padding:6px 12px;border-radius:9px;color:#13539c;background:#e5f2ff;font-size:.78rem;font-weight:800;margin-right:8px}
@@ -107,10 +107,10 @@ background:radial-gradient(circle at 86% 18%,rgba(114,231,224,.24) 0,transparent
 .lesson-title{font-weight:800;font-size:1.07rem;color:#15396a;min-height:3.1em}
 .lesson-meta{color:#7188a0;font-size:.84rem}
 .foot{font-size:.8rem;color:#7a8ea3;text-align:center;margin-top:45px;padding:14px;border-top:1px solid #edf1f7}
-@media(max-width:740px){.block-container{padding:1.0rem .75rem 2rem}.hero{padding:24px 20px;border-radius:20px}.hero:after{font-size:38px;right:5px;bottom:-10px}.phase-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.phase-card{padding:12px;min-height:111px}.stage-steps{grid-template-columns:repeat(2,1fr)}.task{padding:14px 17px;font-size:1rem}}
+@media(max-width:740px){.block-container{padding:1.0rem .75rem 2rem}.hero{padding:20px 17px;border-radius:18px}.hero:after{font-size:38px;right:5px;bottom:-10px}.phase-grid{grid-template-columns:1fr;gap:8px}.phase-card{padding:11px 14px;min-height:0}.phase-card .title{font-size:1rem}.phase-card .desc{font-size:.88rem}.stage-steps{grid-template-columns:repeat(2,1fr)}.task{padding:14px 17px;font-size:1rem}}
 @media(prefers-reduced-motion:reduce){.stButton>button{transition:none!important}}
-.topic-intro{margin:20px 0 10px;padding:24px;border:1px solid #d9e7ff;border-radius:18px;background:linear-gradient(125deg,#f2f7ff,#f0fcff)}
-.topic-intro h3{margin:8px 0;font-size:1.25rem}.topic-intro p{color:#516c88;margin-bottom:0}
+.topic-intro{margin:14px 0 10px;padding:18px 20px;border:1px solid #d9e7ff;border-radius:18px;background:linear-gradient(125deg,#f2f7ff,#f0fcff)}
+.topic-intro h3{margin:6px 0;font-size:1.12rem}.topic-intro p{color:#516c88;font-size:.96rem;margin-bottom:0}
 .topic-eyebrow{font-size:.77rem;letter-spacing:.05em;font-weight:800;color:#006b91}
 .topic-hero{padding:26px 30px;border-radius:22px;margin-bottom:22px;background:linear-gradient(110deg,#194183,#206dd9 55%,#12a4b9);color:white;box-shadow:0 12px 22px rgba(21,90,156,.15)}
 .topic-hero h2{color:white;margin:7px 0;font-size:clamp(1.45rem,3vw,2.15rem)}
@@ -227,10 +227,11 @@ def home():
     st.markdown('<div class="phase-grid">' + ''.join(
         f'<div class="phase-card"><span class="tag">{tag}</span><div class="title">{title}</div><div class="desc">{desc}</div></div>'
         for tag, title, desc in tiles) + '</div>', unsafe_allow_html=True)
-    st.markdown('<div class="topic-intro"><div class="topic-eyebrow">🌟 KHÁM PHÁ NGÂN HÀNG HỌC LIỆU CHƯƠNG V</div><h3>Đường tròn · 5 bài học · 40 bài luyện · gia sư gợi mở thích ứng</h3><p>Em gửi bài toán và nói bước mình đã thử. Gia sư theo dõi tiến trình, hỏi đúng chỗ vướng, giúp em tự giải chứ không làm thay.</p></div>', unsafe_allow_html=True)
+    # Hành động chính nằm ngay sau T1–T3, trước phần giới thiệu để học sinh không cần cuộn.
     if st.button('💬 HỎI GIA SƯ CHỦ ĐỀ ĐƯỜNG TRÒN →', key='goto_circle_tutor', type='primary', use_container_width=True):
         st.session_state.screen = 'Gia sư Đường tròn'
         st.rerun()
+    st.markdown('<div class="topic-intro"><div class="topic-eyebrow">🌟 KHÁM PHÁ NGÂN HÀNG HỌC LIỆU CHƯƠNG V</div><h3>Đường tròn · 5 bài học · 40 bài luyện · gia sư gợi mở thích ứng</h3><p>Em gửi bài toán và nói bước mình đã thử. Gia sư theo dõi tiến trình, hỏi đúng chỗ vướng, giúp em tự giải chứ không làm thay.</p></div>', unsafe_allow_html=True)
     with st.expander('📚 Khám phá 5 bài học trong chủ đề Đường tròn'):
         for lid, lesson in LESSONS.items():
             st.write(f"**{lesson['title']}** · {len(lesson_exercises(lid))} bài luyện — {lesson['summary']}")
@@ -1551,7 +1552,7 @@ def guide():
 init_state()
 with st.sidebar:
     st.markdown("## 📘 TRỢ LÝ GỢI MỞ TOÁN 9")
-    st.caption("Ứng dụng thử nghiệm · Chương trình KNTT")
+    st.caption("Gia sư Chương V · Toán 9 KNTT")
     sections = ["Trang chủ", "Gia sư Đường tròn", "Nhật ký cá nhân", "Góc giáo viên", "Hướng dẫn"]
     if st.session_state.screen not in sections:
         st.session_state.screen = "Trang chủ"
