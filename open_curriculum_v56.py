@@ -50,6 +50,18 @@ def load_knowledge() -> tuple[dict, ...]:
             raise ValueError("Knowledge keywords are invalid")
         if card.get("answer") is not None or card.get("solution") is not None:
             raise ValueError("Student knowledge card cannot contain full solution")
+        # Every concept must have an auditable textbook location and a
+        # transparent distinction between SGK-stated facts and pedagogy.
+        audit = card.get("audit")
+        if not isinstance(audit, dict) or audit.get("sample_check") != "cross_checked_to_2023_sample":
+            raise ValueError("Knowledge card missing SGK sample audit")
+        if audit.get("print_2026_verification") != "not_independently_verified":
+            raise ValueError("Unexpected 2026 edition verification assertion")
+        if not (isinstance(audit.get("sample_pages"), list)
+                and len(audit["sample_pages"]) == 2
+                and all(isinstance(page, int) and 83 <= page <= 107
+                        for page in audit["sample_pages"])):
+            raise ValueError("Missing/invalid SGK sample pages")
         ids.add(cid)
         safe.append(card)
     return tuple(safe)
@@ -97,6 +109,10 @@ def retrieve_open_knowledge(problem: str, lesson_id: str | None,
          "type": c["title"], "knowledge": c["content"],
          "check_question": c["check_question"],
          "source_type": c["source"]["type"],
+         "sgk_sample_pages": c["audit"]["sample_pages"],
+         "sgk_statement_class": c["audit"]["statement_class"],
+         "sgk_sample_checked": True,
+         "sgk_2026_print_checked": False,
          "relevance": "keyword_match_unverified"}
         for _, c in scored[:min(limit, 4)]
     ]

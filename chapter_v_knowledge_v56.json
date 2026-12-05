@@ -7,7 +7,7 @@
       "id": "b13-k1",
       "lesson": "b13",
       "title": "Nhận diện",
-      "content": "Đường tròn (O; R) gồm các điểm M sao cho OM = R. Phân biệt đường tròn (đường biên) với hình tròn (cả phần trong).",
+      "content": "Với R > 0, đường tròn (O; R) gồm các điểm M sao cho OM = R. Hình tròn gồm các điểm nằm trên và nằm trong đường tròn (O; R).",
       "keywords": [
         "đường tròn",
         "hình tròn",
@@ -21,13 +21,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b13"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          83,
+          84
+        ],
+        "statement_class": "sgk_concept",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Nêu điều kiện R>0; phân biệt đường tròn và hình tròn theo nhận xét SGK."
+      }
     },
     {
       "id": "b13-k2",
       "lesson": "b13",
       "title": "Vị trí điểm",
-      "content": "Với R > 0: OM < R thì M trong đường tròn; OM = R thì M thuộc đường tròn; OM > R thì M ở ngoài.",
+      "content": "Với R > 0: OM < R thì M nằm trong đường tròn; OM = R thì M nằm trên (thuộc) đường tròn; OM > R thì M nằm ngoài đường tròn.",
       "keywords": [
         "vị trí điểm",
         "thuộc",
@@ -42,13 +55,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b13"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          84,
+          84
+        ],
+        "statement_class": "sgk_observation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đối chiếu nội dung/chủ đề và điều kiện với bản mẫu SGK; giữ hoặc làm rõ phát biểu."
+      }
     },
     {
       "id": "b13-k3",
       "lesson": "b13",
       "title": "Bán kính / đường kính",
-      "content": "Đường kính đi qua tâm và có hai đầu thuộc đường tròn; độ dài D = 2R. Mọi bán kính cùng một đường tròn bằng nhau.",
+      "content": "Đường kính là dây đi qua tâm, có hai đầu mút thuộc đường tròn; độ dài D = 2R. Các bán kính của cùng một đường tròn bằng nhau. Khái niệm dây và định lí về đường kính được trình bày ở Bài 14.",
       "keywords": [
         "bán kính",
         "đường kính",
@@ -62,13 +88,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b13"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          84,
+          87
+        ],
+        "statement_class": "cross_lesson_derivation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Làm rõ định nghĩa dây/đường kính nằm ở Bài 14, không nhận là định lí riêng Bài 13."
+      }
     },
     {
       "id": "b13-k4",
       "lesson": "b13",
       "title": "Đối xứng",
-      "content": "O là tâm đối xứng của đường tròn. Mọi đường thẳng đi qua O đều là trục đối xứng của đường tròn.",
+      "content": "Tâm O là tâm đối xứng của đường tròn (O). Mỗi đường thẳng đi qua O là một trục đối xứng của đường tròn.",
       "keywords": [
         "tâm đối xứng",
         "trục đối xứng",
@@ -81,13 +120,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b13"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          85,
+          85
+        ],
+        "statement_class": "sgk_concept",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đối chiếu nội dung/chủ đề và điều kiện với bản mẫu SGK; giữ hoặc làm rõ phát biểu."
+      }
     },
     {
       "id": "b14-k1",
       "lesson": "b14",
       "title": "Cung / dây",
-      "content": "Dây AB là đoạn thẳng nối hai điểm A, B của đường tròn; cung AB là một phần đường tròn giữa A và B.",
+      "content": "Dây AB là đoạn thẳng nối hai điểm phân biệt A, B thuộc đường tròn. Hai điểm đó chia đường tròn thành hai cung có chung hai đầu mút; nếu AB là đường kính thì mỗi cung là một nửa đường tròn.",
       "keywords": [
         "cung",
         "dây",
@@ -101,13 +153,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b14"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          87,
+          88
+        ],
+        "statement_class": "sgk_concept",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đủ hai cung có chung đầu mút, kể cả hai nửa đường tròn."
+      }
     },
     {
       "id": "b14-k2",
       "lesson": "b14",
       "title": "Cung – góc ở tâm",
-      "content": "Số đo cung nhỏ AB bằng số đo góc ở tâm AOB chắn cung đó. Hai cung cùng đầu mút có thể là cung nhỏ và cung lớn.",
+      "content": "Số đo cung nhỏ AB bằng số đo góc ở tâm AOB chắn cung đó. Cung lớn có số đo bằng 360° trừ số đo cung nhỏ cùng hai đầu mút; mỗi nửa đường tròn có số đo 180°.",
       "keywords": [
         "góc ở tâm",
         "cung nhỏ",
@@ -122,13 +187,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b14"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          88,
+          90
+        ],
+        "statement_class": "sgk_concept",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Bổ sung số đo cung lớn và nửa đường tròn theo phát biểu SGK."
+      }
     },
     {
       "id": "b14-k3",
       "lesson": "b14",
       "title": "Vận dụng bài tập 5.6 (tr. 90)",
-      "content": "Với bài toán tính khoảng cách từ tâm đến dây, nếu OH vuông góc AB thì học sinh cần lập luận vì sao AH = HB (chẳng hạn dùng OA = OB và hai tam giác vuông) trước khi vận dụng Pythagore; SGK Bài 14 không nêu kết quả này như một định lí độc lập.",
+      "content": "Phân biệt hai tình huống: nếu OH vuông góc AB tại H đã cho, cần lập luận AH = HB trước khi dùng AH = AB/2 và Pythagore (từ OA = OB, OH chung và hai tam giác vuông). Nếu H là trung điểm AB đã cho, không được mặc nhiên coi OH vuông góc AB: hãy chứng minh bằng hai tam giác OHA, OHB có ba cặp cạnh bằng nhau. Đây là các bước suy luận từ kiến thức đã học, không phải định lí riêng được SGK Bài 14 phát biểu.",
       "keywords": [
         "trung điểm",
         "vuông góc",
@@ -145,13 +223,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b14"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          90,
+          90
+        ],
+        "statement_class": "teacher_derived_from_exercise",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Phân biệt OH⊥AB đã cho với H là trung điểm đã cho, ngăn suy luận vòng tròn."
+      }
     },
     {
       "id": "b14-k4",
       "lesson": "b14",
       "title": "Quan hệ dây và đường kính (tr. 87–88)",
-      "content": "Theo định lí được phát biểu trong Bài 14, đường kính là dây cung lớn nhất; không gắn nhãn định lí SGK cho các tính chất dây khác nếu chưa dẫn ra từ kiến thức đã học.",
+      "content": "Định lí trong Bài 14: Trong một đường tròn, đường kính là dây cung lớn nhất. Các tính chất khác về trung điểm và khoảng cách tới dây cần được chứng minh từ giả thiết và kiến thức đã học, không tự gắn nhãn định lí SGK.",
       "keywords": [
         "đường kính",
         "dây lớn nhất",
@@ -164,13 +255,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b14"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          87,
+          87
+        ],
+        "statement_class": "sgk_theorem",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Định lí dây lớn nhất đúng; các tính chất trung điểm phải suy luận, không gắn sai nhãn SGK."
+      }
     },
     {
       "id": "b15-k1",
       "lesson": "b15",
       "title": "Độ dài cung",
-      "content": "Với góc ở tâm n độ (0 ≤ n ≤ 360): l = (n/360)·2πR = πRn/180; đơn vị độ dài.",
+      "content": "Với R > 0 và cung n° (0 ≤ n ≤ 360), độ dài cung l = (n/360)·2πR = πRn/180; l có đơn vị độ dài.",
       "keywords": [
         "độ dài cung",
         "chiều dài cung",
@@ -185,13 +289,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b15"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          91,
+          92
+        ],
+        "statement_class": "sgk_formula",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đối chiếu nội dung/chủ đề và điều kiện với bản mẫu SGK; giữ hoặc làm rõ phát biểu."
+      }
     },
     {
       "id": "b15-k2",
       "lesson": "b15",
       "title": "Diện tích hình quạt",
-      "content": "S = (n/360)·πR²; đơn vị diện tích, không nhầm với l.",
+      "content": "Diện tích hình quạt tròn bán kính R ứng với cung n°: S = (n/360)·πR² = lR/2 (l là độ dài cung tương ứng); S có đơn vị diện tích.",
       "keywords": [
         "diện tích hình quạt",
         "hình quạt",
@@ -204,13 +321,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b15"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          93,
+          94
+        ],
+        "statement_class": "sgk_formula",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Bổ sung công thức tương đương S=lR/2 được nêu SGK."
+      }
     },
     {
       "id": "b15-k3",
       "lesson": "b15",
       "title": "Diện tích vành khuyên",
-      "content": "Giữa hai đường tròn đồng tâm bán kính R > r ≥ 0: S = π(R² − r²).",
+      "content": "Diện tích hình vành khuyên tạo bởi hai đường tròn đồng tâm bán kính R > r > 0: S = π(R² − r²).",
       "keywords": [
         "vành khuyên",
         "hình vành khuyên",
@@ -224,13 +354,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b15"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          93,
+          93
+        ],
+        "statement_class": "sgk_formula",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Điều kiện SGK R>r>0 đối với hai đường tròn, không mặc định bán kính r=0."
+      }
     },
     {
       "id": "b15-k4",
       "lesson": "b15",
       "title": "Phân biệt đơn vị",
-      "content": "Góc n phải theo độ khi dùng công thức chia 360; độ dài là cm/m, diện tích là cm²/m².",
+      "content": "Với công thức có n/360, n là số đo cung theo độ; l có đơn vị độ dài (cm, m), S có đơn vị diện tích (cm², m²), không được lẫn hai đại lượng.",
       "keywords": [
         "đơn vị",
         "cm2",
@@ -245,13 +388,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b15"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          91,
+          94
+        ],
+        "statement_class": "teacher_pedagogy",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đối chiếu nội dung/chủ đề và điều kiện với bản mẫu SGK; giữ hoặc làm rõ phát biểu."
+      }
     },
     {
       "id": "b16-k1",
       "lesson": "b16",
       "title": "Ba vị trí",
-      "content": "Gọi d là khoảng cách từ O đến đường thẳng a: d < R ⇒ cắt nhau tại hai điểm; d = R ⇒ tiếp xúc nhau tại một điểm; d > R ⇒ không giao nhau.",
+      "content": "Cho đường tròn (O; R) với R > 0 và đường thẳng a; d là khoảng cách vuông góc từ O đến a. Nếu d < R thì cắt nhau tại hai điểm; d = R thì tiếp xúc nhau tại một điểm; d > R thì không giao nhau.",
       "keywords": [
         "đường thẳng",
         "vị trí tương đối",
@@ -269,13 +425,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b16"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          99,
+          100
+        ],
+        "statement_class": "sgk_observation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Đối chiếu nội dung/chủ đề và điều kiện với bản mẫu SGK; giữ hoặc làm rõ phát biểu."
+      }
     },
     {
       "id": "b16-k2",
       "lesson": "b16",
       "title": "Tiếp tuyến",
-      "content": "Nếu đường thẳng a tiếp xúc đường tròn tại A thì OA vuông góc với a. Nếu một đường thẳng đi qua A thuộc đường tròn và vuông góc với bán kính OA tại A, thì đường thẳng ấy là tiếp tuyến.",
+      "content": "Nếu đường thẳng a tiếp xúc với đường tròn (O) tại A thì OA vuông góc với a. Dấu hiệu nhận biết tiếp tuyến (Định lí 1): đường thẳng đi qua A thuộc (O) và vuông góc với bán kính OA tại A là tiếp tuyến tại A.",
       "keywords": [
         "tiếp tuyến",
         "tiếp điểm",
@@ -291,13 +460,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b16"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          100,
+          101
+        ],
+        "statement_class": "sgk_theorem",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Phân biệt nhận xét OA⊥a với Định lí 1."
+      }
     },
     {
       "id": "b16-k3",
       "lesson": "b16",
       "title": "Hai tiếp tuyến",
-      "content": "Từ điểm M ngoài (O), nếu MA, MB là hai tiếp tuyến tại A, B thì MA = MB.",
+      "content": "Nếu MA và MB là hai tiếp tuyến của cùng đường tròn (O) cắt nhau tại M, với A và B là các tiếp điểm, thì MA = MB; tia MO phân giác góc AMB; tia OM phân giác góc AOB (Định lí 2, Bài 16).",
       "keywords": [
         "hai tiếp tuyến",
         "MA",
@@ -312,13 +494,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b16"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          101,
+          102
+        ],
+        "statement_class": "sgk_theorem",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Định lí 2 gồm ba kết luận, không chỉ đẳng thức hai đoạn tiếp tuyến."
+      }
     },
     {
       "id": "b16-k4",
       "lesson": "b16",
       "title": "Bài tính toán",
-      "content": "Dựng OH ⟂ a để dùng tam giác vuông. Chỉ áp dụng tính chất sau khi xác nhận chân H và các dữ kiện.",
+      "content": "Trong bài tính độ dài tiếp tuyến MA tại A của (O), từ OA vuông góc MA suy ra tam giác OAM vuông tại A và có thể vận dụng định lí Pythagore. Phải xác minh tiếp tuyến hoặc quan hệ vuông góc trước khi sử dụng tam giác vuông.",
       "keywords": [
         "tam giác vuông",
         "Pythagore",
@@ -333,13 +528,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b16"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          102,
+          102
+        ],
+        "statement_class": "teacher_derived_from_example",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Bắt buộc kiểm tra tam giác vuông mới dùng Pythagore."
+      }
     },
     {
       "id": "b17-k1",
       "lesson": "b17",
       "title": "Hai đường tròn cắt nhau",
-      "content": "Với R ≥ r > 0, hai đường tròn có hai điểm chung khi |R−r| < d < R+r.",
+      "content": "Với hai đường tròn phân biệt có bán kính R ≥ r > 0 và khoảng cách hai tâm d, chúng cắt nhau tại hai điểm khi R − r < d < R + r.",
       "keywords": [
         "hai đường tròn",
         "cắt nhau",
@@ -355,13 +563,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b17"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          104,
+          104
+        ],
+        "statement_class": "sgk_observation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Nêu rõ phạm vi hai đường tròn phân biệt như SGK."
+      }
     },
     {
       "id": "b17-k2",
       "lesson": "b17",
       "title": "Tiếp xúc ngoài / trong",
-      "content": "Tiếp xúc ngoài khi d = R+r; tiếp xúc trong khi d = |R−r| > 0. Nếu d=0 và R=r, hai đường tròn trùng nhau.",
+      "content": "Hai đường tròn phân biệt tiếp xúc ngoài khi d = R + r; tiếp xúc trong khi R > r > 0 và d = R − r > 0. Mỗi trường hợp có duy nhất một điểm chung.",
       "keywords": [
         "tiếp xúc ngoài",
         "tiếp xúc trong",
@@ -374,13 +595,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b17"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          105,
+          105
+        ],
+        "statement_class": "sgk_observation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Loại trường hợp hai đường tròn trùng nhau khỏi ba vị trí của hai đường tròn phân biệt."
+      }
     },
     {
       "id": "b17-k3",
       "lesson": "b17",
       "title": "Không có điểm chung",
-      "content": "Rời nhau ở ngoài nếu d > R+r; chứa nhau không tiếp xúc khi 0 ≤ d < |R−r|. Trường hợp d=0, R≠r: đồng tâm, không điểm chung.",
+      "content": "Hai đường tròn ngoài nhau khi d > R + r; đường tròn bán kính R đựng đường tròn bán kính r khi R > r > 0 và 0 ≤ d < R − r. Đặc biệt khi hai tâm trùng nhau và R ≠ r, hai đường tròn đồng tâm không giao nhau.",
       "keywords": [
         "không có điểm chung",
         "không giao nhau",
@@ -394,13 +628,26 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b17"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          106,
+          107
+        ],
+        "statement_class": "sgk_observation",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Sử dụng đúng thuật ngữ SGK: ngoài nhau / đựng nhau; đồng tâm khi tâm trùng, bán kính khác."
+      }
     },
     {
       "id": "b17-k4",
       "lesson": "b17",
       "title": "Cách phân loại",
-      "content": "Tính hai mốc |R−r|, R+r, rồi xác định vị trí d trên trục số; nên kiểm tra hình vẽ và số điểm chung.",
+      "content": "Với hai đường tròn phân biệt, gọi d là khoảng cách hai tâm và R ≥ r > 0. So sánh d với hai mốc R − r và R + r để phân loại cắt nhau, tiếp xúc hoặc không giao nhau; từ đó đối chiếu số điểm chung. Không đưa trường hợp hai đường tròn trùng nhau vào bảng ba vị trí của hai đường tròn phân biệt.",
       "keywords": [
         "vị trí tương đối",
         "khoảng cách hai tâm",
@@ -415,7 +662,27 @@
         "curriculum": "SGK Toán 9 Kết nối tri thức, Tập 1, Chương V",
         "lesson": "b17"
       },
-      "review_state": "in_repo_teacher_content"
+      "review_state": "in_repo_teacher_content",
+      "audit": {
+        "reference": "SGK Toán 9 Kết nối tri thức với cuộc sống, tập một; bản mẫu NXBGDVN (bản lưu PDF)",
+        "sample_pages": [
+          107,
+          107
+        ],
+        "statement_class": "teacher_pedagogy",
+        "sample_check": "cross_checked_to_2023_sample",
+        "print_2026_verification": "not_independently_verified",
+        "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf",
+        "action": "clarified",
+        "reviewer_note": "Giới hạn phân loại đúng trường hợp hai đường tròn phân biệt."
+      }
     }
-  ]
+  ],
+  "audit_summary": {
+    "sample_checked_cards": 20,
+    "full_2026_print_verified": false,
+    "reviewed_example_count": 40,
+    "example_bank_fixed": true,
+    "source_url": "https://medialib.qlgd.edu.vn/Uploads/THU_VIEN/shn/2/21/UserFiles/SGK-9-KNTT-T1-BanMau-e4ab4699-4d24-415e-8bde-3b17a66e51ec.pdf"
+  }
 }

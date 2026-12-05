@@ -53,6 +53,7 @@ jobs:
           python -m py_compile open_curriculum_v56.py tests/test_open_curriculum_v56.py
           python -m py_compile interlesson_router_v56.py tests/test_interlesson_router_v56.py
           python -m py_compile sgk_2026_alignment_v56.py tests/test_sgk_2026_alignment_v56.py
+          python -m py_compile tests/test_20_sgk_cards_v56.py
           python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
 
       - name: Chay bo kiem thu V5.3
@@ -146,6 +147,10 @@ jobs:
       - name: Kiem tra tuan thu thuat ngu va can cu SGK Toan 9 KNTT
         run: |
           python -m unittest discover -s tests -p 'test_sgk_2026_alignment_v56.py' -v
+
+      - name: Kiem dinh 20 the kien thuc KNTT va 40 bai mau
+        run: |
+          python -m unittest discover -s tests -p 'test_20_sgk_cards_v56.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |
