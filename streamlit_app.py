@@ -20,6 +20,8 @@ from interlesson_router_v56 import detect_linked_lessons
 from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
+from research_data_v59 import make_event, append_event
+from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
 from pedagogy_audit_v55 import audit_turn
 from image_reader import (
     read_math_image, read_student_work_image, read_student_diagram_image,
@@ -557,7 +559,9 @@ def personal_log():
             file_name="nhat_ky_gia_su_duong_tron.json",
             mime="application/json",
         )
-        st.caption("Nhật ký có nội dung hội thoại; chỉ lưu trữ hoặc chia sẻ theo quy trình bảo vệ dữ liệu học sinh.")
+        st.caption("Bản JSON có nguyên văn hội thoại; KHÔNG nộp làm CSV nghiên cứu ẩn danh.")
+        with st.expander("📊 Nhật ký chỉ số T1–T3", expanded=False):
+            student_research_download(active)
         return
     if not st.session_state.session:
         st.info("Hãy chọn Gia sư Đường tròn để bắt đầu. Nhật ký tại đây thuộc phiên trình duyệt hiện tại.")
@@ -702,7 +706,7 @@ def teacher_dashboard():
             else:
                 st.warning(message)
 
-    tabs = st.tabs(["Dữ liệu luyện tập cũ", "Nhập kết quả thật", "Biểu đồ trước–sau", "Đáp án bài mẫu cũ", "📚 Kho học liệu Đường tròn"])
+    tabs = st.tabs(["Dữ liệu luyện tập cũ", "Nhập kết quả thật", "Biểu đồ trước–sau", "Đáp án bài mẫu cũ", "📚 Kho học liệu Đường tròn", "📈 KHKT: minh chứng ẩn danh"])
     with tabs[0]: show_admin_sessions()
     with tabs[1]: show_assessment_form()
     with tabs[2]: show_results()
@@ -739,6 +743,10 @@ def teacher_dashboard():
         st.download_button("⬇️ Tải toàn bộ học liệu và đáp án (JSON – chỉ giáo viên)",
                            json.dumps(export, ensure_ascii=False, indent=2).encode("utf-8"),
                            "hoc_lieu_chu_de_duong_tron_Toan9_GV.json", mime="application/json")
+
+
+    with tabs[5]:
+        teacher_research_panel()
 
 
 def circle_topic_tutor():
@@ -864,6 +872,7 @@ def circle_topic_tutor():
         if not allow_ai:
             st.caption("Gemini chưa sẵn sàng trong cấu hình này; trợ lý vẫn dùng ngân hàng câu hỏi do giáo viên biên soạn.")
         st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
+        research_opt_in = student_research_opt_in(code)
         report_configured = bool(secret_value("GITHUB_TEST_REPORT_TOKEN"))
         with st.expander("📡 Báo cáo kiểm thử tự động (giáo viên)", expanded=False):
             st.caption("Chỉ dùng dữ liệu thử nghiệm giả định. Báo cáo GitHub công khai "
@@ -902,6 +911,9 @@ def circle_topic_tutor():
                     "lesson_completed":False, "session_closed":False,
                     "test_sync": bool(test_consent and report_configured),
                     "test_last_event": None, "test_last_upload": None,
+                    "research_enabled": bool(research_opt_in),
+                    "research_session_key": uuid.uuid4().hex[:12],
+                    "research_events": [], "research_error": False,
                     "geometry_observations":[], "geometry_pending":False,
                 }
                 st.rerun()
@@ -1467,6 +1479,21 @@ def circle_topic_tutor():
                 use_ai=ss.get("use_ai", False), audit=audit_result,
             )
             ss["test_last_event"] = report
+            if ss.get("research_enabled"):
+                try:
+                    event = make_event(
+                        study_code=ss["student_code"],
+                        session_key=ss["research_session_key"],
+                        lesson=lid, turn=ss["turns"],
+                        stage=ped.get("stage", "unknown") if isinstance(ped, dict) else "unknown",
+                        source=source, meta=meta,
+                        gemini_requested=ss.get("use_ai", False),
+                    )
+                    ss["research_events"] = append_event(
+                        ss.get("research_events", []), event
+                    )
+                except (ValueError, TypeError, KeyError):
+                    ss["research_error"] = True
             if ss.get("test_sync"):
                 ss["test_last_upload"] = upload_event(
                     report, secret_value("GITHUB_TEST_REPORT_TOKEN")
