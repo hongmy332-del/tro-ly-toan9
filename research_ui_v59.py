@@ -204,7 +204,23 @@ def teacher_research_panel() -> None:
         "Trước": paired["metrics"][key]["Trước"],
         "Sau": paired["metrics"][key]["Sau"],
     } for key in RUBRIC_KEYS]
-    st.bar_chart(pd.DataFrame(chart_rows).set_index("Tiêu chí"))
+    # A comparison must use adjacent bars. Streamlit's default stack=None
+    # can ADD Trước+Sau (for example 1+2=3), which is misleading because
+    # these are separate observations rather than additive components.
+    st.bar_chart(
+        pd.DataFrame(chart_rows).set_index("Tiêu chí"),
+        stack=False,
+        sort=False,
+        y_label="Điểm trung bình mỗi tiêu chí (0–3)",
+    )
+    # Teacher-facing totals computed from means of matched pairs only.
+    # Scores are descriptive, not causal estimates of intervention efficacy.
+    before = sum(paired["metrics"][key]["Trước"] for key in RUBRIC_KEYS)
+    after = sum(paired["metrics"][key]["Sau"] for key in RUBRIC_KEYS)
+    tot_pre, tot_post, tot_delta = st.columns(3)
+    tot_pre.metric("Tổng điểm TB Trước /15", f"{before:.2f}")
+    tot_post.metric("Tổng điểm TB Sau /15", f"{after:.2f}")
+    tot_delta.metric("Chênh lệch quan sát", f"{after-before:+.2f}")
     st.download_button(
         "⬇️ Xuất số liệu tổng hợp trước–sau (CSV, không có mã HS)",
         paired_summary_csv(paired),
