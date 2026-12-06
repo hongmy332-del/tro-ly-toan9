@@ -64,6 +64,43 @@ class PedagogyPolishV58(unittest.TestCase):
             "Em hãy so sánh khoảng cách từ tâm đến đường thẳng với bán kính nhé?"
         ))
 
+    def test_b16_production_gemini_reply_reveals_two_intersections(self):
+        # Exact failure observed on the production app (commit 2bf86a68).
+        # The original guard missed this because no "a" or "khi" follows
+        # the phrase "đường thẳng".
+        response = (
+            "Khoảng cách d = 3 cm nhỏ hơn bán kính R = 5 cm (3 < 5), "
+            "theo định lí về vị trí tương đối, đường thẳng cắt đường tròn "
+            "tại hai điểm chứ không phải tiếp xúc. Em thử xem lại kết luận "
+            "này nhé."
+        )
+        self.assertTrue(_b16_t2_leaks_position_before_student_revision(
+            B16_WRONG, response
+        ))
+
+    def test_b16_catches_variants_with_and_without_line_label(self):
+        leaks = (
+            "Vì d < R, đường thẳng a cắt đường tròn tại hai điểm.",
+            "Khi đường thẳng cắt đường tròn tại hai điểm, điều kiện là d < R.",
+            "Lúc đó đường thẳng giao với đường tròn ở hai điểm.",
+            "Vậy chúng có hai giao điểm, em sửa lại nhé.",
+        )
+        for response in leaks:
+            with self.subTest(response=response):
+                self.assertTrue(_b16_t2_leaks_position_before_student_revision(
+                    B16_WRONG, response
+                ))
+
+    def test_b16_safe_hint_does_not_trigger_leak_guard(self):
+        safe = (
+            "Kết luận tiếp xúc của em chưa đúng. Em hãy nhớ lại điều kiện "
+            "để đường thẳng tiếp xúc với đường tròn: d phải bằng, "
+            "lớn hơn hay nhỏ hơn R?"
+        )
+        self.assertFalse(_b16_t2_leaks_position_before_student_revision(
+            B16_WRONG, safe
+        ))
+
     def test_b16_does_not_block_when_student_already_reached_secant(self):
         self.assertFalse(_b16_t2_leaks_position_before_student_revision(
             "Em đã sửa: đường thẳng a cắt đường tròn tại hai điểm.",
