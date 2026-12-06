@@ -11,11 +11,13 @@ on:
       - quality-gate-v54-regression-20261203
       - v55-unified-chapter-v-pedagogy-20261203
       - main
+      - feature/v59-research-metadata-rubrics-20261206
   pull_request:
     branches:
       - khkt-v5.3-supham
       - v55-unified-chapter-v-pedagogy-20261203
       - main
+      - feature/v59-research-metadata-rubrics-20261206
   workflow_dispatch:
 
 permissions:
