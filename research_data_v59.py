@@ -278,3 +278,29 @@ def paired_rubric_summary(rows: list[dict]) -> dict:
         "unpaired_count": len(by_code) - len(pairs),
         "metrics": stats,
     }
+
+
+def paired_summary_csv(summary: dict) -> bytes:
+    """Aggregated 0–3 means with cohort n; no individual scores or codes."""
+    keys = ("criterion", "n_pairs", "mean_before", "mean_after", "observed_delta")
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=keys, lineterminator="\n")
+    writer.writeheader()
+    if not isinstance(summary, dict):
+        raise ValueError("Thiếu bảng tổng hợp.")
+    n = _bounded_integer(summary.get("matched_count"), 0, MAX_ROWS)
+    if n:
+        metrics = summary.get("metrics")
+        if not isinstance(metrics, dict):
+            raise ValueError("Bảng tổng hợp thiếu số liệu.")
+        for rubric_key in RUBRIC_KEYS:
+            row = metrics.get(rubric_key)
+            if not isinstance(row, dict):
+                raise ValueError("Thiếu tiêu chí đánh giá.")
+            writer.writerow({
+                "criterion": rubric_key, "n_pairs": n,
+                "mean_before": row["Trước"],
+                "mean_after": row["Sau"],
+                "observed_delta": row["Chênh lệch"],
+            })
+    return buffer.getvalue().encode("utf-8-sig")
