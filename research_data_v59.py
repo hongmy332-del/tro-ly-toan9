@@ -253,7 +253,9 @@ def combine_rubrics(*groups: list[dict]) -> list[dict]:
                     "Hãy kiểm tra và giữ một bản chính xác."
                 )
             seen[key] = r
-    return sorted(seen.values(), key=lambda r: (r["study_code"], r["phase"]))
+    return sorted(
+        seen.values(), key=lambda r: (r["study_code"], PHASES.index(r["phase"]))
+    )
 
 
 def paired_rubric_summary(rows: list[dict]) -> dict:
