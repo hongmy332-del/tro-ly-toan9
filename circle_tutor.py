@@ -954,12 +954,22 @@ def _b16_t2_leaks_position_before_student_revision(
     """
     student = normalize(student_step)
     answer = normalize(response)
-    return bool(
-        ("tiep xuc" in student or "tiep tuyen" in student)
-        and not ("cat duong tron" in student or "cat nhau" in student)
-        and ("khi duong thang cat duong tron" in answer
-             or "duong thang a cat duong tron" in answer)
+    if not ("tiep xuc" in student or "tiep tuyen" in student):
+        return False
+    # Only intervene before the learner independently corrects the claim.
+    if re.search(
+        r"\bduong\s+thang(?:\s+[a-z])?\s+cat\b", student
+    ) or "cat duong tron" in student or "cat nhau" in student:
+        return False
+    # Match both "đường thẳng a cắt..." and the production Gemini phrasing
+    # "đường thẳng cắt đường tròn tại hai điểm". Earlier checks missed the
+    # latter because they required either "a" or a preceding "khi".
+    answer_patterns = (
+        r"\bduong\s+thang(?:\s+[a-z])?\s+(?:cat|giao)\s+(?:voi\s+)?(?:duong\s+tron|hinh\s+tron)\b",
+        r"\b(?:cat\s+duong\s+tron|cat\s+nhau)\b[^.!?;]{0,55}\b(?:hai|2)\s+(?:giao\s+)?diem\b",
+        r"\b(?:co|tao)\s+(?:hai|2)\s+(?:giao\s+diem|diem\s+chung)\b",
     )
+    return any(re.search(pattern, answer) for pattern in answer_patterns)
 
 
 def _b14_t3_congruence_hint(problem: str, student_step: str) -> str | None:
