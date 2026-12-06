@@ -10,7 +10,7 @@ from research_data_v59 import (
     EVENT_COLUMNS, RUBRIC_COLUMNS, STUDY_CODE_PATTERN, EVENT_SCHEMA,
     RUBRIC_SCHEMA, make_event, append_event, events_csv, parse_events_csv,
     summarize_events, new_rubric_row, rubric_csv, parse_rubric_csv,
-    combine_rubrics, paired_rubric_summary, valid_study_code,
+    combine_rubrics, paired_rubric_summary, paired_summary_csv, valid_study_code,
     RUBRIC_KEYS,
 )
 
@@ -146,6 +146,18 @@ class RubricTests(unittest.TestCase):
         stats = paired_rubric_summary([rubric("HS01", "Trước")])
         self.assertEqual(stats["matched_count"], 0)
         self.assertEqual(stats["metrics"], {})
+
+    def test_aggregate_export_contains_no_individual_codes(self):
+        results = paired_rubric_summary([
+            rubric("HS01", "Trước", (1, 1, 1, 1, 1)),
+            rubric("HS01", "Sau", (2, 2, 2, 2, 2)),
+        ])
+        report = paired_summary_csv(results).decode("utf-8-sig")
+        self.assertEqual(len(report.splitlines()), 6)
+        self.assertIn("n_pairs", report)
+        self.assertIn("observed_delta", report)
+        self.assertNotIn("HS01", report)
+        self.assertNotIn("study_code", report)
 
     def test_conflicting_scores_require_teacher_resolution(self):
         with self.assertRaises(ValueError):
