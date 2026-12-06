@@ -13,7 +13,7 @@ from research_data_v59 import (
     RUBRIC_KEYS, RUBRIC_LABELS, valid_study_code, make_event,
     events_csv, parse_events_csv, summarize_events,
     new_rubric_row, rubric_csv, parse_rubric_csv,
-    combine_rubrics, paired_rubric_summary,
+    combine_rubrics, paired_rubric_summary, paired_summary_csv,
 )
 
 
@@ -205,6 +205,12 @@ def teacher_research_panel() -> None:
         "Sau": paired["metrics"][key]["Sau"],
     } for key in RUBRIC_KEYS]
     st.bar_chart(pd.DataFrame(chart_rows).set_index("Tiêu chí"))
+    st.download_button(
+        "⬇️ Xuất số liệu tổng hợp trước–sau (CSV, không có mã HS)",
+        paired_summary_csv(paired),
+        "khkt_v59_tong_hop_truoc_sau.csv",
+        mime="text/csv", key="v59_summary_export",
+    )
     st.caption(
         "Giá trị trung bình trên thang 0–3, chỉ dựa vào những mã có đủ hai lần chấm. "
         "Chênh lệch quan sát được không chứng minh chatbot gây ra tiến bộ; "
