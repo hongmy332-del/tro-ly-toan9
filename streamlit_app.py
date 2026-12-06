@@ -20,6 +20,8 @@ from interlesson_router_v56 import detect_linked_lessons
 from circle_tutor import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
+from research_data_v59 import make_event, append_event
+from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
 from pedagogy_audit_v55 import audit_turn
 from image_reader import (
     read_math_image, read_student_work_image, read_student_diagram_image,
@@ -557,7 +559,9 @@ def personal_log():
             file_name="nhat_ky_gia_su_duong_tron.json",
             mime="application/json",
         )
-        st.caption("Nhật ký có nội dung hội thoại; chỉ lưu trữ hoặc chia sẻ theo quy trình bảo vệ dữ liệu học sinh.")
+        st.caption("Bản JSON có nguyên văn hội thoại; KHÔNG nộp làm CSV nghiên cứu ẩn danh.")
+        with st.expander("📊 Nhật ký chỉ số T1–T3", expanded=False):
+            student_research_download(active)
         return
     if not st.session_state.session:
         st.info("Hãy chọn Gia sư Đường tròn để bắt đầu. Nhật ký tại đây thuộc phiên trình duyệt hiện tại.")
@@ -702,7 +706,7 @@ def teacher_dashboard():
             else:
                 st.warning(message)
 
-    tabs = st.tabs(["Dữ liệu luyện tập cũ", "Nhập kết quả thật", "Biểu đồ trước–sau", "Đáp án bài mẫu cũ", "📚 Kho học liệu Đường tròn"])
+    tabs = st.tabs(["Dữ liệu luyện tập cũ", "Nhập kết quả thật", "Biểu đồ trước–sau", "Đáp án bài mẫu cũ", "📚 Kho học liệu Đường tròn", "📈 KHKT: minh chứng ẩn danh"])
     with tabs[0]: show_admin_sessions()
     with tabs[1]: show_assessment_form()
     with tabs[2]: show_results()
@@ -741,6 +745,10 @@ def teacher_dashboard():
                            "hoc_lieu_chu_de_duong_tron_Toan9_GV.json", mime="application/json")
 
 
+    with tabs[5]:
+        teacher_research_panel()
+
+
 def circle_topic_tutor():
   
     if st.session_state.get("v53_debug"):
@@ -751,14 +759,14 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.8 thử nghiệm · Hình vẽ hỗ trợ</div>
+        <div class="v5-subbrand">Gia sư Chương V · V5.9 · Gợi mở và minh chứng ẩn danh</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
     if not ss:
         st.subheader("Chọn đề toán để bắt đầu")
-        st.caption("Học liệu mở Chương V (thử nghiệm V5.8): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
+        st.caption("Học liệu mở Chương V (bản V5.9): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
         with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
             mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
@@ -864,6 +872,7 @@ def circle_topic_tutor():
         if not allow_ai:
             st.caption("Gemini chưa sẵn sàng trong cấu hình này; trợ lý vẫn dùng ngân hàng câu hỏi do giáo viên biên soạn.")
         st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
+        research_opt_in = student_research_opt_in(code)
         report_configured = bool(secret_value("GITHUB_TEST_REPORT_TOKEN"))
         with st.expander("📡 Báo cáo kiểm thử tự động (giáo viên)", expanded=False):
             st.caption("Chỉ dùng dữ liệu thử nghiệm giả định. Báo cáo GitHub công khai "
@@ -902,6 +911,9 @@ def circle_topic_tutor():
                     "lesson_completed":False, "session_closed":False,
                     "test_sync": bool(test_consent and report_configured),
                     "test_last_event": None, "test_last_upload": None,
+                    "research_enabled": bool(research_opt_in),
+                    "research_session_key": uuid.uuid4().hex[:12],
+                    "research_events": [], "research_error": False,
                     "geometry_observations":[], "geometry_pending":False,
                 }
                 st.rerun()
@@ -930,6 +942,9 @@ def circle_topic_tutor():
     with top[1]:
         if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True):
             st.session_state.circle_chat = None
+            # Consent is specific to ONE study session; require a new opt-in
+            # rather than carry it over to the next exercise.
+            st.session_state.pop("v59_local_metadata_optin", None)
             st.rerun()
     # Hiển thị trạng thái T1–T3 thay vì thanh S0–S3 cũ.
     pedagogy = (ss.get("learner_model") or {}).get("pedagogy_state") or {}
@@ -1467,6 +1482,21 @@ def circle_topic_tutor():
                 use_ai=ss.get("use_ai", False), audit=audit_result,
             )
             ss["test_last_event"] = report
+            if ss.get("research_enabled"):
+                try:
+                    event = make_event(
+                        study_code=ss["student_code"],
+                        session_key=ss["research_session_key"],
+                        lesson=lid, turn=ss["turns"],
+                        stage=ped.get("stage", "unknown") if isinstance(ped, dict) else "unknown",
+                        source=source, meta=meta,
+                        gemini_requested=ss.get("use_ai", False),
+                    )
+                    ss["research_events"] = append_event(
+                        ss.get("research_events", []), event
+                    )
+                except (ValueError, TypeError, KeyError):
+                    ss["research_error"] = True
             if ss.get("test_sync"):
                 ss["test_last_upload"] = upload_event(
                     report, secret_value("GITHUB_TEST_REPORT_TOKEN")
@@ -1496,33 +1526,41 @@ def circle_topic_tutor():
         else:
             st.info("Chưa có lượt trao đổi để lập báo cáo.")
         st.markdown(f"[Nhật ký GitHub]({VIEW_URL})")
-    with st.expander("💾 Tải nhật ký và lưu kết quả thử nghiệm", expanded=False):
+    with st.expander("📊 Nhật ký chỉ số KHKT T1–T3 (không chứa lời chat)", expanded=False):
+        if ss.get("research_error"):
+            st.warning("Một lượt chỉ số không hợp lệ. Không sử dụng bản CSV này làm minh chứng.")
+        student_research_download(ss)
+    with st.expander("💾 Nhật ký hội thoại đầy đủ (chứa nội dung gốc)", expanded=False):
+        st.warning("Bản JSON có nguyên văn đề và lời hội thoại; KHÔNG nộp vào bộ dữ liệu nghiên cứu ẩn danh.")
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
             json.dumps(export,ensure_ascii=False,indent=2).encode("utf-8"),
             f"nhat_ky_{ss['student_code']}_{ss['id'][:8]}.json", mime="application/json")
-        with st.container(border=True):
-            st.markdown("**Lưu lên nhật ký thử nghiệm của Góc giáo viên (tùy chọn)**")
-            st.caption("Lưu vào SQLite trên máy chủ thử nghiệm và CÓ THỂ MẤT khi ứng dụng khởi động lại. Chưa dùng cho hồ sơ chính thức hoặc dữ liệu cá nhân học sinh.")
-            consent = st.checkbox("Tôi chỉ dùng mã giả và nội dung thử nghiệm, đồng ý lưu lượt học lên máy chủ thử", key=f"topic_store_ok_{ss['id']}")
-            if st.button("Lưu nhật ký thử nghiệm", disabled=not consent, key=f"topic_store_{ss['id']}"):
-                saved = {
-                    "session_id":ss["id"], "student_code":ss["student_code"],
-                    "task_id":ss.get("selected_lesson") or "b17", "started_at":ss["started_at"],
-                    "s0":ss.get("s0", ""), "s0_type":"A",
-                    "hints":[{"text":m["text"],"source":m.get("source", "")}
-                             for m in ss["messages"] if m["role"]=="assistant" and m.get("source") != "Khởi động S0"],
-                    "attempts":[{"text":m["text"],"phase":ss["phase"]}
-                                for m in ss["messages"] if m["role"]=="student"],
-                    "s2":ss.get("s2",""), "s3":ss.get("s3_answer",""),
-                    "highest_hint":ss["highest_hint"], "status":ss["phase"],
-                    "support_mode":"Gia sư chủ đề Đường tròn", "ai_enabled":ss["use_ai"],
-                }
-                try:
-                    upsert_session(saved)
-                    st.success("Đã lưu nhật ký thử nghiệm. Giáo viên có thể xem trong Góc giáo viên; nhớ xuất CSV để sao lưu.")
-                except Exception:
-                    st.error("Máy chủ chưa lưu được. Em vẫn có thể tải nhật ký JSON về máy.")
-
+        # Legacy server-side SQLite contains raw text; disabled by default.
+        if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true":
+            with st.container(border=True):
+                st.markdown("**Lưu lên nhật ký thử nghiệm của Góc giáo viên (tùy chọn)**")
+                st.caption("Lưu vào SQLite trên máy chủ thử nghiệm và CÓ THỂ MẤT khi ứng dụng khởi động lại. Chưa dùng cho hồ sơ chính thức hoặc dữ liệu cá nhân học sinh.")
+                consent = st.checkbox("Tôi chỉ dùng mã giả và nội dung thử nghiệm, đồng ý lưu lượt học lên máy chủ thử", key=f"topic_store_ok_{ss['id']}")
+                if st.button("Lưu nhật ký thử nghiệm", disabled=not consent, key=f"topic_store_{ss['id']}"):
+                    saved = {
+                        "session_id":ss["id"], "student_code":ss["student_code"],
+                        "task_id":ss.get("selected_lesson") or "b17", "started_at":ss["started_at"],
+                        "s0":ss.get("s0", ""), "s0_type":"A",
+                        "hints":[{"text":m["text"],"source":m.get("source", "")}
+                                 for m in ss["messages"] if m["role"]=="assistant" and m.get("source") != "Khởi động S0"],
+                        "attempts":[{"text":m["text"],"phase":ss["phase"]}
+                                    for m in ss["messages"] if m["role"]=="student"],
+                        "s2":ss.get("s2",""), "s3":ss.get("s3_answer",""),
+                        "highest_hint":ss["highest_hint"], "status":ss["phase"],
+                        "support_mode":"Gia sư chủ đề Đường tròn", "ai_enabled":ss["use_ai"],
+                    }
+                    try:
+                        upsert_session(saved)
+                        st.success("Đã lưu nhật ký thử nghiệm. Giáo viên có thể xem trong Góc giáo viên; nhớ xuất CSV để sao lưu.")
+                    except Exception:
+                        st.error("Máy chủ chưa lưu được. Em vẫn có thể tải nhật ký JSON về máy.")
+        else:
+            st.caption("Lưu nguyên văn trên máy chủ thử đã tắt mặc định để bảo vệ học sinh. Chỉ bật khi dùng dữ liệu giả được cho phép.")
 
 def guide():
     st.title("❓ Hướng dẫn và giới hạn sử dụng")
@@ -1578,7 +1616,7 @@ with st.sidebar:
         elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
             st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V5.8 thử nghiệm · Gia sư Chương V KNTT · Gợi mở T1–T3 và hình vẽ hỗ trợ")
+    st.caption("V5.9 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
