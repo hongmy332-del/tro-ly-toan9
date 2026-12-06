@@ -221,6 +221,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_research_data_v59.py' -v
           python -m unittest discover -s tests -p 'test_research_ui_wiring_v59.py' -v
+          python -m unittest discover -s tests -p 'test_v59_prepost_display.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |
