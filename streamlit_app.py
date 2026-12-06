@@ -942,6 +942,9 @@ def circle_topic_tutor():
     with top[1]:
         if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True):
             st.session_state.circle_chat = None
+            # Consent is specific to ONE study session; require a new opt-in
+            # rather than carry it over to the next exercise.
+            st.session_state.pop("v59_local_metadata_optin", None)
             st.rerun()
     # Hiển thị trạng thái T1–T3 thay vì thanh S0–S3 cũ.
     pedagogy = (ss.get("learner_model") or {}).get("pedagogy_state") or {}
