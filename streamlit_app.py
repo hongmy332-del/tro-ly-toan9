@@ -1523,33 +1523,41 @@ def circle_topic_tutor():
         else:
             st.info("Chưa có lượt trao đổi để lập báo cáo.")
         st.markdown(f"[Nhật ký GitHub]({VIEW_URL})")
-    with st.expander("💾 Tải nhật ký và lưu kết quả thử nghiệm", expanded=False):
+    with st.expander("📊 Nhật ký chỉ số KHKT T1–T3 (không chứa lời chat)", expanded=False):
+        if ss.get("research_error"):
+            st.warning("Một lượt chỉ số không hợp lệ. Không sử dụng bản CSV này làm minh chứng.")
+        student_research_download(ss)
+    with st.expander("💾 Nhật ký hội thoại đầy đủ (chứa nội dung gốc)", expanded=False):
+        st.warning("Bản JSON có nguyên văn đề và lời hội thoại; KHÔNG nộp vào bộ dữ liệu nghiên cứu ẩn danh.")
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
             json.dumps(export,ensure_ascii=False,indent=2).encode("utf-8"),
             f"nhat_ky_{ss['student_code']}_{ss['id'][:8]}.json", mime="application/json")
-        with st.container(border=True):
-            st.markdown("**Lưu lên nhật ký thử nghiệm của Góc giáo viên (tùy chọn)**")
-            st.caption("Lưu vào SQLite trên máy chủ thử nghiệm và CÓ THỂ MẤT khi ứng dụng khởi động lại. Chưa dùng cho hồ sơ chính thức hoặc dữ liệu cá nhân học sinh.")
-            consent = st.checkbox("Tôi chỉ dùng mã giả và nội dung thử nghiệm, đồng ý lưu lượt học lên máy chủ thử", key=f"topic_store_ok_{ss['id']}")
-            if st.button("Lưu nhật ký thử nghiệm", disabled=not consent, key=f"topic_store_{ss['id']}"):
-                saved = {
-                    "session_id":ss["id"], "student_code":ss["student_code"],
-                    "task_id":ss.get("selected_lesson") or "b17", "started_at":ss["started_at"],
-                    "s0":ss.get("s0", ""), "s0_type":"A",
-                    "hints":[{"text":m["text"],"source":m.get("source", "")}
-                             for m in ss["messages"] if m["role"]=="assistant" and m.get("source") != "Khởi động S0"],
-                    "attempts":[{"text":m["text"],"phase":ss["phase"]}
-                                for m in ss["messages"] if m["role"]=="student"],
-                    "s2":ss.get("s2",""), "s3":ss.get("s3_answer",""),
-                    "highest_hint":ss["highest_hint"], "status":ss["phase"],
-                    "support_mode":"Gia sư chủ đề Đường tròn", "ai_enabled":ss["use_ai"],
-                }
-                try:
-                    upsert_session(saved)
-                    st.success("Đã lưu nhật ký thử nghiệm. Giáo viên có thể xem trong Góc giáo viên; nhớ xuất CSV để sao lưu.")
-                except Exception:
-                    st.error("Máy chủ chưa lưu được. Em vẫn có thể tải nhật ký JSON về máy.")
-
+        # Legacy server-side SQLite contains raw text; disabled by default.
+        if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true":
+            with st.container(border=True):
+                st.markdown("**Lưu lên nhật ký thử nghiệm của Góc giáo viên (tùy chọn)**")
+                st.caption("Lưu vào SQLite trên máy chủ thử nghiệm và CÓ THỂ MẤT khi ứng dụng khởi động lại. Chưa dùng cho hồ sơ chính thức hoặc dữ liệu cá nhân học sinh.")
+                consent = st.checkbox("Tôi chỉ dùng mã giả và nội dung thử nghiệm, đồng ý lưu lượt học lên máy chủ thử", key=f"topic_store_ok_{ss['id']}")
+                if st.button("Lưu nhật ký thử nghiệm", disabled=not consent, key=f"topic_store_{ss['id']}"):
+                    saved = {
+                        "session_id":ss["id"], "student_code":ss["student_code"],
+                        "task_id":ss.get("selected_lesson") or "b17", "started_at":ss["started_at"],
+                        "s0":ss.get("s0", ""), "s0_type":"A",
+                        "hints":[{"text":m["text"],"source":m.get("source", "")}
+                                 for m in ss["messages"] if m["role"]=="assistant" and m.get("source") != "Khởi động S0"],
+                        "attempts":[{"text":m["text"],"phase":ss["phase"]}
+                                    for m in ss["messages"] if m["role"]=="student"],
+                        "s2":ss.get("s2",""), "s3":ss.get("s3_answer",""),
+                        "highest_hint":ss["highest_hint"], "status":ss["phase"],
+                        "support_mode":"Gia sư chủ đề Đường tròn", "ai_enabled":ss["use_ai"],
+                    }
+                    try:
+                        upsert_session(saved)
+                        st.success("Đã lưu nhật ký thử nghiệm. Giáo viên có thể xem trong Góc giáo viên; nhớ xuất CSV để sao lưu.")
+                    except Exception:
+                        st.error("Máy chủ chưa lưu được. Em vẫn có thể tải nhật ký JSON về máy.")
+        else:
+            st.caption("Lưu nguyên văn trên máy chủ thử đã tắt mặc định để bảo vệ học sinh. Chỉ bật khi dùng dữ liệu giả được cho phép.")
 
 def guide():
     st.title("❓ Hướng dẫn và giới hạn sử dụng")
