@@ -63,6 +63,7 @@ jobs:
           python -m py_compile b14_b16_completion_v56.py tests/test_b14_b16_completion_v56.py
           python -m py_compile geometry_diagram_v57.py image_reader.py tests/test_geometry_diagram_v57.py tests/test_student_diagram_review_v57.py
           python -m py_compile lesson_completion.py test_lesson_completion.py tests/test_b14_midpoint_completion.py tests/test_tutor_regression_gate.py release_info.py tests/test_release_info.py
+          python -m py_compile research_data_v59.py research_ui_v59.py tests/test_research_data_v59.py tests/test_research_ui_wiring_v59.py
 
       - name: Chay bo kiem thu V5.3
         run: |
@@ -215,6 +216,11 @@ jobs:
       - name: Kiem thu V5.8 goi mo mot buoc va khong lo ket luan
         run: |
           python -m unittest discover -s tests -p 'test_v58_final_pedagogy_polish.py' -v
+
+      - name: Kiem thu V5.9 nhat ky an danh va rubric giao vien
+        run: |
+          python -m unittest discover -s tests -p 'test_research_data_v59.py' -v
+          python -m unittest discover -s tests -p 'test_research_ui_wiring_v59.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |
