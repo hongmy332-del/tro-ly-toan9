@@ -500,7 +500,9 @@ def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tu
         "cat nhau tai hai diem", "hai diem phan biet",
         "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
     )):
-        return _complete_intersecting_b17(problem, student_step, messages)
+        return _complete_intersecting_b17(
+            problem, _b17_written_evidence(student_step, messages), messages
+        )
     # Đánh giá nội dung toán học TRƯỚC kiểm tra hình thức lời giải.
     # Nếu kết luận sai, không được báo chung chung là "thiếu kết luận".
     checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
