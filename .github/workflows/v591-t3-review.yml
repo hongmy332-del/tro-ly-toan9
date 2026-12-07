@@ -1,0 +1,22 @@
+name: V5.9.1 T3 review regression
+on:
+  pull_request:
+    paths:
+      - "circle_tutor.py"
+      - "tests/test_v591_b17_multiturn.py"
+      - ".github/workflows/v591-t3-review.yml"
+  push:
+    branches:
+      - "fix/v591-t3-completion-review-20261208"
+jobs:
+  check-b17-t3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install runtime dependencies
+        run: pip install -r requirements.txt
+      - name: Test V5.9.1 B17 completion
+        run: python -m unittest discover -s tests -p 'test_v591_b17_multiturn.py' -v
