@@ -1294,7 +1294,25 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             ("chua biet" in n_current or "huong dan" in n_current)
             and ("trinh bay" in n_current or "viet loi giai" in n_current)
         )
-        if review_requested or (final_conclusion and previous_work and not writing_request):
+        # Explicit stop/conditional-finish must retain the original semantics.
+        # A standalone T2 conclusion must retain T2 verification, even when
+        # a stale learner state is "writing". Only an established writing
+        # practice thread should trigger automatic T3 final assessment.
+        prior_writing_practice = any(
+            isinstance(m, dict) and m.get("role") == "student"
+            and isinstance(m.get("text"), str)
+            and ("huong dan" in normalize(m["text"])
+                 or "em chua biet" in normalize(m["text"]))
+            and ("trinh bay" in normalize(m["text"])
+                 or "viet loi giai" in normalize(m["text"]))
+            for m in messages
+        )
+        if (not finish_requested(student_step) and (
+            review_requested or (
+                final_conclusion and previous_work
+                and prior_writing_practice and not writing_request
+            )
+        )):
             checked_reply, checked_complete = _completion_b17(
                 problem, student_step, messages
             )
