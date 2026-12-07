@@ -450,9 +450,52 @@ def _complete_intersecting_b17(problem: str, student_step: str, messages: list[d
             "Mình kết thúc hướng dẫn tại đây.", True)
 
 
+def _b17_full_review_requested(student_step: str) -> bool:
+    """Recognize a request to assess an existing full solution, not a new hint."""
+    text = normalize(student_step)
+    return (
+        ("kiem tra" in text or "doi chieu" in text or "nhan xet" in text)
+        and ("loi giai" in text or "bai giai" in text)
+        and any(term in text for term in (
+            "toan bo", "hoan chinh", "day du", "da viet", "da trinh bay"
+        ))
+    )
+
+
+def _b17_written_evidence(student_step: str, messages: list[dict]) -> str:
+    """Use literal learner work from this conversation, not a claim of completion.
+
+    Retain earlier written computations and inequalities so a final conclusion
+    or a request for review need not repeat them all in one message.
+    """
+    turns = [
+        m.get("text", "") for m in messages
+        if isinstance(m, dict) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    ]
+    if not turns or turns[-1].strip() != student_step.strip():
+        turns.append(student_step)
+    return "\n".join(turns[-16:])
+
+
 def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
     """Complete a B17 writing task only when the student's evidence can be checked."""
     current = normalize(student_step)
+    # A full-review request should examine the pupil's actual earlier writing.
+    # A claim that the answer is complete is never itself a proof.
+    if _b17_full_review_requested(student_step):
+        evidence = _b17_written_evidence(student_step, messages)
+        if any(term in normalize(evidence) for term in (
+            "cat nhau tai hai diem", "hai diem phan biet",
+            "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
+        )):
+            return _complete_intersecting_b17(problem, evidence, messages)
+        return (
+            "Mình đã xem các lượt em gửi nhưng chưa thấy đủ câu kết luận "
+            "có thể đối chiếu với dữ kiện. Em hãy tự bổ sung câu kết luận "
+            "rồi gửi để mình kiểm tra toàn bộ bài giải.",
+            False,
+        )
     if any(t in current for t in (
         "cat nhau tai hai diem", "hai diem phan biet",
         "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
@@ -1225,6 +1268,48 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             plan["session_closed"] = True
             pedagogy_state["conclusion_verified"] = True
             return checked_b13[0], "Xác nhận hoàn thành B13 · kiểm chứng toán học", meta
+
+    # V5.9.1: a B17 T3 learner may write their proof over several turns.
+    # First check actual learner evidence (not self-reported completion).
+    # On an explicit full-review request, answer that request instead of
+    # falling through to an unrelated adaptive-fallback question.
+    if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
+        review_requested = _b17_full_review_requested(student_step)
+        n_current = normalize(student_step)
+        final_conclusion = any(term in n_current for term in (
+            "cat nhau tai hai diem", "hai diem phan biet",
+            "hai duong tron cat nhau"
+        ))
+        previous_work = any(
+            isinstance(m, dict) and m.get("role") == "student"
+            and isinstance(m.get("text"), str)
+            and ("ta co" in normalize(m["text"])
+                 or "r + r" in m["text"].lower()
+                 or "r - r" in m["text"].lower())
+            for m in messages
+        )
+        writing_request = (
+            ("chua biet" in n_current or "huong dan" in n_current)
+            and ("trinh bay" in n_current or "viet loi giai" in n_current)
+        )
+        if review_requested or (final_conclusion and previous_work and not writing_request):
+            checked_reply, checked_complete = _completion_b17(
+                problem, student_step, messages
+            )
+            meta["lesson_completed"] = checked_complete
+            meta["session_closed"] = checked_complete
+            meta["fallback_reason"] = "v591_b17_multiturn_review"
+            meta["diagnostic"] = (
+                "B17: kiểm chứng toàn bộ lời giải từ các lượt học sinh"
+            )
+            plan["lesson_completed"] = checked_complete
+            plan["session_closed"] = checked_complete
+            if checked_complete:
+                pedagogy_state["conclusion_verified"] = True
+                meta["support_level"] = "Hoàn thành B17 · đối chiếu nhiều lượt"
+            else:
+                meta["support_level"] = "B17 · kiểm tra phần chứng cứ còn thiếu"
+            return checked_reply, "Kiểm tra lời giải T3 · B17", meta
 
     # Explicit lesson-end intent is separate from the T1–T3 tutoring stages.
     # Never turn a student's claim of success into an unverified grade.
