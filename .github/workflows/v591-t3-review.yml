@@ -4,6 +4,9 @@ on:
     paths:
       - "circle_tutor.py"
       - "b14_misconception_v55.py"
+      - "session_resume_v591.py"
+      - "streamlit_app.py"
+      - "tests/test_v591_session_resume.py"
       - "tests/test_v591_b17_multiturn.py"
       - "tests/test_v591_chapter_v_15_intents.py"
       - "tests/test_v591_chapter_v_math_safety.py"
@@ -27,3 +30,7 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_v591_chapter_v_15_intents.py' -v
       - name: Test Chapter V mathematical safety and fallback
         run: python -m unittest discover -s tests -p 'test_v591_chapter_v_math_safety.py' -v
+      - name: Test session backup and recovery
+        run: python -m unittest discover -s tests -p 'test_v591_session_resume.py' -v
+      - name: Check Streamlit syntax
+        run: python -m py_compile streamlit_app.py session_resume_v591.py
