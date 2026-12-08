@@ -4,17 +4,21 @@ No network persistence. JavaScript is trusted static source; student text is
 passed only as component data, never embedded into source code or HTML.
 """
 from pathlib import Path
+from functools import lru_cache
 
 import streamlit as st
 
 from session_resume_v591 import save_session, load_session, ResumeError
 
 JS = Path(__file__).with_name("browser_autosave_v592.js").read_text(encoding="utf-8")
-_autosave = st.components.v2.component(
-    "toan9_v592_local_recovery",
-    html='<small data-autosave-status aria-live="polite">Kiểm tra bản lưu trên thiết bị…</small>',
-    js=JS,
-)
+@lru_cache(maxsize=1)
+def _get_autosave_component():
+    # Register after Streamlit page setup, not during module import.
+    return st.components.v2.component(
+        "toan9_v592_local_recovery",
+        html='<small data-autosave-status aria-live="polite">Kiểm tra bản lưu trên thiết bị…</small>',
+        js=JS,
+    )
 
 
 def mount_browser_autosave(session, *, enabled=False, clear_id=None):
@@ -25,7 +29,7 @@ def mount_browser_autosave(session, *, enabled=False, clear_id=None):
             encoded = save_session(session).decode("utf-8")
         except ResumeError:
             pass
-    result = _autosave(
+    result = _get_autosave_component()(
         key="toan9_v592_autosave",
         data={"snapshot": encoded, "enabled": bool(enabled), "clear_id": clear_id},
         on_recovery_change=lambda: None,
