@@ -20,6 +20,7 @@ export default function({ data, parentElement, setStateValue }) {
       lastSave = null;
       reflect("Đã xóa bản tự lưu trên thiết bị này.");
       notify(null);
+      setStateValue("cleared_id", data.clear_id);
       return;
     }
     if (data?.enabled && typeof data.snapshot === "string" && data.snapshot.length > 0) {
