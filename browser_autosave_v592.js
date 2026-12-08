@@ -3,6 +3,7 @@
 const KEY = "toan9.v592.autosave.chapterV";
 let reported = null;
 let lastSave = null;
+let reportedError = false;
 export default function({ data, parentElement, setStateValue }) {
   const label = parentElement.querySelector("[data-autosave-status]");
   const reflect = (value) => { if (label) label.textContent = value; };
@@ -51,6 +52,9 @@ export default function({ data, parentElement, setStateValue }) {
     notify(current);
   } catch (_) {
     reflect("Không lưu được trên trình duyệt này. Hãy tải tệp JSON thủ công.");
-    setStateValue("error", "Browser storage blocked or full");
+    if (!reportedError) {
+      reportedError = true;
+      setStateValue("error", "Browser storage blocked or full");
+    }
   }
 }
