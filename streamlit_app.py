@@ -23,6 +23,7 @@ from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from research_data_v59 import make_event, append_event
 from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
 from pedagogy_audit_v55 import audit_turn
+from session_resume_v591 import save_session, load_session, ResumeError
 from image_reader import (
     read_math_image, read_student_work_image, read_student_diagram_image,
     ImageReadingError, MAX_IMAGE_BYTES,
@@ -560,6 +561,7 @@ def personal_log():
             mime="application/json",
         )
         st.caption("Bản JSON có nguyên văn hội thoại; KHÔNG nộp làm CSV nghiên cứu ẩn danh.")
+        st.caption("Muốn học tiếp sau khi đóng trình duyệt: vào Gia sư Đường tròn và tải tệp từ mục Lưu phiên học để tiếp tục. Tệp nhật ký nghiên cứu ở đây không phải tệp khôi phục.")
         with st.expander("📊 Nhật ký chỉ số T1–T3", expanded=False):
             student_research_download(active)
         return
@@ -765,6 +767,25 @@ def circle_topic_tutor():
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
     if not ss:
+        with st.expander("📂 Tiếp tục lượt học đã lưu (JSON)", expanded=True):
+            st.caption("Chọn tệp phiên học đã tải về trước đó. Tệp ở trên máy của em, không lưu lên GitHub. Không tải tệp có dữ liệu cá nhân lên ứng dụng thử nghiệm.")
+            restore_file = st.file_uploader(
+                "Chọn tệp phiên học để khôi phục", type=["json"],
+                key="v591_restore_json",
+            )
+            if restore_file is not None and st.button(
+                "Khôi phục và tiếp tục lượt học", key="v591_restore_btn",
+                type="primary",
+            ):
+                try:
+                    restored = load_session(restore_file.getvalue())
+                except ResumeError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.circle_chat = restored
+                    st.session_state.pop("v59_local_metadata_optin", None)
+                    st.success("Đã khôi phục lượt học. Gemini và đồng bộ nghiên cứu mặc định tắt; chỉ bật lại khi có đồng ý mới.")
+                    st.rerun()
         st.subheader("Chọn đề toán để bắt đầu")
         st.caption("Học liệu mở Chương V (bản V5.9): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
@@ -1530,6 +1551,21 @@ def circle_topic_tutor():
         if ss.get("research_error"):
             st.warning("Một lượt chỉ số không hợp lệ. Không sử dụng bản CSV này làm minh chứng.")
         student_research_download(ss)
+    with st.expander("💾 Lưu phiên học để tiếp tục sau (trên máy của em)", expanded=True):
+        st.caption("Hãy tải tệp trước khi đóng tab. Khi trở lại, vào Gia sư Đường tròn → Tiếp tục lượt học đã lưu và nạp tệp này. Đây là sao lưu thủ công, KHÔNG tự lưu khi đóng trình duyệt.")
+        st.warning("Tệp chứa nguyên văn đề và hội thoại. Không chia sẻ công khai, không đưa vào CSV nghiên cứu ẩn danh và không sử dụng tên thật.")
+        try:
+            portable = save_session(ss)
+        except ResumeError as exc:
+            st.warning(str(exc))
+        else:
+            st.download_button(
+                "⬇️ Lưu lượt học để tiếp tục (JSON)",
+                portable,
+                file_name=f"tiep_tuc_toan9_{ss['student_code']}_{ss['id'][:8]}.json",
+                mime="application/json",
+                key=f"v591_save_session_{ss['id']}",
+            )
     with st.expander("💾 Nhật ký hội thoại đầy đủ (chứa nội dung gốc)", expanded=False):
         st.warning("Bản JSON có nguyên văn đề và lời hội thoại; KHÔNG nộp vào bộ dữ liệu nghiên cứu ẩn danh.")
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
