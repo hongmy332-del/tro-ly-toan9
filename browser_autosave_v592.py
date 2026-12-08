@@ -30,12 +30,13 @@ def mount_browser_autosave(session, *, enabled=False, clear_id=None):
         data={"snapshot": encoded, "enabled": bool(enabled), "clear_id": clear_id},
         on_recovery_change=lambda: None,
         on_error_change=lambda: None,
+        on_cleared_id_change=lambda: None,
     )
     raw = getattr(result, "recovery", None)
     if not isinstance(raw, str) or not raw:
-        return None, getattr(result, "error", None)
+        return None, getattr(result, "error", None), getattr(result, "cleared_id", None)
     try:
         restored = load_session(raw.encode("utf-8"))
     except ResumeError:
-        return None, "Bản tự lưu bị hỏng hoặc không tương thích. Có thể xóa và dùng JSON."
-    return restored, getattr(result, "error", None)
+        return None, "Bản tự lưu bị hỏng hoặc không tương thích. Có thể xóa và dùng JSON.", getattr(result, "cleared_id", None)
+    return restored, getattr(result, "error", None), getattr(result, "cleared_id", None)
