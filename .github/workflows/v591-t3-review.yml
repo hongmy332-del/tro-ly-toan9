@@ -4,6 +4,7 @@ on:
     paths:
       - "circle_tutor.py"
       - "tests/test_v591_b17_multiturn.py"
+      - "tests/test_v591_chapter_v_15_intents.py"
       - ".github/workflows/v591-t3-review.yml"
   push:
     branches:
@@ -20,3 +21,5 @@ jobs:
         run: pip install -r requirements.txt
       - name: Test V5.9.1 B17 completion
         run: python -m unittest discover -s tests -p 'test_v591_b17_multiturn.py' -v
+      - name: Test Chapter V 15 T1-T3 intent scenarios
+        run: python -m unittest discover -s tests -p 'test_v591_chapter_v_15_intents.py' -v
