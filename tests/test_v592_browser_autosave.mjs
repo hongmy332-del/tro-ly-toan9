@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+
+const src = await fs.readFile(new URL("../browser_autosave_v592.js", import.meta.url), "utf8");
+assert.match(src, /localStorage\.setItem/);
+assert.match(src, /localStorage\.getItem/);
+assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|sendBeacon/);
+const { default: render } = await import("data:text/javascript," + encodeURIComponent(src));
+const saved = new Map();
+global.window = {
+  localStorage: {
+    getItem: key => saved.has(key) ? saved.get(key) : null,
+    setItem: (key, val) => saved.set(key, val),
+    removeItem: key => saved.delete(key),
+  },
+};
+function mount(data) {
+  const updates = {};
+  const label = {textContent: ""};
+  render({
+    data, parentElement: {querySelector: () => label},
+    setStateValue: (k, v) => {updates[k] = v;},
+  });
+  return {updates, label: label.textContent};
+}
+const sample = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x1", turns: 2, problem: "Bài toán giả định"},
+});
+mount({enabled: false, snapshot: sample});
+assert.equal(saved.size, 0, "No automatic storage without opt-in");
+mount({enabled: true, snapshot: sample});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sample);
+const reading = mount({enabled: false, snapshot: null});
+assert.ok(reading.label.includes("chưa bật"));
+mount({clear_id: "reset-1", enabled: false, snapshot: null});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), undefined);
+mount({clear_id: "reset-1", enabled: true, snapshot: sample});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sample,
+  "Repeated clear token must not erase a newer lesson");
+const stale = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x1", turns: 1, problem: "Bài toán giả định"},
+});
+mount({enabled: true, snapshot: stale});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sample,
+  "Lower-turn snapshot must not overwrite more recent one");
+console.log("V5.9.2 browser autosave: PASS");
