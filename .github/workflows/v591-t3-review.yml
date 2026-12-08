@@ -6,6 +6,10 @@ on:
       - "b14_misconception_v55.py"
       - "session_resume_v591.py"
       - "streamlit_app.py"
+      - "browser_autosave_v592.py"
+      - "browser_autosave_v592.js"
+      - "tests/test_v592_browser_autosave.mjs"
+      - "requirements.txt"
       - "tests/test_v591_session_resume.py"
       - "tests/test_v591_b17_multiturn.py"
       - "tests/test_v591_chapter_v_15_intents.py"
@@ -33,4 +37,6 @@ jobs:
       - name: Test session backup and recovery
         run: python -m unittest discover -s tests -p 'test_v591_session_resume.py' -v
       - name: Check Streamlit syntax
-        run: python -m py_compile streamlit_app.py session_resume_v591.py
+        run: python -m py_compile streamlit_app.py session_resume_v591.py browser_autosave_v592.py
+      - name: Test browser autosave consent and accidental-reset protections
+        run: node tests/test_v592_browser_autosave.mjs
