@@ -2,7 +2,6 @@
 // No remote API calls or external dependencies.
 const KEY = "toan9.v592.autosave.chapterV";
 let reported = null;
-let cleared = null;
 let lastSave = null;
 export default function({ data, parentElement, setStateValue }) {
   const label = parentElement.querySelector("[data-autosave-status]");
@@ -15,9 +14,9 @@ export default function({ data, parentElement, setStateValue }) {
   };
   try {
     if (!window.localStorage) throw new Error("Browser storage unavailable");
-    if (data?.clear_id && data.clear_id !== cleared) {
+    if (data?.clear_id && window.localStorage.getItem(KEY + ".clear") !== data.clear_id) {
       window.localStorage.removeItem(KEY);
-      cleared = data.clear_id;
+      window.localStorage.setItem(KEY + ".clear", data.clear_id);
       lastSave = null;
       reflect("Đã xóa bản tự lưu trên thiết bị này.");
       notify(null);
