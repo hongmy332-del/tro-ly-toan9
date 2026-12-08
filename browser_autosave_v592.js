@@ -1,0 +1,56 @@
+// Trusted Streamlit Component v2, same-origin browser storage.
+// No remote API calls or external dependencies.
+const KEY = "toan9.v592.autosave.chapterV";
+let reported = null;
+let cleared = null;
+let lastSave = null;
+export default function({ data, parentElement, setStateValue }) {
+  const label = parentElement.querySelector("[data-autosave-status]");
+  const reflect = (value) => { if (label) label.textContent = value; };
+  const notify = (stored) => {
+    if (reported !== stored) {
+      reported = stored;
+      setStateValue("recovery", stored);
+    }
+  };
+  try {
+    if (!window.localStorage) throw new Error("Browser storage unavailable");
+    if (data?.clear_id && data.clear_id !== cleared) {
+      window.localStorage.removeItem(KEY);
+      cleared = data.clear_id;
+      lastSave = null;
+      reflect("Đã xóa bản tự lưu trên thiết bị này.");
+      notify(null);
+      return;
+    }
+    if (data?.enabled && typeof data.snapshot === "string" && data.snapshot.length > 0) {
+      if (data.snapshot.length > 250000) {
+        reflect("Bản lưu vượt giới hạn. Hãy tải JSON thủ công.");
+      } else {
+        const existing = window.localStorage.getItem(KEY);
+        // Do not overwrite a more recent snapshot from the same session.
+        let shouldSave = true;
+        try {
+          const older = existing && JSON.parse(existing);
+          const newer = JSON.parse(data.snapshot);
+          if (older?.session?.id === newer?.session?.id &&
+              Number(older.session.turns) > Number(newer.session.turns)) {
+            shouldSave = false;
+          }
+        } catch (_) { /* invalid prior data will be overwritten */ }
+        if (shouldSave && lastSave !== data.snapshot && existing !== data.snapshot) {
+          window.localStorage.setItem(KEY, data.snapshot);
+          lastSave = data.snapshot;
+        }
+        reflect("Đã bật tự lưu cục bộ sau mỗi lượt trao đổi.");
+      }
+    } else {
+      reflect(data?.enabled ? "Chưa có lượt học để tự lưu." : "Tự lưu chưa bật.");
+    }
+    const current = window.localStorage.getItem(KEY);
+    notify(current);
+  } catch (_) {
+    reflect("Không lưu được trên trình duyệt này. Hãy tải tệp JSON thủ công.");
+    setStateValue("error", "Browser storage blocked or full");
+  }
+}
