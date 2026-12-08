@@ -767,6 +767,8 @@ def circle_topic_tutor():
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
+    if st.session_state.pop("v592_reset_optin", False):
+        st.session_state["v592_autosave_optin"] = False
     if ss:
         st.checkbox(
             "💾 Tự lưu phiên học sau mỗi lượt trao đổi trên thiết bị này (tùy chọn)",
@@ -776,11 +778,15 @@ def circle_topic_tutor():
         )
         if st.session_state.get("v592_autosave_optin"):
             st.caption("Tự lưu đang bật. Dữ liệu chỉ lưu trên thiết bị và trình duyệt này; nếu xóa dữ liệu trang hoặc dùng chế độ ẩn danh có thể mất. Vẫn nên tải JSON định kỳ.")
-    recovered, autosave_error = mount_browser_autosave(
+    recovered, autosave_error, cleared_id = mount_browser_autosave(
         ss,
         enabled=bool(ss and st.session_state.get("v592_autosave_optin", False)),
         clear_id=st.session_state.get("v592_clear_autosave_id"),
     )
+    if (cleared_id and
+            cleared_id == st.session_state.get("v592_clear_autosave_id")):
+        st.session_state.pop("v592_clear_autosave_id", None)
+        st.rerun()
     if autosave_error:
         st.warning("Trình duyệt không tự lưu/khôi phục được: " + str(autosave_error) + ". Hãy dùng tệp JSON thủ công.")
     if not ss:
@@ -1005,7 +1011,7 @@ def circle_topic_tutor():
             if st.button("Xác nhận bỏ bài và xóa bản tự lưu", key="v592_do_reset", use_container_width=True):
                 st.session_state.circle_chat = None
                 st.session_state["v592_confirm_reset"] = False
-                st.session_state["v592_autosave_optin"] = False
+                st.session_state["v592_reset_optin"] = True
                 st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
                 st.session_state.pop("v59_local_metadata_optin", None)
                 st.rerun()
