@@ -1,0 +1,41 @@
+"""Browser-local opt-in autosave bridge (Streamlit Components v2).
+
+No network persistence. JavaScript is trusted static source; student text is
+passed only as component data, never embedded into source code or HTML.
+"""
+from pathlib import Path
+
+import streamlit as st
+
+from session_resume_v591 import save_session, load_session, ResumeError
+
+JS = Path(__file__).with_name("browser_autosave_v592.js").read_text(encoding="utf-8")
+_autosave = st.components.v2.component(
+    "toan9_v592_local_recovery",
+    html='<small data-autosave-status aria-live="polite">Kiểm tra bản lưu trên thiết bị…</small>',
+    js=JS,
+)
+
+
+def mount_browser_autosave(session, *, enabled=False, clear_id=None):
+    """Returns (restored_session_or_none, error_string_or_none)."""
+    encoded = None
+    if isinstance(session, dict) and enabled:
+        try:
+            encoded = save_session(session).decode("utf-8")
+        except ResumeError:
+            pass
+    result = _autosave(
+        key="toan9_v592_autosave",
+        data={"snapshot": encoded, "enabled": bool(enabled), "clear_id": clear_id},
+        on_recovery_change=lambda: None,
+        on_error_change=lambda: None,
+    )
+    raw = getattr(result, "recovery", None)
+    if not isinstance(raw, str) or not raw:
+        return None, getattr(result, "error", None)
+    try:
+        restored = load_session(raw.encode("utf-8"))
+    except ResumeError:
+        return None, "Bản tự lưu bị hỏng hoặc không tương thích. Có thể xóa và dùng JSON."
+    return restored, getattr(result, "error", None)
