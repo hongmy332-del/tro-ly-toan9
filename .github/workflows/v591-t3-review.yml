@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "circle_tutor.py"
+      - "b14_misconception_v55.py"
       - "tests/test_v591_b17_multiturn.py"
       - "tests/test_v591_chapter_v_15_intents.py"
       - "tests/test_v591_chapter_v_math_safety.py"
