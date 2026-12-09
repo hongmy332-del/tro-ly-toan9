@@ -789,6 +789,13 @@ def circle_topic_tutor():
         st.rerun()
     if autosave_error:
         st.warning("Trình duyệt không tự lưu/khôi phục được: " + str(autosave_error) + ". Hãy dùng tệp JSON thủ công.")
+    if (isinstance(ss, dict) and recovered is not None and
+            recovered.get("id") != ss.get("id") and
+            st.session_state.get("v592_autosave_optin")):
+        st.error("Đang có bản tự lưu của BÀI KHÁC. Bài hiện tại chưa được tự lưu; bản cũ được giữ an toàn.")
+        if st.button("Thay bản tự lưu cũ bằng bài hiện tại", key="v592_replace_old_backup"):
+            st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+            st.rerun()
     if not ss:
         if recovered is not None and not st.session_state.get("v592_clear_autosave_id"):
             with st.container(border=True):
@@ -1600,7 +1607,7 @@ def circle_topic_tutor():
             st.warning("Một lượt chỉ số không hợp lệ. Không sử dụng bản CSV này làm minh chứng.")
         student_research_download(ss)
     with st.expander("💾 Lưu phiên học để tiếp tục sau (trên máy của em)", expanded=True):
-        st.caption("Hãy tải tệp trước khi đóng tab. Khi trở lại, vào Gia sư Đường tròn → Tiếp tục lượt học đã lưu và nạp tệp này. Đây là sao lưu thủ công, KHÔNG tự lưu khi đóng trình duyệt.")
+        st.caption("Nếu đã bật tự lưu, trình duyệt lưu bản gần nhất sau mỗi lượt. Tệp JSON vẫn là phương án dự phòng thủ công khi đổi máy hoặc dữ liệu trình duyệt bị xóa.")
         st.warning("Tệp chứa nguyên văn đề và hội thoại. Không chia sẻ công khai, không đưa vào CSV nghiên cứu ẩn danh và không sử dụng tên thật.")
         try:
             portable = save_session(ss)
