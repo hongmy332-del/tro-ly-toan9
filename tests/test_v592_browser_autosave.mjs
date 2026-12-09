@@ -45,4 +45,16 @@ const stale = JSON.stringify({
 mount({enabled: true, snapshot: stale});
 assert.equal(saved.get("toan9.v592.autosave.chapterV"), sample,
   "Lower-turn snapshot must not overwrite more recent one");
+const competing = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x2", turns: 3, problem: "Bài hoàn toàn khác"},
+});
+const conflict = mount({enabled: true, snapshot: competing});
+assert.match(conflict.label, /CHƯA được tự lưu/);
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sample,
+  "A different task must not silently erase the old recovery");
+mount({clear_id: "reset-2", enabled: false, snapshot: null});
+mount({clear_id: "reset-2", enabled: true, snapshot: competing});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), competing,
+  "An explicitly replaced prior task permits fresh autosave");
 console.log("V5.9.2 browser autosave: PASS");
