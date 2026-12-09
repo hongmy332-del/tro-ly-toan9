@@ -29,13 +29,19 @@ export default function({ data, parentElement, setStateValue }) {
         reflect("Bản lưu vượt giới hạn. Hãy tải JSON thủ công.");
       } else {
         const existing = window.localStorage.getItem(KEY);
-        // Do not overwrite a more recent snapshot from the same session.
+        // Protect a prior lesson from another tab/session. Never replace its
+        // backup merely because the user started a new task accidentally.
         let shouldSave = true;
+        let conflictingLesson = false;
         try {
           const older = existing && JSON.parse(existing);
           const newer = JSON.parse(data.snapshot);
-          if (older?.session?.id === newer?.session?.id &&
-              Number(older.session.turns) > Number(newer.session.turns)) {
+          if (older?.session?.id && newer?.session?.id &&
+              older.session.id !== newer.session.id) {
+            conflictingLesson = true;
+            shouldSave = false;
+          } else if (older?.session?.id === newer?.session?.id &&
+                     Number(older.session.turns) > Number(newer.session.turns)) {
             shouldSave = false;
           }
         } catch (_) { /* invalid prior data will be overwritten */ }
@@ -43,7 +49,9 @@ export default function({ data, parentElement, setStateValue }) {
           window.localStorage.setItem(KEY, data.snapshot);
           lastSave = data.snapshot;
         }
-        reflect("Đã bật tự lưu cục bộ sau mỗi lượt trao đổi.");
+        reflect(conflictingLesson
+          ? "Có bản lưu của bài học khác. Bài hiện tại CHƯA được tự lưu. Hãy chọn thay bản lưu hoặc tải JSON."
+          : "Đã bật tự lưu cục bộ sau mỗi lượt trao đổi.");
       }
     } else {
       reflect(data?.enabled ? "Chưa có lượt học để tự lưu." : "Tự lưu chưa bật.");
