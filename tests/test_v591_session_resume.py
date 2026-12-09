@@ -43,6 +43,40 @@ class PortableSessionTests(unittest.TestCase):
         self.assertFalse(imported["research_enabled"])
         self.assertFalse(imported["test_sync"])
 
+    def test_t2_t3_resume_stages_across_two_lessons(self):
+        from pedagogical_controller import analyze_pedagogical_state
+        cases = (
+            ("b16", "concluded", "Em kết luận tiếp tuyến, xin kiểm tra căn cứ."),
+            ("b17", "writing", "Em đã tính tổng hiệu; xin hướng dẫn trình bày."),
+        )
+        for lesson, stage, student_step in cases:
+            with self.subTest(lesson=lesson, stage=stage):
+                data = sample()
+                data["selected_lesson"] = lesson
+                data["related_lessons"] = [lesson]
+                data["learner_model"]["pedagogy_state"]["stage"] = stage
+                data["messages"].append({"role": "student", "text": student_step})
+                restored = load_session(save_session(data))
+                self.assertEqual(
+                    restored["learner_model"]["pedagogy_state"]["stage"], stage
+                )
+                updated = analyze_pedagogical_state(
+                    "Em muốn tiếp tục bước trước.", restored["messages"],
+                    restored["learner_model"]["pedagogy_state"],
+                )
+                self.assertEqual(updated["stage"], stage)
+                self.assertEqual(restored["messages"][-1]["text"], student_step)
+
+    def test_resume_does_not_resurrect_expired_permissions(self):
+        data = sample()
+        data["use_ai"] = True
+        data["research_enabled"] = True
+        data["test_sync"] = True
+        restored = load_session(save_session(data))
+        self.assertFalse(restored["use_ai"])
+        self.assertFalse(restored["research_enabled"])
+        self.assertFalse(restored["test_sync"])
+
     def test_no_secrets_or_research_exported(self):
         raw = save_session(sample())
         self.assertNotIn(b"SHOULD_NEVER_EXPORT", raw)
