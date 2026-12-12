@@ -101,3 +101,18 @@ appletOnLoad:function(api){try{
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
 </script>""".replace("PAYLOAD",payload).replace("EXT",str(extent))
+
+def render_manual_geogebra():
+    """Blank independent canvas; drawings are not yet sent to the tutor."""
+    return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<div id="status">Đang tải GeoGebra…</div><div id="ggb"></div>
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<script>
+const status=document.getElementById('status');
+const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy vẽ trên giấy.'},15000);
+try{
+new GGBApplet({appName:'geometry',width:Math.max(260,Math.min(650,window.innerWidth-12)),height:390,
+showToolBar:true,showAlgebraInput:false,showMenuBar:false,language:'vi',
+appletOnLoad:function(){clearTimeout(timer);status.textContent='Em tự dựng hình theo giả thiết. Hình chưa được gia sư kiểm chứng.';}},true).inject('ggb');
+}catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Hãy vẽ trên giấy.';}
+</script>"""
