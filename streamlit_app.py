@@ -1087,13 +1087,19 @@ def circle_topic_tutor():
         st.markdown("### 📐 Hình vẽ hỗ trợ")
         diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
         # V6 research: opt-in external renderer; legacy drawing remains available.
-        from geometry_geogebra_v60 import construction_options, render_geogebra
+        from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
         ggb_options = construction_options(ss.get("problem", ""), diagram)
-        if ggb_options:
-            with st.expander("📐 GeoGebra – hình học thử nghiệm"):
-                st.caption("Công cụ bên thứ ba; chỉ dữ kiện số đã kiểm tra được đưa vào hình. Không thay cho chứng minh.")
-                if st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}"):
-                    ggb_choice = st.radio("Chọn hình theo yêu cầu", list(ggb_options), key=f"v60_ggb_choice_{ss['id']}")
+        with st.expander("📐 GeoGebra – hình học thử nghiệm"):
+            st.caption("Công cụ bên thứ ba; chỉ dữ kiện số đã nhận diện được đưa vào hình. Không thay cho chứng minh.")
+            if st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}"):
+                manual = "Em tự dựng hình (GeoGebra)"
+                if not ggb_options:
+                    st.info("Chưa nhận diện đủ giả thiết để dựng tự động. Em có thể tự dựng hình.")
+                ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=f"v60_ggb_choice_{ss['id']}")
+                if ggb_choice == manual:
+                    st.caption("Hình tự dựng chưa đồng bộ với gia sư; có thể gửi ảnh đã che thông tin để đối chiếu.")
+                    components.html(render_manual_geogebra(), height=440, scrolling=True)
+                else:
                     components.html(render_geogebra(ggb_options[ggb_choice]), height=390, scrolling=True)
         
         if diagram:
