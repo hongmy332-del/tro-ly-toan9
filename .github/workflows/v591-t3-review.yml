@@ -1,0 +1,48 @@
+name: V5.9.1 T3 review regression
+on:
+  pull_request:
+    paths:
+      - "circle_tutor.py"
+      - "b14_misconception_v55.py"
+      - "session_resume_v591.py"
+      - "streamlit_app.py"
+      - "browser_autosave_v592.py"
+      - "browser_autosave_v592.js"
+      - "tests/test_v592_browser_autosave.mjs"
+      - "tests/test_v592_restore_return_contract.py"
+      - "tests/test_v592_bridge_behavior.py"
+      - "requirements.txt"
+      - "tests/test_v591_session_resume.py"
+      - "tests/test_v591_b17_multiturn.py"
+      - "tests/test_v591_chapter_v_15_intents.py"
+      - "tests/test_v591_chapter_v_math_safety.py"
+      - ".github/workflows/v591-t3-review.yml"
+  push:
+    branches:
+      - "fix/v591-t3-completion-review-20261208"
+jobs:
+  check-b17-t3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install runtime dependencies
+        run: pip install -r requirements.txt
+      - name: Test V5.9.1 B17 completion
+        run: python -m unittest discover -s tests -p 'test_v591_b17_multiturn.py' -v
+      - name: Test Chapter V 15 T1-T3 intent scenarios
+        run: python -m unittest discover -s tests -p 'test_v591_chapter_v_15_intents.py' -v
+      - name: Test Chapter V mathematical safety and fallback
+        run: python -m unittest discover -s tests -p 'test_v591_chapter_v_math_safety.py' -v
+      - name: Test session backup and recovery
+        run: python -m unittest discover -s tests -p 'test_v591_session_resume.py' -v
+      - name: Test all browser recovery returns have four values
+        run: python -m unittest discover -s tests -p 'test_v592_restore_return_contract.py' -v
+      - name: Test runtime browser backup bridge (valid, corrupt and oversized)
+        run: python -m unittest discover -s tests -p 'test_v592_bridge_behavior.py' -v
+      - name: Check Streamlit syntax
+        run: python -m py_compile streamlit_app.py session_resume_v591.py browser_autosave_v592.py
+      - name: Test browser autosave consent and accidental-reset protections
+        run: node tests/test_v592_browser_autosave.mjs

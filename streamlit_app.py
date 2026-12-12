@@ -23,6 +23,8 @@ from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from research_data_v59 import make_event, append_event
 from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
 from pedagogy_audit_v55 import audit_turn
+from session_resume_v591 import save_session, load_session, ResumeError
+from browser_autosave_v592 import mount_browser_autosave
 from image_reader import (
     read_math_image, read_student_work_image, read_student_diagram_image,
     ImageReadingError, MAX_IMAGE_BYTES,
@@ -560,6 +562,7 @@ def personal_log():
             mime="application/json",
         )
         st.caption("Bản JSON có nguyên văn hội thoại; KHÔNG nộp làm CSV nghiên cứu ẩn danh.")
+        st.caption("Muốn học tiếp sau khi đóng trình duyệt: vào Gia sư Đường tròn và tải tệp từ mục Lưu phiên học để tiếp tục. Tệp nhật ký nghiên cứu ở đây không phải tệp khôi phục.")
         with st.expander("📊 Nhật ký chỉ số T1–T3", expanded=False):
             student_research_download(active)
         return
@@ -759,12 +762,79 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.9 · Gợi mở và minh chứng ẩn danh</div>
+        <div class="v5-subbrand">Gia sư Chương V · V5.9.2 (bản kiểm thử) · Gợi mở và minh chứng ẩn danh</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
+    if st.session_state.pop("v592_reset_optin", False):
+        st.session_state["v592_autosave_optin"] = False
+    if ss:
+        st.checkbox(
+            "💾 Tự lưu phiên học sau mỗi lượt trao đổi trên thiết bị này (tùy chọn)",
+            value=False,
+            key="v592_autosave_optin",
+            help="Chỉ bật với bài và mã HS giả. Hội thoại được lưu trong trình duyệt hiện tại, không chuyển lên GitHub. Máy dùng chung: hãy xóa bản lưu sau khi học.",
+        )
+        if st.session_state.get("v592_autosave_optin"):
+            st.caption("Tự lưu đang bật. Dữ liệu chỉ lưu trên thiết bị và trình duyệt này; nếu xóa dữ liệu trang hoặc dùng chế độ ẩn danh có thể mất. Vẫn nên tải JSON định kỳ.")
+    recovered, autosave_error, cleared_id, replaced_id = mount_browser_autosave(
+        ss,
+        enabled=bool(ss and st.session_state.get("v592_autosave_optin", False)),
+        clear_id=st.session_state.get("v592_clear_autosave_id"),
+        replace_id=st.session_state.get("v592_replace_autosave_id"),
+    )
+    if (replaced_id and
+            replaced_id == st.session_state.get("v592_replace_autosave_id")):
+        st.session_state.pop("v592_replace_autosave_id", None)
+        st.success("Đã thay bản tự lưu cũ bằng bài hiện tại.")
+        st.rerun()
+    if (cleared_id and
+            cleared_id == st.session_state.get("v592_clear_autosave_id")):
+        st.session_state.pop("v592_clear_autosave_id", None)
+        st.rerun()
+    if autosave_error:
+        st.warning("Trình duyệt không tự lưu/khôi phục được: " + str(autosave_error) + ". Hãy dùng tệp JSON thủ công.")
+    if (isinstance(ss, dict) and recovered is not None and
+            recovered.get("id") != ss.get("id") and
+            st.session_state.get("v592_autosave_optin")):
+        st.error("Đang có bản tự lưu của BÀI KHÁC. Bài hiện tại chưa được tự lưu; bản cũ được giữ an toàn.")
+        if st.button("Thay bản tự lưu cũ bằng bài hiện tại", key="v592_replace_old_backup"):
+            st.session_state["v592_replace_autosave_id"] = uuid.uuid4().hex
+            st.rerun()
     if not ss:
+        if recovered is not None and not st.session_state.get("v592_clear_autosave_id"):
+            with st.container(border=True):
+                st.success("Đã tìm thấy bản tự lưu trên thiết bị. Bạn có thể tiếp tục bài học cũ.")
+                st.caption(f"Mã thử: {recovered['student_code']} · {recovered['turns']} lượt · không gửi hội thoại lên GitHub.")
+                if st.button("▶️ Khôi phục bài đang học", key="v592_restore_local"):
+                    st.session_state.circle_chat = recovered
+                    st.session_state["v592_autosave_optin"] = False
+                    st.rerun()
+                if st.button("🗑️ Xóa bản tự lưu trên thiết bị", key="v592_remove_local"):
+                    st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+                    st.rerun()
+        elif st.session_state.get("v592_clear_autosave_id"):
+            st.info("Đang xóa bản tự lưu. Có thể tạo bài mới; nếu vẫn hiện bản cũ, tải lại trang để kiểm tra.")
+        with st.expander("📂 Tiếp tục lượt học đã lưu (JSON)", expanded=True):
+            st.caption("Chọn tệp phiên học đã tải về trước đó. Tệp ở trên máy của em, không lưu lên GitHub. Không tải tệp có dữ liệu cá nhân lên ứng dụng thử nghiệm.")
+            restore_file = st.file_uploader(
+                "Chọn tệp phiên học để khôi phục", type=["json"],
+                key="v591_restore_json",
+            )
+            if restore_file is not None and st.button(
+                "Khôi phục và tiếp tục lượt học", key="v591_restore_btn",
+                type="primary",
+            ):
+                try:
+                    restored = load_session(restore_file.getvalue())
+                except ResumeError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.circle_chat = restored
+                    st.session_state.pop("v59_local_metadata_optin", None)
+                    st.success("Đã khôi phục lượt học. Gemini và đồng bộ nghiên cứu mặc định tắt; chỉ bật lại khi có đồng ý mới.")
+                    st.rerun()
         st.subheader("Chọn đề toán để bắt đầu")
         st.caption("Học liệu mở Chương V (bản V5.9): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
@@ -941,11 +1011,23 @@ def circle_topic_tutor():
         st.caption(f"Mã thử {ss['student_code']} · {title} · {ss.get('turns', 0)} lượt trao đổi")
     with top[1]:
         if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True):
-            st.session_state.circle_chat = None
-            # Consent is specific to ONE study session; require a new opt-in
-            # rather than carry it over to the next exercise.
-            st.session_state.pop("v59_local_metadata_optin", None)
+            st.session_state["v592_confirm_reset"] = True
             st.rerun()
+    if st.session_state.get("v592_confirm_reset"):
+        st.warning("Bạn sắp bỏ lượt học hiện tại. Nếu chưa bật tự lưu hoặc chưa tải JSON, hội thoại có thể mất.")
+        reset_left, reset_right = st.columns(2)
+        with reset_left:
+            if st.button("Hủy · Tiếp tục bài", key="v592_cancel_reset", use_container_width=True):
+                st.session_state["v592_confirm_reset"] = False
+                st.rerun()
+        with reset_right:
+            if st.button("Xác nhận bỏ bài và xóa bản tự lưu", key="v592_do_reset", use_container_width=True):
+                st.session_state.circle_chat = None
+                st.session_state["v592_confirm_reset"] = False
+                st.session_state["v592_reset_optin"] = True
+                st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+                st.session_state.pop("v59_local_metadata_optin", None)
+                st.rerun()
     # Hiển thị trạng thái T1–T3 thay vì thanh S0–S3 cũ.
     pedagogy = (ss.get("learner_model") or {}).get("pedagogy_state") or {}
     pedagogy_stage = pedagogy.get("stage", "exploring")
@@ -1530,6 +1612,21 @@ def circle_topic_tutor():
         if ss.get("research_error"):
             st.warning("Một lượt chỉ số không hợp lệ. Không sử dụng bản CSV này làm minh chứng.")
         student_research_download(ss)
+    with st.expander("💾 Lưu phiên học để tiếp tục sau (trên máy của em)", expanded=True):
+        st.caption("Nếu đã bật tự lưu, trình duyệt lưu bản gần nhất sau mỗi lượt. Tệp JSON vẫn là phương án dự phòng thủ công khi đổi máy hoặc dữ liệu trình duyệt bị xóa.")
+        st.warning("Tệp chứa nguyên văn đề và hội thoại. Không chia sẻ công khai, không đưa vào CSV nghiên cứu ẩn danh và không sử dụng tên thật.")
+        try:
+            portable = save_session(ss)
+        except ResumeError as exc:
+            st.warning(str(exc))
+        else:
+            st.download_button(
+                "⬇️ Lưu lượt học để tiếp tục (JSON)",
+                portable,
+                file_name=f"tiep_tuc_toan9_{ss['student_code']}_{ss['id'][:8]}.json",
+                mime="application/json",
+                key=f"v591_save_session_{ss['id']}",
+            )
     with st.expander("💾 Nhật ký hội thoại đầy đủ (chứa nội dung gốc)", expanded=False):
         st.warning("Bản JSON có nguyên văn đề và lời hội thoại; KHÔNG nộp vào bộ dữ liệu nghiên cứu ẩn danh.")
         st.download_button("📥 Tải nhật ký hỏi gia sư (JSON)",
