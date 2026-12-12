@@ -89,19 +89,65 @@ def drawing_bounds(spec):
     return [xmin, xmax, -R, R]
 
 
+def given_annotations(spec):
+    """Only input givens, never calculated answers. Fixed automatic drawings."""
+    commands(spec)
+    R = float(spec["R"])
+    fmt = lambda v: format(v, ".12g")
+    pos = lambda x,y: f"({fmt(x)},{fmt(y)})"
+    def label(name, value, x, y):
+        return f'{name}=Text("{value}",{pos(x,y)})'
+    kind = spec["kind"]
+    if kind == "sector":
+        angle = float(spec["angle"])
+        t = math.radians(angle)
+        # Radius below OA; angle inside sector along its bisector.
+        return [
+            label("t1",f"{fmt(R)} cm",.32*R,-.13*R),
+            label("t2",f"{fmt(angle)}°",.40*R*math.cos(t/2)-.08*R,.40*R*math.sin(t/2)),
+            "a1=CircularArc(O,A,B)",
+            f"a2=CircularArc(O,{pos(.22*R,0)},{pos(.22*R*math.cos(t),.22*R*math.sin(t))})",
+        ]
+    if kind == "tangent":
+        d = float(spec["d"])
+        return [
+            label("t1",f"OA = {fmt(d)} cm",.30*d,-.13*R),
+            label("t2",f"R = {fmt(R)} cm",-.65*R,-.50*R),
+        ]
+    return []
+
+
+def given_summary(spec):
+    commands(spec)
+    fmt = lambda v: format(float(v), ".12g")
+    R = fmt(spec["R"])
+    kind = spec["kind"]
+    if kind == "sector":
+        return f"Bán kính: {R} cm · Số đo cung AB: {fmt(spec['angle'])}°"
+    if kind == "tangent":
+        return f"Bán kính: {R} cm · OA = {fmt(spec['d'])} cm"
+    r = fmt(spec["r"])
+    if kind == "annulus":
+        return f"Hai bán kính: {R} cm và {r} cm"
+    return f"R = {R} cm · r = {r} cm · OO′ = {fmt(spec['d'])} cm"
+
+
 def render_geogebra(spec):
     cmds = commands(spec)
     # No student text, code or identifiers enter the iframe.
     payload = json.dumps(cmds, ensure_ascii=True)
     bounds = json.dumps(drawing_bounds(spec), allow_nan=False)
+    annotations = json.dumps(given_annotations(spec), ensure_ascii=True)
+    summary = json.dumps(given_summary(spec), ensure_ascii=True)
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;font:13px system-ui,sans-serif}#status{padding:5px 0;min-height:24px}#ggb{width:100%;overflow:hidden}#fit{margin:4px 0}</style>
-<div id="status" role="status">Đang tải GeoGebra…</div><div id="ggb"></div>
+<div id="status" role="status">Đang tải GeoGebra…</div><div id="givens" style="font-weight:600;color:#173a59;padding:0 0 5px"></div><div id="ggb"></div>
 <button id="fit" type="button" disabled>Đưa hình về đúng tỉ lệ</button>
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 <script>
 const status=document.getElementById('status'), fit=document.getElementById('fit');
-const cmds=PAYLOAD, bounds=BOUNDS;
+const cmds=PAYLOAD, bounds=BOUNDS, labels=ANNOTATIONS;
+document.getElementById("givens").textContent=GIVENS;
 const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
 function viewport(api){
  const raw=api.getViewProperties(1);
@@ -138,11 +184,21 @@ appletOnLoad:function(api){
    else{api.setLineThickness(name,3);}
  }
  if(cmds.some(c=>c.startsWith('P='))){api.setCaption('P',"O′");api.setLabelStyle('P',3);}
+ let annotationsOK=true;
+ for(const cmd of labels){
+   try{
+     if(!api.evalCommand(cmd)) throw Error('annotation');
+     const name=cmd.split('=')[0];
+     api.setFixed(name,true,false); api.setLabelVisible(name,false);
+     api.setColor(name,20,52,82);
+     if(name.startsWith('a')){api.setLineThickness(name,name==='a1'?5:2);}
+   }catch(e){annotationsOK=false;}
+ }
  function tryFit(attempt){
    try{
     fitDrawing(api);
     clearTimeout(timer);fit.disabled=false;
-    status.textContent='Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.';
+    status.textContent=annotationsOK?'Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.':'Hình đã dựng; một số nhãn chưa hiển thị. Xem dữ kiện phía trên.';
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
     else{clearTimeout(timer);status.textContent='Chưa xác minh được tỉ lệ hình. Không dùng hình này để suy luận.';fit.disabled=false;}
@@ -154,7 +210,7 @@ appletOnLoad:function(api){
 }};
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
-</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds)
+</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("GIVENS",summary)
 
 def render_manual_geogebra():
     """Blank independent canvas; drawings are not yet sent to the tutor."""
