@@ -778,11 +778,17 @@ def circle_topic_tutor():
         )
         if st.session_state.get("v592_autosave_optin"):
             st.caption("Tự lưu đang bật. Dữ liệu chỉ lưu trên thiết bị và trình duyệt này; nếu xóa dữ liệu trang hoặc dùng chế độ ẩn danh có thể mất. Vẫn nên tải JSON định kỳ.")
-    recovered, autosave_error, cleared_id = mount_browser_autosave(
+    recovered, autosave_error, cleared_id, replaced_id = mount_browser_autosave(
         ss,
         enabled=bool(ss and st.session_state.get("v592_autosave_optin", False)),
         clear_id=st.session_state.get("v592_clear_autosave_id"),
+        replace_id=st.session_state.get("v592_replace_autosave_id"),
     )
+    if (replaced_id and
+            replaced_id == st.session_state.get("v592_replace_autosave_id")):
+        st.session_state.pop("v592_replace_autosave_id", None)
+        st.success("Đã thay bản tự lưu cũ bằng bài hiện tại.")
+        st.rerun()
     if (cleared_id and
             cleared_id == st.session_state.get("v592_clear_autosave_id")):
         st.session_state.pop("v592_clear_autosave_id", None)
@@ -794,7 +800,7 @@ def circle_topic_tutor():
             st.session_state.get("v592_autosave_optin")):
         st.error("Đang có bản tự lưu của BÀI KHÁC. Bài hiện tại chưa được tự lưu; bản cũ được giữ an toàn.")
         if st.button("Thay bản tự lưu cũ bằng bài hiện tại", key="v592_replace_old_backup"):
-            st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+            st.session_state["v592_replace_autosave_id"] = uuid.uuid4().hex
             st.rerun()
     if not ss:
         if recovered is not None and not st.session_state.get("v592_clear_autosave_id"):
