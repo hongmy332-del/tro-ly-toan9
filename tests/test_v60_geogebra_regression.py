@@ -61,5 +61,29 @@ class TestV60(unittest.TestCase):
         self.assertTrue(any("R = 5 cm" in cmd for cmd in given_annotations(tangent)))
         self.assertNotIn("AB = 12",given_summary(tangent))
 
+    def test_ggb03_annulus_only_one_center(self):
+        from geometry_geogebra_v60 import given_annotations, given_summary
+        p="Cho hai đường tròn đồng tâm O có bán kính lần lượt là 6 cm và 3 cm. Tính diện tích hình vành khuyên tạo bởi hai đường tròn đó."
+        options=construction_options(p,match_diagram(p,["b15"]))
+        self.assertEqual(list(options.values()),[{"kind":"annulus","R":6,"r":3}])
+        spec=next(iter(options.values()))
+        self.assertNotIn("P=", " ".join(commands(spec)))
+        self.assertIn("e=Circle(O,3)",commands(spec))
+        self.assertIn("f=Circle(O,3)",commands(spec))
+        self.assertTrue(any('Text("6 cm"' in cmd for cmd in given_annotations(spec)))
+        self.assertTrue(any('Text("3 cm"' in cmd for cmd in given_annotations(spec)))
+        self.assertNotIn("27",given_summary(spec))
+        self.assertIn("api.setFilling('e',1)",render_geogebra(spec))
+
+    def test_ggb03_renderer_exclusion(self):
+        import ast
+        from pathlib import Path
+        source=(Path(__file__).resolve().parents[1]/"streamlit_app.py").read_text(encoding="utf-8")
+        tree=ast.parse(source)
+        legacy=[node for node in ast.walk(tree) if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id=="render_diagram"]
+        self.assertTrue(legacy)
+        guarded=[node for node in ast.walk(tree) if isinstance(node,ast.If) and isinstance(node.test,ast.UnaryOp) and isinstance(node.test.op,ast.Not) and isinstance(node.test.operand,ast.Name) and node.test.operand.id=="ggb_enabled"]
+        self.assertTrue(any(call in list(ast.walk(block)) for block in guarded for call in legacy))
+
 if __name__=="__main__":
     unittest.main()
