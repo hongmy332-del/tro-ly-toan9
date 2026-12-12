@@ -42,5 +42,24 @@ class TestV60(unittest.TestCase):
         self.assertIn("Đưa hình về đúng tỉ lệ",html)
         self.assertEqual(drawing_bounds({"kind":"two_circles","R":3,"r":8,"d":1}),[-7,9,-8,8])
 
+    def test_given_labels_ggb02_and_ggb01(self):
+        from geometry_geogebra_v60 import given_annotations, given_summary
+        spec={"kind":"sector","R":6,"angle":120}
+        labels=given_annotations(spec)
+        self.assertTrue(any('Text("6 cm"' in cmd for cmd in labels))
+        self.assertTrue(any('Text("120°"' in cmd for cmd in labels))
+        self.assertIn("a1=CircularArc(O,A,B)",labels)
+        self.assertNotIn("4π",given_summary(spec))
+        self.assertNotIn("12π",given_summary(spec))
+        html=render_geogebra(spec)
+        self.assertIn('id="givens"',html)
+        self.assertIn("annotationsOK",html)
+        self.assertNotIn("ANNOTATIONS",html)
+        self.assertNotIn("GIVENS",html)
+        tangent={"kind":"tangent","R":5,"d":13}
+        self.assertIn("OA = 13 cm",given_summary(tangent))
+        self.assertTrue(any("R = 5 cm" in cmd for cmd in given_annotations(tangent)))
+        self.assertNotIn("AB = 12",given_summary(tangent))
+
 if __name__=="__main__":
     unittest.main()
