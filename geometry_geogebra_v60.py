@@ -102,6 +102,22 @@ def given_annotations(spec):
     def label(name, value, x, y):
         return f'{name}=Text("{value}",{pos(x,y)})'
     kind = spec["kind"]
+    if kind == "two_circles":
+        r, d = float(spec["r"]), float(spec["d"])
+        scale = max(R, r)
+        result = [
+            f"q1=Segment(O,{pos(0,R)})",
+            f"q2=Segment(P,{pos(d,-r)})",
+            label("t1",f"{fmt(R)} cm",-.48*R,.53*R),
+            label("t2",f"{fmt(r)} cm",d+.08*r,-.55*r),
+        ]
+        # A zero-length center segment would be misleading for concentric circles.
+        if d > 0:
+            result += [
+                "q3=Segment(O,P)",
+                label("t3",f"{fmt(d)} cm",.23*d,-.12*scale),
+            ]
+        return result
     if kind == "annulus":
         r = float(spec["r"])
         return [
@@ -212,6 +228,10 @@ appletOnLoad:function(api){
      api.setColor(name,20,52,82);
      if(name.startsWith('a')){api.setLineThickness(name,name==='a1'?5:2);}
      if(kind==='annulus'){api.setLayer(name,3); if(name.startsWith('q')) api.setLineThickness(name,2);}
+     if(kind==='two_circles' && name.startsWith('q')){
+       api.setLineThickness(name,2);
+       if(name==='q3') api.setLineStyle(name,1);
+     }
    }catch(e){annotationsOK=false;}
  }
  function tryFit(attempt){
