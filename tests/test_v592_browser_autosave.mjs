@@ -57,4 +57,26 @@ mount({clear_id: "reset-2", enabled: false, snapshot: null});
 mount({clear_id: "reset-2", enabled: true, snapshot: competing});
 assert.equal(saved.get("toan9.v592.autosave.chapterV"), competing,
   "An explicitly replaced prior task permits fresh autosave");
+// Regression: the student's "Replace old backup" button must persist a new
+// task in ONE atomic write, not clear old data and lose the replacement.
+const sessionA = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x3", turns: 1, problem: "Bài 13 giả định"},
+});
+const sessionB = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x4", turns: 1, problem: "Bài 17 giả định"},
+});
+mount({clear_id: "reset-3", enabled: false});
+mount({enabled: true, snapshot: sessionA});
+const expectedConflict = mount({enabled: true, snapshot: sessionB});
+assert.match(expectedConflict.label, /CHƯA được tự lưu/);
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sessionA);
+const atomic = mount({enabled: true, snapshot: sessionB, replace_id: "confirm-1"});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sessionB);
+assert.equal(atomic.updates.replaced_id, "confirm-1");
+assert.equal(atomic.updates.recovery, sessionB);
+const retry = mount({enabled: true, snapshot: sessionB, replace_id: "confirm-1"});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sessionB);
+assert.equal(retry.updates.replaced_id, "confirm-1");
 console.log("V5.9.2 browser autosave: PASS");
