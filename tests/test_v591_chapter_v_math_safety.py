@@ -10,7 +10,7 @@ from unified_pedagogy_v55 import arithmetic_error, diagnose_task_mismatch
 from b14_misconception_v55 import student_assumes_unproved_right_angle
 from b15_misconception_v55 import annulus_formula_misconception
 from b16_line_circle_v55 import line_circle_error
-from circle_tutor import _completion_b17, ask_tutor
+from circle_tutor import _completion_b17, _t2_check_b17, _t2_check_intersection_b17, ask_tutor
 
 
 B17 = ("Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), biết OO' = 7 cm. "
@@ -67,6 +67,31 @@ class ChapterVMathSafety(unittest.TestCase):
             [],
         )
         self.assertFalse(done, reply)
+
+    def test_b17_student_correction_retracts_old_wrong_claim(self):
+        task = ("Cho hai đường tròn (O; 5 cm) và (O'; 3 cm), "
+                "biết OO' = 8 cm. Xác định vị trí tương đối.")
+        mistaken = ("Em kết luận hai đường tròn cắt nhau tại hai điểm phân biệt. "
+                    "Thầy cô kiểm tra giúp em.")
+        corrected = ("Em đã nhận ra sai lầm. Vì OO' = R + r = 8 cm nên hai "
+                     "đường tròn (O) và (O') tiếp xúc ngoài tại một điểm, "
+                     "không phải cắt nhau tại hai điểm phân biệt. "
+                     "Thầy cô kiểm tra giúp em đã sửa đúng chưa ạ?")
+        self.assertIn("chưa phù hợp", _t2_check_intersection_b17(task, mistaken))
+        self.assertIsNone(_t2_check_intersection_b17(task, corrected))
+        self.assertIn("chính xác", _t2_check_b17(task, corrected))
+        history = [
+            {"role": "student", "text": mistaken},
+            {"role": "assistant", "text": "Em hãy kiểm tra lại dấu so sánh."},
+        ]
+        reply, _, meta = ask_tutor(
+            task, corrected, "b17", history, 2, False,
+            learner_model={"pedagogy_state": {"stage": "concluded"}},
+        )
+        self.assertIn("chính xác", reply)
+        self.assertIn("tiếp xúc ngoài", reply)
+        self.assertNotIn("chưa phù hợp", reply)
+        self.assertTrue(meta["learning"]["pedagogy_state"]["conclusion_verified"])
 
     @patch("circle_tutor.ai_is_enabled", return_value=False)
     def test_b17_offline_fallback_does_not_claim_full_completion(self, _):
