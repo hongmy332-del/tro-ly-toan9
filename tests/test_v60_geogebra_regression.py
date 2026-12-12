@@ -85,5 +85,18 @@ class TestV60(unittest.TestCase):
         guarded=[node for node in ast.walk(tree) if isinstance(node,ast.If) and isinstance(node.test,ast.UnaryOp) and isinstance(node.test.op,ast.Not) and isinstance(node.test.operand,ast.Name) and node.test.operand.id=="ggb_enabled"]
         self.assertTrue(any(call in list(ast.walk(block)) for block in guarded for call in legacy))
 
+    def test_ggb04_center_segment_and_given_radii(self):
+        from geometry_geogebra_v60 import given_annotations
+        for R,r,d in [(6,4,7),(6,3,9),(8,3,5),(6,3,12),(8,3,2)]:
+            with self.subTest(R=R,r=r,d=d):
+                spec={"kind":"two_circles","R":R,"r":r,"d":d}
+                labels=given_annotations(spec)
+                self.assertIn("q3=Segment(O,P)",labels)
+                for name,value in [("t1",R),("t2",r),("t3",d)]:
+                    self.assertTrue(any(cmd.startswith(f'{name}=Text("{value} cm"') for cmd in labels))
+                self.assertIn("api.setLineStyle(name,1)",render_geogebra(spec))
+        concentric={"kind":"two_circles","R":6,"r":3,"d":0}
+        self.assertNotIn("q3=Segment(O,P)",given_annotations(concentric))
+
 if __name__=="__main__":
     unittest.main()
