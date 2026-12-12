@@ -75,32 +75,86 @@ def commands(spec):
         raise ValueError("unsupported")
     return out
 
+def drawing_bounds(spec):
+    """Bounds of actual given geometry, independent of screen aspect ratio."""
+    commands(spec)  # validate dimensions and kind
+    R = float(spec["R"])
+    xmin, xmax = -R, R
+    if spec["kind"] == "tangent":
+        xmax = float(spec["d"])
+    elif spec["kind"] == "two_circles":
+        d, r = float(spec["d"]), float(spec["r"])
+        xmin, xmax = min(xmin, d-r), max(xmax, d+r)
+        R = max(R,r)
+    return [xmin, xmax, -R, R]
+
+
 def render_geogebra(spec):
     cmds = commands(spec)
-    # No student text, code or identifiers enter the iframe. Only fixed labels and finite numbers.
-    extent = max(float(spec["R"]), float(spec.get("d",0))+float(spec.get("r",0)), float(spec.get("d",0)), 1)*1.25
+    # No student text, code or identifiers enter the iframe.
     payload = json.dumps(cmds, ensure_ascii=True)
+    bounds = json.dumps(drawing_bounds(spec), allow_nan=False)
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;font:13px system-ui,sans-serif}#status{padding:5px 0;min-height:24px}#ggb{width:100%;overflow:hidden}#fit{margin:4px 0}</style>
 <div id="status" role="status">Đang tải GeoGebra…</div><div id="ggb"></div>
+<button id="fit" type="button" disabled>Đưa hình về đúng tỉ lệ</button>
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 <script>
-const status=document.getElementById('status');
-const cmds=PAYLOAD;
+const status=document.getElementById('status'), fit=document.getElementById('fit');
+const cmds=PAYLOAD, bounds=BOUNDS;
 const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
+function viewport(api){
+ const raw=api.getViewProperties(1);
+ return typeof raw==='string'?JSON.parse(raw):raw;
+}
+function fitDrawing(api){
+ const v=viewport(api), w=Number(v.width), h=Number(v.height);
+ if(!(w>40&&h>40)) throw Error('graphics view not ready');
+ const [xmin,xmax,ymin,ymax]=bounds;
+ const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;
+ const unitsPerPixel=Math.max((xmax-xmin)/w,(ymax-ymin)/h)*1.28;
+ api.setCoordSystem(cx-w*unitsPerPixel/2,cx+w*unitsPerPixel/2,
+                    cy-h*unitsPerPixel/2,cy+h*unitsPerPixel/2);
+ const actual=viewport(api);
+ const sx=Number(actual.invXscale), sy=Number(actual.invYscale);
+ if(!(sx>0&&sy>0&&Math.abs(sx/sy-1)<0.02)) throw Error('unequal axes');
+}
 try {
-const params={appName:'geometry',width:Math.max(260,Math.min(650,window.innerWidth-12)),height:340,
-showToolBar:false,showAlgebraInput:false,showMenuBar:false,language:'vi',
-appletOnLoad:function(api){try{
+const params={appName:'classic',perspective:'G',
+width:Math.max(220,Math.min(650,document.documentElement.clientWidth-4)),height:300,
+showToolBar:false,showAlgebraInput:false,showMenuBar:false,allowStyleBar:false,
+showFullscreenButton:false,showStartTooltip:false,enableRightClick:false,
+enableShiftDragZoom:true,language:'vi',
+appletOnLoad:function(api){
+ try{
  for(const cmd of cmds){if(!api.evalCommand(cmd)) throw Error('construction');}
  api.setAxesVisible(false,false); api.setGridVisible(false);
- api.setCoordSystem(-EXT,EXT,-EXT,EXT);
- for(const cmd of cmds){const name=cmd.split('=')[0]; api.setFixed(name,true,false); api.setLabelVisible(name,['O','A','B','P'].includes(name));}
+ for(const cmd of cmds){
+   const name=cmd.split('=')[0], point=['O','A','B','P'].includes(name);
+   api.setFixed(name,true,false);
+   api.setLabelVisible(name,point);
+   api.setColor(name,point?20:30,point?52:105,point?82:170);
+   if(point){api.setPointSize(name,3);}
+   else{api.setLineThickness(name,3);}
+ }
  if(cmds.some(c=>c.startsWith('P='))){api.setCaption('P',"O′");api.setLabelStyle('P',3);}
- clearTimeout(timer);status.textContent='Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.';
- }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';status.textContent='Không dựng được hình. Dùng hình tĩnh hoặc tự vẽ.';}}};
+ function tryFit(attempt){
+   try{
+    fitDrawing(api);
+    clearTimeout(timer);fit.disabled=false;
+    status.textContent='Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.';
+   }catch(e){
+    if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
+    else{clearTimeout(timer);status.textContent='Chưa xác minh được tỉ lệ hình. Không dùng hình này để suy luận.';fit.disabled=false;}
+   }
+ }
+ fit.onclick=()=>tryFit(0);
+ setTimeout(()=>tryFit(0),350);
+ }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';status.textContent='Không dựng được hình. Dùng hình tĩnh hoặc tự vẽ.';}
+}};
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
-</script>""".replace("PAYLOAD",payload).replace("EXT",str(extent))
+</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds)
 
 def render_manual_geogebra():
     """Blank independent canvas; drawings are not yet sent to the tutor."""
