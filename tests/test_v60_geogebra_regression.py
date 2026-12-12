@@ -1,0 +1,35 @@
+import unittest
+from geometry_diagram_v57 import match_diagram
+from geometry_geogebra_v60 import construction_options, commands, render_geogebra
+from circle_tutor import _t2_check_b17
+
+class TestV60(unittest.TestCase):
+    def test_tangent_kt03(self):
+        p="Cho đường tròn (O; 5 cm) và điểm A nằm ngoài đường tròn sao cho OA = 13 cm. Qua A kẻ tiếp tuyến AB với đường tròn (O), trong đó B là tiếp điểm. Tính độ dài AB."
+        spec=next(iter(construction_options(p).values()))
+        self.assertEqual(spec, {"kind":"tangent","R":5,"d":13})
+        self.assertIn("s=Segment(A,B)",commands(spec))
+        self.assertIn("deployggb.js", render_geogebra(spec))
+        self.assertNotIn(p, render_geogebra(spec))
+    def test_sector_kt06(self):
+        p="Cho đường tròn (O; 6 cm) và cung AB có số đo 120°. Tính độ dài cung AB và diện tích hình quạt tròn OAB."
+        spec=next(iter(construction_options(p).values()))
+        self.assertEqual(spec, {"kind":"sector","R":6,"angle":120})
+        self.assertIn("w=CircularSector(O,A,B)",commands(spec))
+    def test_two_figures_kt04(self):
+        p="Cho hai đường tròn (O; 6 cm) và (O'; 3 cm), biết OO' = 9 cm. a) Xác định vị trí tương đối của hai đường tròn. b) Tính diện tích hình vành khuyên giới hạn bởi hai đường tròn đồng tâm có bán kính lần lượt bằng bán kính của hai đường tròn đã cho."
+        options=construction_options(p,match_diagram(p,["b15","b17"]))
+        self.assertEqual({v["kind"] for v in options.values()},{"two_circles","annulus"})
+    def test_missing_or_conflicting_data(self):
+        self.assertEqual(construction_options("Cho đường tròn (O; 5 cm) và điểm A nằm ngoài đường tròn. Qua A kẻ tiếp tuyến AB, B là tiếp điểm."),{})
+        self.assertEqual(construction_options("Cho đường tròn (O; 6 cm) và cung AB có số đo 120°. Cung AB có số đo 90°. Tính diện tích hình quạt."),{})
+    def test_kt05_first_wrong_claim(self):
+        p="Cho hai đường tròn (O; 8 cm) và (O'; 3 cm), biết OO' = 5 cm. Xác định vị trí tương đối của hai đường tròn."
+        step="Em tính được R − r = 8 − 3 = 5 cm. Vì OO' = R − r nên em kết luận hai đường tròn tiếp xúc ngoài. Em làm đúng chưa ạ?"
+        reply=_t2_check_b17(p,step)
+        self.assertIsNotNone(reply)
+        self.assertIn("chưa phù hợp",reply)
+        self.assertNotIn("là: Tiếp xúc trong",reply)
+
+if __name__=="__main__":
+    unittest.main()
