@@ -31,5 +31,16 @@ class TestV60(unittest.TestCase):
         self.assertIn("chưa phù hợp",reply)
         self.assertNotIn("là: Tiếp xúc trong",reply)
 
+    def test_graphics_view_and_equal_scale_guard(self):
+        from geometry_geogebra_v60 import drawing_bounds
+        spec={"kind":"tangent","R":5,"d":13}
+        self.assertEqual(drawing_bounds(spec),[-5,13,-5,5])
+        html=render_geogebra(spec)
+        self.assertIn("perspective:'G'",html)
+        self.assertIn("getViewProperties(1)",html)
+        self.assertIn("Math.abs(sx/sy-1)<0.02",html)
+        self.assertIn("Đưa hình về đúng tỉ lệ",html)
+        self.assertEqual(drawing_bounds({"kind":"two_circles","R":3,"r":8,"d":1}),[-7,9,-8,8])
+
 if __name__=="__main__":
     unittest.main()
