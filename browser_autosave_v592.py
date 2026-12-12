@@ -43,5 +43,5 @@ def mount_browser_autosave(session, *, enabled=False, clear_id=None, replace_id=
     try:
         restored = load_session(raw.encode("utf-8"))
     except ResumeError:
-        return None, "Bản tự lưu bị hỏng hoặc không tương thích. Có thể xóa và dùng JSON.", getattr(result, "cleared_id", None)
+        return None, "Bản tự lưu bị hỏng hoặc không tương thích. Có thể xóa và dùng JSON.", getattr(result, "cleared_id", None), getattr(result, "replaced_id", None)
     return restored, getattr(result, "error", None), getattr(result, "cleared_id", None)
