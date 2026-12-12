@@ -1086,6 +1086,16 @@ def circle_topic_tutor():
             st.write(ss["problem"])
         st.markdown("### 📐 Hình vẽ hỗ trợ")
         diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
+        # V6 research: opt-in external renderer; legacy drawing remains available.
+        from geometry_geogebra_v60 import construction_options, render_geogebra
+        ggb_options = construction_options(ss.get("problem", ""), diagram)
+        if ggb_options:
+            with st.expander("📐 GeoGebra – hình học thử nghiệm"):
+                st.caption("Công cụ bên thứ ba; chỉ dữ kiện số đã kiểm tra được đưa vào hình. Không thay cho chứng minh.")
+                if st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}"):
+                    ggb_choice = st.radio("Chọn hình theo yêu cầu", list(ggb_options), key=f"v60_ggb_choice_{ss['id']}")
+                    components.html(render_geogebra(ggb_options[ggb_choice]), height=390, scrolling=True)
+        
         if diagram:
             st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
                        "KHÔNG dùng hình thay cho chứng minh.")
