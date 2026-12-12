@@ -27,9 +27,13 @@ def construction_options(problem, existing=None):
         if existing and existing.get("kind") == "two_circles":
             R, r, d = _two_circle_measurements(problem) or (None, None, None)
             if R is not None and r is not None and d is not None and 0 < R <= 10000 and 0 < r <= 10000 and 0 <= d <= 10000:
-                options["Hai đường tròn"] = {"kind":"two_circles","R":R,"r":r,"d":d}
-                if "vanh khuyen" in n and "dong tam" in n and "ban kinh" in n and R != r:
+                is_annulus = "vanh khuyen" in n and "dong tam" in n and "ban kinh" in n and R != r
+                if is_annulus and d == 0 and "vi tri tuong doi" not in n:
                     options["Hình vành khuyên (hai bán kính đã cho)"] = {"kind":"annulus","R":max(R,r),"r":min(R,r)}
+                else:
+                    options["Hai đường tròn"] = {"kind":"two_circles","R":R,"r":r,"d":d}
+                    if is_annulus:
+                        options["Hình vành khuyên (hai bán kính đã cho)"] = {"kind":"annulus","R":max(R,r),"r":min(R,r)}
             return options
         # Explicit labels only. Avoid guessing a point from an unrelated clause.
         R = _one(n, r"\(\s*o\s*;\s*" + NUM + r"\s*cm\s*\)")
@@ -59,7 +63,7 @@ def commands(spec):
     elif k == "annulus":
         r = float(spec["r"])
         if not 0 < r < R: raise ValueError("inner radius")
-        out += [f"e=Circle(O,{f(r)})"]
+        out += [f"e=Circle(O,{f(r)})",f"f=Circle(O,{f(r)})"]
     elif k == "tangent":
         d = float(spec["d"])
         if not R < d <= 10000: raise ValueError("distance")
@@ -98,6 +102,14 @@ def given_annotations(spec):
     def label(name, value, x, y):
         return f'{name}=Text("{value}",{pos(x,y)})'
     kind = spec["kind"]
+    if kind == "annulus":
+        r = float(spec["r"])
+        return [
+            f"q1=Segment(O,{pos(R,0)})",
+            f"q2=Segment(O,{pos(0,-r)})",
+            label("t1",f"{fmt(R)} cm",.46*R,.07*R),
+            label("t2",f"{fmt(r)} cm",.07*R,-.58*r),
+        ]
     if kind == "sector":
         angle = float(spec["angle"])
         t = math.radians(angle)
@@ -146,7 +158,7 @@ def render_geogebra(spec):
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 <script>
 const status=document.getElementById('status'), fit=document.getElementById('fit');
-const cmds=PAYLOAD, bounds=BOUNDS, labels=ANNOTATIONS;
+const cmds=PAYLOAD, bounds=BOUNDS, labels=ANNOTATIONS, kind=KIND;
 document.getElementById("givens").textContent=GIVENS;
 const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
 function viewport(api){
@@ -184,6 +196,13 @@ appletOnLoad:function(api){
    else{api.setLineThickness(name,3);}
  }
  if(cmds.some(c=>c.startsWith('P='))){api.setCaption('P',"O′");api.setLabelStyle('P',3);}
+ if(kind==='annulus'){
+   // Light outer disk, opaque inner cutout, separate inner boundary.
+   api.setFilling('c',0.18); api.setLayer('c',0);
+   api.setColor('e',255,255,255); api.setFilling('e',1); api.setLayer('e',1);
+   api.setFilling('f',0); api.setLayer('f',2);
+   api.setLayer('O',4);
+ }
  let annotationsOK=true;
  for(const cmd of labels){
    try{
@@ -192,6 +211,7 @@ appletOnLoad:function(api){
      api.setFixed(name,true,false); api.setLabelVisible(name,false);
      api.setColor(name,20,52,82);
      if(name.startsWith('a')){api.setLineThickness(name,name==='a1'?5:2);}
+     if(kind==='annulus'){api.setLayer(name,3); if(name.startsWith('q')) api.setLineThickness(name,2);}
    }catch(e){annotationsOK=false;}
  }
  function tryFit(attempt){
@@ -210,7 +230,7 @@ appletOnLoad:function(api){
 }};
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
-</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("GIVENS",summary)
+</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("GIVENS",summary).replace("KIND",json.dumps(spec["kind"]))
 
 def render_manual_geogebra():
     """Blank independent canvas; drawings are not yet sent to the tutor."""
