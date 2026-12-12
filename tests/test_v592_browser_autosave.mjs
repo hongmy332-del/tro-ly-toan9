@@ -79,4 +79,21 @@ assert.equal(atomic.updates.recovery, sessionB);
 const retry = mount({enabled: true, snapshot: sessionB, replace_id: "confirm-1"});
 assert.equal(saved.get("toan9.v592.autosave.chapterV"), sessionB);
 assert.equal(retry.updates.replaced_id, "confirm-1");
+// If Chrome site data is cleared while a tab stays open, the same text
+// must be saved again. Earlier module-level lastSave incorrectly blocked it.
+saved.delete("toan9.v592.autosave.chapterV");
+mount({enabled: true, snapshot: sessionB});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), sessionB,
+  "Autosave must recover from browser storage being cleared");
+
+// Unicode text may occupy >250 KB despite being <250K JS characters.
+const multibyte = JSON.stringify({
+  format: "tro-ly-toan9-session", version: 1,
+  session: {id: "x5", turns: 1, problem: "Đ".repeat(130000)},
+});
+const priorSafe = saved.get("toan9.v592.autosave.chapterV");
+const tooLarge = mount({enabled: true, snapshot: multibyte, replace_id: "confirm-oversize"});
+assert.equal(saved.get("toan9.v592.autosave.chapterV"), priorSafe,
+  "Oversized UTF-8 snapshot must not replace existing backup");
+assert.match(tooLarge.label, /Không lưu|250 KB|250000|CHƯA tự lưu/);
 console.log("V5.9.2 browser autosave: PASS");
