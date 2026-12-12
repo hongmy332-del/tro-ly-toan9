@@ -267,6 +267,15 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     not a certificate that the student's complete written solution is correct.
     """
     n = normalize(student_step)
+    # A corrected pupil may explicitly reject an OLD mistake:
+    # "tiếp xúc ngoài..., không phải cắt nhau tại hai điểm".
+    # Never reinterpret this negated former claim as the latest conclusion.
+    if any(phrase in n for phrase in (
+        "khong phai cat nhau", "khong con cat nhau",
+        "khong the cat nhau", "khong cat nhau tai hai diem",
+        "khong phai hai diem chung", "khong co hai diem chung",
+    )):
+        return None
     claimed = (
         "cat nhau tai hai diem" in n
         or "hai duong tron cat nhau" in n
@@ -1543,13 +1552,19 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["support_level"] = "V5.5 · kiểm chứng lập luận"
         return task_mismatch, "Kiểm chứng lập luận · dùng chung Chương V", meta
 
-    # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
-    # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
+    # T2: verify the CURRENT pupil conclusion; corrected external tangency
+    # takes priority over a negated, historical "cắt nhau" claim.
+    # Never infer the current stance from prior student turns.
     if lesson_id == "b17":
-        # Verification intent is explicit inside each checker. Run it even if
-        # an earlier state classifier mislabels this turn as T1 or T3.
-        checked = (_t2_check_b17(problem, student_step)
-                   or _t2_check_intersection_b17(problem, student_step))
+        corrected_tangency = (
+            "tiep xuc ngoai" in normalize(student_step)
+            and any(term in normalize(student_step) for term in (
+                "sua", "nhan ra sai", "khong phai cat nhau", "ket luan"
+            ))
+        )
+        checked = _t2_check_b17(problem, student_step)
+        if checked is None and not corrected_tangency:
+            checked = _t2_check_intersection_b17(problem, student_step)
         if checked is not None:
             meta["diagnostic"] = "Kiểm chứng T2 theo dữ kiện đề bài"
             meta["support_level"] = "Kiểm chứng toán học T2"
