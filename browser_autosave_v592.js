@@ -4,6 +4,8 @@ const KEY = "toan9.v592.autosave.chapterV";
 let reported = null;
 let lastSave = null;
 let reportedError = false;
+const MAX_SNAPSHOT_BYTES = 250000;
+const bytes = (value) => new TextEncoder().encode(value).length;
 export default function({ data, parentElement, setStateValue }) {
   const label = parentElement.querySelector("[data-autosave-status]");
   const reflect = (value) => { if (label) label.textContent = value; };
@@ -29,7 +31,7 @@ export default function({ data, parentElement, setStateValue }) {
     if (data?.replace_id && data?.enabled &&
         typeof data.snapshot === "string" && data.snapshot.length > 0 &&
         window.localStorage.getItem(KEY + ".replace") !== data.replace_id) {
-      if (new TextEncoder().encode(data.snapshot).length > 250000) {
+      if (bytes(data.snapshot) > MAX_SNAPSHOT_BYTES) {
         throw new Error("Replacement snapshot exceeds 250 KB");
       }
       const replacement = JSON.parse(data.snapshot);
@@ -49,8 +51,9 @@ export default function({ data, parentElement, setStateValue }) {
       setStateValue("replaced_id", data.replace_id);
     }
     if (data?.enabled && typeof data.snapshot === "string" && data.snapshot.length > 0) {
-      if (data.snapshot.length > 250000) {
-        reflect("Bản lưu vượt giới hạn. Hãy tải JSON thủ công.");
+      if (bytes(data.snapshot) > MAX_SNAPSHOT_BYTES) {
+        reflect("Bản lưu vượt 250 KB. CHƯA tự lưu lượt mới; hãy tải JSON thủ công.");
+        setStateValue("error", "Phiên học quá dài, vượt 250 KB.");
       } else {
         const existing = window.localStorage.getItem(KEY);
         // Protect a prior lesson from another tab/session. Never replace its
@@ -69,7 +72,7 @@ export default function({ data, parentElement, setStateValue }) {
             shouldSave = false;
           }
         } catch (_) { /* invalid prior data will be overwritten */ }
-        if (shouldSave && lastSave !== data.snapshot && existing !== data.snapshot) {
+        if (shouldSave && existing !== data.snapshot) {
           window.localStorage.setItem(KEY, data.snapshot);
           lastSave = data.snapshot;
         }
