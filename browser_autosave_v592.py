@@ -21,8 +21,8 @@ def _get_autosave_component():
     )
 
 
-def mount_browser_autosave(session, *, enabled=False, clear_id=None):
-    """Returns (restored_session_or_none, error_string_or_none)."""
+def mount_browser_autosave(session, *, enabled=False, clear_id=None, replace_id=None):
+    """Returns (restored_session_or_none, error, cleared_id, replaced_id)."""
     encoded = None
     if isinstance(session, dict) and enabled:
         try:
@@ -31,14 +31,15 @@ def mount_browser_autosave(session, *, enabled=False, clear_id=None):
             pass
     result = _get_autosave_component()(
         key="toan9_v592_autosave",
-        data={"snapshot": encoded, "enabled": bool(enabled), "clear_id": clear_id},
+        data={"snapshot": encoded, "enabled": bool(enabled), "clear_id": clear_id, "replace_id": replace_id},
         on_recovery_change=lambda: None,
         on_error_change=lambda: None,
         on_cleared_id_change=lambda: None,
+        on_replaced_id_change=lambda: None,
     )
     raw = getattr(result, "recovery", None)
     if not isinstance(raw, str) or not raw:
-        return None, getattr(result, "error", None), getattr(result, "cleared_id", None)
+        return None, getattr(result, "error", None), getattr(result, "cleared_id", None), getattr(result, "replaced_id", None)
     try:
         restored = load_session(raw.encode("utf-8"))
     except ResumeError:
