@@ -1091,7 +1091,9 @@ def circle_topic_tutor():
         ggb_options = construction_options(ss.get("problem", ""), diagram)
         with st.expander("📐 GeoGebra – hình học thử nghiệm"):
             st.caption("Công cụ bên thứ ba; chỉ dữ kiện số đã nhận diện được đưa vào hình. Không thay cho chứng minh.")
-            if st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}"):
+            ggb_enabled = st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}")
+            if ggb_enabled:
+                st.caption("Chỉ hiển thị GeoGebra. Bỏ chọn ô trên để trở về hình vẽ dự phòng.")
                 manual = "Em tự dựng hình (GeoGebra)"
                 if not ggb_options:
                     st.info("Chưa nhận diện đủ giả thiết để dựng tự động. Em có thể tự dựng hình.")
@@ -1103,33 +1105,34 @@ def circle_topic_tutor():
                     components.html(render_geogebra(ggb_options[ggb_choice]), height=390, scrolling=True)
         
         if diagram:
-            st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
-                       "KHÔNG dùng hình thay cho chứng minh.")
-            if not diagram["exact_given"]:
-                st.warning("Đây là hình minh họa dạng toán, chưa phải hình chuẩn "
-                           "chính xác của mọi đề. Em cần đối chiếu dữ kiện.")
-            mode_v57=st.radio(
-                "Cách sử dụng hình",
-                ["Xem hình theo đề","Tập tự vẽ từng bước"],
-                horizontal=True, key=f"v57_mode_{ss['id']}")
-            if mode_v57=="Tập tự vẽ từng bước":
-                stage_v57=st.slider(
-                    "Bước dựng hình",0,len(diagram["steps"])-1,0,
-                    key=f"v57_stage_{ss['id']}")
-                st.info(f"Bước {stage_v57+1}: {diagram['steps'][stage_v57]}")
-            else:
-                stage_v57=len(diagram["steps"])-1
-                st.caption("Chỉ thể hiện điều đã cho; không vẽ sẵn các dấu hiệu cần chứng minh.")
-            auxiliary_v57=st.checkbox(
-                "Hiện thêm OP, OQ (đường phụ)",
-                value=False, key=f"v57_aux_{ss['id']}",
-                disabled=diagram["kind"]!="pq")
-            components.html(render_diagram(
-                diagram,stage_v57,auxiliary=auxiliary_v57),
-                height=295,scrolling=False)
-            if diagram["kind"]=="pq":
-                st.caption("Nét đứt MQ: đường đang cần chứng minh là tiếp tuyến. "
-                           "Chưa đánh dấu MQ vuông góc OQ.")
+            if not ggb_enabled:
+                st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
+                           "KHÔNG dùng hình thay cho chứng minh.")
+                if not diagram["exact_given"]:
+                    st.warning("Đây là hình minh họa dạng toán, chưa phải hình chuẩn "
+                               "chính xác của mọi đề. Em cần đối chiếu dữ kiện.")
+                mode_v57=st.radio(
+                    "Cách sử dụng hình",
+                    ["Xem hình theo đề","Tập tự vẽ từng bước"],
+                    horizontal=True, key=f"v57_mode_{ss['id']}")
+                if mode_v57=="Tập tự vẽ từng bước":
+                    stage_v57=st.slider(
+                        "Bước dựng hình",0,len(diagram["steps"])-1,0,
+                        key=f"v57_stage_{ss['id']}")
+                    st.info(f"Bước {stage_v57+1}: {diagram['steps'][stage_v57]}")
+                else:
+                    stage_v57=len(diagram["steps"])-1
+                    st.caption("Chỉ thể hiện điều đã cho; không vẽ sẵn các dấu hiệu cần chứng minh.")
+                auxiliary_v57=st.checkbox(
+                    "Hiện thêm OP, OQ (đường phụ)",
+                    value=False, key=f"v57_aux_{ss['id']}",
+                    disabled=diagram["kind"]!="pq")
+                components.html(render_diagram(
+                    diagram,stage_v57,auxiliary=auxiliary_v57),
+                    height=295,scrolling=False)
+                if diagram["kind"]=="pq":
+                    st.caption("Nét đứt MQ: đường đang cần chứng minh là tiếp tuyến. "
+                               "Chưa đánh dấu MQ vuông góc OQ.")
             with st.expander("🪜 Hướng dẫn em tự dựng hình"):
                 for k,instruction in enumerate(diagram["steps"],1):
                     st.write(str(k)+". "+instruction)
@@ -1185,7 +1188,7 @@ def circle_topic_tutor():
                     st.caption("Độ rõ ảnh: "+review.get("image_quality","cần kiểm tra"))
                 if not ai_is_enabled():
                     st.caption("Gemini chưa sẵn sàng, em có thể tự đối chiếu từng bước dựng hình.")
-        else:
+        elif not ggb_enabled:
             st.info("Chưa có mẫu hình được kiểm chứng phù hợp hoàn toàn với đề này. "
                     "Trợ lý không tự vẽ hình có thể sai giả thiết. "
                     "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
