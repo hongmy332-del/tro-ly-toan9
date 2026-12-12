@@ -204,7 +204,7 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     """Kiểm chứng kết luận tiếp xúc ngoài chỉ khi đọc được R, r, d từ đề."""
     n = normalize(student_step)
     if "tiep xuc ngoai" not in n or not any(
-        x in n for x in ("kiem tra", "chinh xac", "dung khong", "nhan xet")
+        x in n for x in ("kiem tra", "chinh xac", "dung khong", "dung chua", "nhan xet")
     ):
         return None
 
@@ -253,6 +253,13 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
             f"Kết luận tiếp xúc ngoài chưa đúng. Theo đề R + r = {R+r:g} cm, "
             f"trong khi OO' = {d:g} cm nên d = R + r không thỏa mãn. "
             "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
+        )
+    if relationship == "Tiếp xúc trong":
+        return (
+            "Kết luận tiếp xúc ngoài chưa phù hợp với dữ kiện. "
+            f"OO' = {d:g} cm, còn R + r = {R+r:g} cm. "
+            "Em hãy so sánh OO' với hiệu hai bán kính và đối chiếu điều kiện "
+            "tiếp xúc trong, tiếp xúc ngoài để tự sửa kết luận nhé."
         )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
