@@ -762,7 +762,7 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.9 · Gợi mở và minh chứng ẩn danh</div>
+        <div class="v5-subbrand">Gia sư Chương V · V5.9.2 (bản kiểm thử) · Gợi mở và minh chứng ẩn danh</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
