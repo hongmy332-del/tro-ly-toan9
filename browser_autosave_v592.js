@@ -24,6 +24,30 @@ export default function({ data, parentElement, setStateValue }) {
       setStateValue("cleared_id", data.clear_id);
       return;
     }
+    // Explicit replacement is atomic: do not clear an old recovery until
+    // the new snapshot has been validated and written successfully.
+    if (data?.replace_id && data?.enabled &&
+        typeof data.snapshot === "string" && data.snapshot.length > 0 &&
+        window.localStorage.getItem(KEY + ".replace") !== data.replace_id) {
+      if (new TextEncoder().encode(data.snapshot).length > 250000) {
+        throw new Error("Replacement snapshot exceeds 250 KB");
+      }
+      const replacement = JSON.parse(data.snapshot);
+      if (replacement?.format !== "tro-ly-toan9-session" ||
+          !replacement?.session?.id) {
+        throw new Error("Invalid replacement session");
+      }
+      window.localStorage.setItem(KEY, data.snapshot);
+      window.localStorage.setItem(KEY + ".replace", data.replace_id);
+      lastSave = data.snapshot;
+      reflect("Đã thay bản tự lưu bằng bài hiện tại.");
+      notify(data.snapshot);
+      setStateValue("replaced_id", data.replace_id);
+      return;
+    }
+    if (data?.replace_id && window.localStorage.getItem(KEY + ".replace") === data.replace_id) {
+      setStateValue("replaced_id", data.replace_id);
+    }
     if (data?.enabled && typeof data.snapshot === "string" && data.snapshot.length > 0) {
       if (data.snapshot.length > 250000) {
         reflect("Bản lưu vượt giới hạn. Hãy tải JSON thủ công.");
