@@ -4,6 +4,7 @@ const KEY = "toan9.v592.autosave.chapterV";
 let reported = null;
 let lastSave = null;
 let reportedError = false;
+let reportedSizeError = false;
 const MAX_SNAPSHOT_BYTES = 250000;
 const bytes = (value) => new TextEncoder().encode(value).length;
 export default function({ data, parentElement, setStateValue }) {
@@ -53,7 +54,10 @@ export default function({ data, parentElement, setStateValue }) {
     if (data?.enabled && typeof data.snapshot === "string" && data.snapshot.length > 0) {
       if (bytes(data.snapshot) > MAX_SNAPSHOT_BYTES) {
         reflect("Bản lưu vượt 250 KB. CHƯA tự lưu lượt mới; hãy tải JSON thủ công.");
-        setStateValue("error", "Phiên học quá dài, vượt 250 KB.");
+        if (!reportedSizeError) {
+          reportedSizeError = true;
+          setStateValue("error", "Phiên học quá dài, vượt 250 KB.");
+        }
       } else {
         const existing = window.localStorage.getItem(KEY);
         // Protect a prior lesson from another tab/session. Never replace its
