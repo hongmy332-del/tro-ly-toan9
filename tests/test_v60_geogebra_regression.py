@@ -456,5 +456,44 @@ assert.deepEqual(layoutMeasurementLabels([{anchor:[10,10],w:80,h:20}],{points:[]
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0842_decimal_coordinates_and_given_right_angle(self):
+        import math, re
+        from geometry_plan_v61 import verified_local_geometry, structured_commands
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        p="Cho đường tròn (O; 5 cm). Vẽ dây AB. Kẻ OH vuông góc với AB tại H, biết OH = 3 cm. a) Chứng minh HA = HB. b) Tính AB."
+        spec=verified_local_geometry(p)
+        self.assertEqual(spec["points"]["H"],(0.,3.))
+        self.assertEqual(spec["right_angles"],[("O","H","A")])
+        cmds=structured_commands(spec)
+        self.assertIn("H=(0,3)",cmds)
+        self.assertIn("A=(-4,3)",cmds)
+        self.assertIn("B=(4,3)",cmds)
+        self.assertEqual([c for c in cmds if "=Segment(" in c],["s1=Segment(A,B)","s2=Segment(O,H)"])
+        # Scientific notation must not enter any numeric point expression,
+        # even for a residual from a different trigonometric construction.
+        tiny={**spec,"points":{**spec["points"],"H":(1.836970198721e-16,3.)}}
+        for cmd in structured_commands(tiny):
+            self.assertNotRegex(cmd,r"\d[eE][+-]\d")
+        geometry=measurement_layout_geometry(spec)
+        self.assertEqual(len(geometry["right_markers"]),1)
+        m0,m1,m2=geometry["right_markers"][0]
+        self.assertAlmostEqual(sum((m0[i]-m1[i])*(m2[i]-m1[i]) for i in range(2)),0)
+        self.assertEqual(geometry["named_points"]["H"],(0.,3.))
+        html=render_geogebra(spec)
+        self.assertIn("api.getXcoord(name)",html)
+        self.assertIn("api.getYcoord(name)",html)
+        self.assertIn("point coordinate mismatch",html)
+        self.assertIn("segment mismatch",html)
+        self.assertIn("layoutData.right_markers",html)
+        self.assertIn("H=(0,3)",html)
+        self.assertNotIn("8 cm",[m["text"] for m in geometry["measurements"]])
+        q="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        self.assertEqual(measurement_layout_geometry(verified_local_geometry(q))["right_markers"],[])
+        import shutil, subprocess
+        node=shutil.which("node")
+        if node:
+            inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+            subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
 if __name__=="__main__":
     unittest.main()
