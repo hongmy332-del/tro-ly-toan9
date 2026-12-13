@@ -808,5 +808,47 @@ for(const width of [300,344,360,400,600]){
         inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
         subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
 
+    def test_ggb0861_named_minor_arc_and_sector(self):
+        import math, re, shutil, subprocess
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+        from geometry_geogebra_v60 import measurement_layout_geometry, construction_options
+        p="Cho đường tròn (K; 9 cm). Lấy hai điểm A và B thuộc đường tròn (K) sao cho góc AKB bằng 100°. a) Tính độ dài cung nhỏ AB. b) Tính diện tích hình quạt tròn KAB."
+        q="Cho đường tròn (I; 6 cm). Cung nhỏ CD có số đo 135°. a) Tính độ dài cung nhỏ CD. b) Tính diện tích hình quạt tròn ICD."
+        for problem,o,a,b,R,deg in [(p,"K","A","B",9,100),(q,"I","C","D",6,135)]:
+            self.assertFalse(construction_options(problem))
+            spec=verified_local_geometry(problem)
+            self.assertFalse(spec["review_required"])
+            self.assertEqual(set(spec["points"]),{o,a,b})
+            A,B=spec["points"][a],spec["points"][b]
+            self.assertAlmostEqual(math.hypot(*A),R)
+            self.assertAlmostEqual(math.hypot(*B),R)
+            self.assertAlmostEqual(sum(x*y for x,y in zip(A,B))/R**2,math.cos(math.radians(deg)))
+            self.assertEqual(spec["central_angles"],[(a,o,b,deg)])
+            self.assertEqual(spec["sector_highlights"],[(a,o,b,deg)])
+            geo=measurement_layout_geometry(spec)
+            self.assertEqual(len(geo["angle_markers"]),1)
+            self.assertEqual(len(geo["sector_polygons"]),1)
+            self.assertEqual(len(geo["arc_highlights"]),1)
+            for i in range(2):
+                self.assertAlmostEqual(geo["arc_highlights"][0][0][i],A[i])
+                self.assertAlmostEqual(geo["arc_highlights"][0][-1][i],B[i])
+            self.assertEqual({m["text"] for m in geo["measurements"]},{f"R = {R} cm",f"{deg}°"})
+            self.assertTrue(geo["measurements"][0]["attachment"])
+            html=render_geogebra(spec)
+            self.assertIn("layoutData.sector_polygons",html)
+            self.assertIn("layoutData.angle_markers",html)
+            node=shutil.which("node")
+            if node:
+                inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+                subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+        for bad in [p.replace("100°","200°"),p.replace("100°","180°"),
+                    p.replace("góc AKB","góc AHB"),
+                    p.replace("cung nhỏ AB","cung lớn AB"),
+                    p.replace("KAB.","KAC."),p.replace("KAB.","AKB."),
+                    p.replace("a) Tính","Vẽ thêm dây BC. a) Tính"),
+                    p.replace("góc AKB bằng 100°","góc AKB bằng 100° và AB = 5 cm")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
+
 if __name__=="__main__":
     unittest.main()
