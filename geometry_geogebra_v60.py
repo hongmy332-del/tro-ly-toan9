@@ -355,22 +355,112 @@ def given_summary(spec):
     return f"R = {R} cm · r = {r} cm · OO′ = {fmt(spec['d'])} cm"
 
 
+def measurement_layout_geometry(spec):
+    """Validated geometry primitives for screen-space measurement labels."""
+    k=spec["kind"]
+    R=float(spec["R"])
+    pts={"O":(0.,0.)}
+    circles=[((0.,0.),R)]
+    if k=="structured":
+        pts={p:tuple(v) for p,v in spec["points"].items()}
+        circles=[(pts[spec["center"]],R)]
+    elif k in ("double_tangent","double_tangent_param"):
+        if k=="double_tangent":
+            n={"o":"O","m":"M","a":"A","b":"B","h":"H","c":"C"}
+            x,y=2.,2*math.sqrt(3)
+        else:
+            n,x,y=_parametric_points(spec)
+        pts={n["o"]:(0.,0.),n["m"]:(float(spec["d"]),0.),n["a"]:(x,y),n["b"]:(x,-y),n["h"]:(x,0.)}
+        if spec["diameter"]:
+            pts[n["c"]]=(-x,-y)
+    elif k=="tangent":
+        d=float(spec["d"])
+        pts.update(A=(d,0.),B=(R*R/d,R*math.sqrt(1-(R/d)**2)))
+    elif k=="sector":
+        t=math.radians(float(spec["angle"]))
+        pts.update(A=(R,0.),B=(R*math.cos(t),R*math.sin(t)))
+    elif k=="two_circles":
+        pts["P"]=(float(spec["d"]),0.)
+        circles.append((pts["P"],float(spec["r"])))
+    elif k=="annulus":
+        circles.append(((0.,0.),float(spec["r"])))
+    lines=[]
+    for (x,y),r in circles:
+        # Polyline approximates the circumference for collision detection.
+        poly=[(x+r*math.cos(i*math.tau/128),y+r*math.sin(i*math.tau/128)) for i in range(129)]
+        lines.extend(zip(poly,poly[1:]))
+    if k=="sector":
+        t=math.radians(float(spec["angle"]))
+        poly=[(.22*R*math.cos(i*t/64),.22*R*math.sin(i*t/64)) for i in range(65)]
+        lines.extend(zip(poly,poly[1:]))
+    annotations=given_annotations(spec)
+    nums=r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+    endpoint=r"(?:[A-Z]|\("+nums+r","+nums+r"\))"
+    def point(token):
+        if token in pts:
+            return pts[token]
+        return tuple(float(v) for v in token[1:-1].split(","))
+    for cmd in commands(spec)+annotations:
+        m=re.fullmatch(r"[a-z]\w*=Segment\(("+endpoint+r"),("+endpoint+r")\)",cmd)
+        if m:
+            lines.append((point(m[1]),point(m[2])))
+    names=[]
+    if k=="structured":
+        names=spec.get("annotation_names",[])
+    elif k=="two_circles":
+        names=[f"R = {R:g} cm",f"r = {float(spec['r']):g} cm",f"OO′ = {float(spec['d']):g} cm"]
+    elif k=="annulus":
+        names=[f"R = {R:g} cm",f"r = {float(spec['r']):g} cm"]
+    elif k=="sector":
+        names=[f"R = {R:g} cm",f"Cung AB = {float(spec['angle']):g}°"]
+    elif k=="double_tangent_param":
+        names=["R" if spec["symbolic"] else f"R = {R:g} cm",f"{n['o']}{n['m']} = {float(spec['d']):g} cm"]
+    measurements=[]
+    for cmd in annotations:
+        m=re.fullmatch(r't\d+=Text\("([^"]+)",\(('+nums+r'),('+nums+r')\)\)',cmd)
+        if m:
+            i=len(measurements)
+            measurements.append({"text":m[1],"anchor":[float(m[2]),float(m[3])],
+                "description":names[i] if i<len(names) else m[1]})
+    return {"points":list(pts.values()),"lines":lines,"measurements":measurements}
+
+
 def render_geogebra(spec):
     cmds = commands(spec)
     # No student text, code or identifiers enter the iframe.
     payload = json.dumps(cmds, ensure_ascii=True)
     bounds = json.dumps(drawing_bounds(spec), allow_nan=False)
-    annotations = json.dumps(given_annotations(spec), ensure_ascii=True)
-    summary = json.dumps(given_summary(spec), ensure_ascii=True)
+    annotations = json.dumps([cmd for cmd in given_annotations(spec) if "=Text(" not in cmd], ensure_ascii=True)
+    layout_data = json.dumps(measurement_layout_geometry(spec), ensure_ascii=True, allow_nan=False)
+    from pathlib import Path
+    layout_js = Path(__file__).with_name("geometry_label_layout_v61.js").read_text(encoding="utf-8")
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;font:13px system-ui,sans-serif}#status{padding:5px 0;min-height:24px}#ggb{width:100%;overflow:hidden}#fit{margin:4px 0}</style>
-<div id="status" role="status">Đang tải GeoGebra…</div><div id="givens" style="font-weight:600;color:#173a59;padding:0 0 5px"></div><div id="ggb"></div>
+<style>body{margin:0;font:13px system-ui,sans-serif}#status:not([hidden]){padding:5px 0}#stage{position:relative;display:inline-block;max-width:100%;vertical-align:top}#ggb{overflow:hidden;pointer-events:none}#measurements{position:absolute;inset:0;pointer-events:none;overflow:hidden} .measurement{position:absolute;white-space:nowrap;font:14px Arial,sans-serif;color:#143452;line-height:18px}#givens{color:#173a59;padding:4px 0;line-height:1.35}#fit{margin:4px 0}</style>
+<div id="status" role="status">Đang tải GeoGebra…</div><div id="stage"><div id="ggb"></div><div id="measurements" aria-label="Số đo trên hình"></div></div><div id="givens" hidden></div>
 <button id="fit" type="button" disabled>Đưa hình về đúng tỉ lệ</button>
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 <script>
 const status=document.getElementById('status'), fit=document.getElementById('fit');
-const cmds=PAYLOAD, bounds=BOUNDS, labels=ANNOTATIONS, kind=KIND;
-document.getElementById("givens").textContent=GIVENS;
+const cmds=PAYLOAD, bounds=BOUNDS, labels=ANNOTATIONS, kind=KIND, layoutData=LAYOUTDATA;
+LAYOUTSCRIPT
+const overlay=document.getElementById("measurements"), overflow=document.getElementById("givens");
+function placeMeasurements(view){
+ overlay.replaceChildren(); overflow.replaceChildren(); overflow.hidden=true;
+ const {w,h,cx,cy,unitsPerPixel}=view;
+ const project=([x,y])=>[w/2+(x-cx)/unitsPerPixel,h/2-(y-cy)/unitsPerPixel];
+ const obstacles={points:layoutData.points.map(project),lines:layoutData.lines.map(line=>line.map(project))};
+ const elements=layoutData.measurements.map(item=>{
+   const span=document.createElement("span");span.className="measurement";span.textContent=item.text;
+   span.style.visibility="hidden";overlay.appendChild(span);return span;
+ });
+ const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+ const positions=layoutMeasurementLabels(items,obstacles,w,h);
+ const missing=[];
+ positions.forEach((p,i)=>{const el=elements[i];if(!p){el.remove();missing.push(layoutData.measurements[i].description);return;}
+   el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
+ });
+ if(missing.length){overflow.textContent=missing.join(" · ");overflow.hidden=false;}
+}
 const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
 function viewport(api){
  const raw=api.getViewProperties(1);
@@ -387,13 +477,14 @@ function fitDrawing(api){
  const actual=viewport(api);
  const sx=Number(actual.invXscale), sy=Number(actual.invYscale);
  if(!(sx>0&&sy>0&&Math.abs(sx/sy-1)<0.02)) throw Error('unequal axes');
+ return {w,h,cx,cy,unitsPerPixel};
 }
 try {
 const params={appName:'classic',perspective:'G',
 width:Math.max(220,Math.min(650,document.documentElement.clientWidth-4)),height:300,
 showToolBar:false,showAlgebraInput:false,showMenuBar:false,allowStyleBar:false,
 showFullscreenButton:false,showStartTooltip:false,enableRightClick:false,
-enableShiftDragZoom:true,language:'vi',
+enableShiftDragZoom:false,language:'vi',
 appletOnLoad:function(api){
  try{
  for(const cmd of cmds){if(!api.evalCommand(cmd)) throw Error('construction');}
@@ -431,12 +522,14 @@ appletOnLoad:function(api){
  }
  function tryFit(attempt){
    try{
-    fitDrawing(api);
+    const view=fitDrawing(api);
+    placeMeasurements(view);
     clearTimeout(timer);fit.disabled=false;
-    status.textContent=annotationsOK?(kind==='double_tangent'?'Hình chung theo giả thiết ký hiệu; kích thước minh họa, không thay cho chứng minh.':'Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.'):'Hình đã dựng; một số nhãn chưa hiển thị. Xem dữ kiện phía trên.';
+    status.hidden=annotationsOK;
+    status.textContent=annotationsOK?"":"Một số nét hỗ trợ chưa hiển thị."
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
-    else{clearTimeout(timer);status.textContent='Chưa xác minh được tỉ lệ hình. Không dùng hình này để suy luận.';fit.disabled=false;}
+    else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();status.textContent='Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Không dùng hình này để suy luận.';fit.disabled=false;}
    }
  }
  fit.onclick=()=>tryFit(0);
@@ -445,7 +538,7 @@ appletOnLoad:function(api){
 }};
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
-</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("GIVENS",summary).replace("KIND",json.dumps(spec["kind"]))
+</script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("KIND",json.dumps(spec["kind"])).replace("LAYOUTDATA",layout_data).replace("LAYOUTSCRIPT",layout_js)
 
 def render_manual_geogebra():
     """Blank independent canvas; drawings are not yet sent to the tutor."""
