@@ -271,5 +271,40 @@ class TestV60(unittest.TestCase):
         self.assertIn('st.session_state[plan_key] = analyze_problem(',source)
         self.assertIn('ggb_options["Hình theo giả thiết đã đối chiếu (AI thử nghiệm)"] = proposed',source)
 
+    def test_ggb0831_chord_length_later_subpart(self):
+        import math
+        from geometry_plan_v61 import compile_plan, GeometryPlanError
+        from geometry_geogebra_v60 import given_annotations
+        p="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        ops=[
+            dict(op="circle",center="O",radius_cm=6,evidence="Cho đường tròn (O; 6 cm)"),
+            dict(op="diameter",a="A",b="B",center="O",evidence="đường kính AB"),
+            dict(op="chord_length",a="B",b="C",center="O",length_cm=8,evidence="BC = 8 cm"),
+            dict(op="midpoint",point="H",a="A",b="C",evidence="Gọi H là trung điểm của dây AC"),
+            dict(op="segment",a="O",b="H",evidence="Nối AC, BC và OH"),
+        ]
+        plan={"status":"ok","ops":ops}
+        spec=compile_plan(p,plan)
+        a,b,c,h=(spec["points"][name] for name in "ABCH")
+        self.assertAlmostEqual(math.dist(b,c),8)
+        self.assertAlmostEqual(math.hypot(*c),6)
+        self.assertAlmostEqual(math.hypot(*h),4)
+        self.assertAlmostEqual(math.dist(a,b),12)
+        self.assertTrue(any('Text("8 cm"' in cmd for cmd in given_annotations(spec)))
+        self.assertFalse(any('Text("4 cm"' in cmd for cmd in given_annotations(spec)))
+        self.assertIn("8 cm",render_geogebra(spec))
+        free=dict(op="on_circle",point="C",center="O",evidence="Lấy điểm C thuộc đường tròn (O)")
+        with self.assertRaises(GeometryPlanError) as ctx:
+            compile_plan(p,{"status":"ok","ops":[*ops[:2],free,*ops[3:]]})
+        self.assertEqual(ctx.exception.code,"missing_measure")
+        with self.assertRaises(GeometryPlanError) as ctx:
+            compile_plan(p.replace("8 cm","13 cm"),{"status":"ok","ops":[*ops[:2],{**ops[2],"length_cm":13,"evidence":"BC = 13 cm"},*ops[3:]]})
+        self.assertEqual(ctx.exception.code,"inconsistent_measure")
+        with self.assertRaises(GeometryPlanError):
+            compile_plan(p,{"status":"ok","ops":[*ops[:2],{**ops[2],"a":"A"},*ops[3:]]})
+        with self.assertRaises(GeometryPlanError) as ctx:
+            compile_plan(p,{"status":"unsupported","ops":[]})
+        self.assertEqual(ctx.exception.code,"unsupported")
+
 if __name__=="__main__":
     unittest.main()
