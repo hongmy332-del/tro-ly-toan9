@@ -306,5 +306,27 @@ class TestV60(unittest.TestCase):
             compile_plan(p,{"status":"unsupported","ops":[]})
         self.assertEqual(ctx.exception.code,"unsupported")
 
+    def test_ggb0832_separate_goals_and_explicit_relations(self):
+        import math
+        from geometry_plan_v61 import split_geometry_clauses, explicit_circle_plan, compile_plan, GeometryPlanError
+        p="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        givens,goals=split_geometry_clauses(p)
+        self.assertEqual(len(goals),3)
+        self.assertIn("BC = 8 cm.",givens)
+        self.assertTrue(all("Chứng minh" not in g for g in givens))
+        plan=explicit_circle_plan(p)
+        self.assertIn("chord_length",[item["op"] for item in plan["ops"]])
+        self.assertNotIn("on_circle",[item["op"] for item in plan["ops"]])
+        spec=compile_plan(p,plan)
+        self.assertAlmostEqual(math.dist(spec["points"]["B"],spec["points"]["C"]),8)
+        self.assertAlmostEqual(math.dist(spec["points"]["O"],spec["points"]["H"]),4)
+        q="Cho đường tròn (K; 5 cm) có đường kính MN. Lấy điểm P thuộc đường tròn (K), khác M và N. Gọi I là trung điểm của dây MP. Nối MP, NP và KI. a) Chứng minh KI song song với NP. b) Tính độ dài KI, biết NP = 6 cm."
+        other=compile_plan(q,explicit_circle_plan(q))
+        self.assertAlmostEqual(math.dist(other["points"]["N"],other["points"]["P"]),6)
+        self.assertAlmostEqual(math.dist(other["points"]["K"],other["points"]["I"]),3)
+        for bad in [p.replace("8 cm","13 cm"),p.replace("Nối AC, BC và OH.","Nối AC, BC và OH. Vẽ tiếp tuyến tại C."),p.replace("BC = 8 cm","OH = 8 cm"),p.replace("Chứng minh OH song song với BC","Cho OH song song với BC")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                compile_plan(bad,explicit_circle_plan(bad))
+
 if __name__=="__main__":
     unittest.main()
