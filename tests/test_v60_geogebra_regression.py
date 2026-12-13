@@ -850,5 +850,51 @@ for(const width of [300,344,360,400,600]){
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0862_explicit_major_arc_and_sector(self):
+        import math, re, shutil, subprocess
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+        from geometry_geogebra_v60 import measurement_layout_geometry, construction_options
+        p="Cho đường tròn (H; 8 cm). Cung lớn MN có số đo 240°. a) Tính độ dài cung lớn MN. b) Tính diện tích hình quạt tròn ứng với cung lớn MN."
+        q="Cho đường tròn (K; 5 cm). Cung lớn AB có số đo 270°. a) Tính độ dài cung lớn AB. b) Tính diện tích hình quạt tròn ứng với cung lớn AB."
+        for problem,o,a,b,R,deg in [(p,"H","M","N",8,240),(q,"K","A","B",5,270)]:
+            self.assertFalse(construction_options(problem))
+            spec=verified_local_geometry(problem)
+            self.assertFalse(spec["review_required"])
+            self.assertEqual(spec["central_angles"],[])
+            self.assertEqual(spec["major_arcs"],[(a,o,b,deg)])
+            self.assertEqual(spec["sector_highlights"],[(a,o,b,deg)])
+            A,B=spec["points"][a],spec["points"][b]
+            self.assertAlmostEqual(math.hypot(*A),R)
+            self.assertAlmostEqual(math.hypot(*B),R)
+            self.assertAlmostEqual(sum(x*y for x,y in zip(A,B))/R**2,math.cos(math.radians(deg)))
+            geo=measurement_layout_geometry(spec)
+            self.assertEqual(geo["angle_markers"],[])
+            self.assertEqual(len(geo["arc_highlights"]),1)
+            arc=geo["arc_highlights"][0]
+            self.assertEqual(len(arc),129)
+            self.assertEqual(len(geo["sector_polygons"]),1)
+            for i in range(2):
+                self.assertAlmostEqual(arc[0][i],A[i])
+                self.assertAlmostEqual(arc[-1][i],B[i])
+            self.assertAlmostEqual(sum(math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]) for u,v in zip(arc,arc[1:])),math.radians(deg))
+            poly=geo["sector_polygons"][0]
+            area=abs(sum(u[0]*v[1]-u[1]*v[0] for u,v in zip(poly,poly[1:]+poly[:1])))/2
+            self.assertAlmostEqual(area/(math.pi*R*R),deg/360,delta=.0002)
+            self.assertEqual({m["text"] for m in geo["measurements"]},{f"R = {R} cm",f"{deg}°"})
+            self.assertIn(f"Cung lớn {a}{b} = {deg}°",[m["description"] for m in geo["measurements"]])
+            html=render_geogebra(spec)
+            self.assertIn("layoutData.sector_polygons",html)
+            node=shutil.which("node")
+            if node:
+                inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+                subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+        for bad in [p.replace("240°","180°"),p.replace("240°","360°"),p.replace("240°","120°"),
+                    p.replace("Cung lớn MN có số đo","Góc ở tâm MHN bằng"),
+                    p.replace("cung lớn MN.","cung lớn MP."),
+                    p.replace("hình quạt tròn ứng với cung lớn MN","hình quạt tròn HMN"),
+                    p.replace("a) Tính","Vẽ thêm dây MP. a) Tính")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
+
 if __name__=="__main__":
     unittest.main()
