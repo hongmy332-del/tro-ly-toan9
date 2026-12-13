@@ -468,7 +468,7 @@ assert.deepEqual(layoutMeasurementLabels([{anchor:[10,10],w:80,h:20}],{points:[]
         self.assertIn("H=(0,3)",cmds)
         self.assertIn("A=(-4,3)",cmds)
         self.assertIn("B=(4,3)",cmds)
-        self.assertEqual([c for c in cmds if "=Segment(" in c],["s1=Segment(A,B)","s2=Segment(O,H)"])
+        self.assertEqual([c for c in cmds if "=Segment(" in c],["s1=Segment(A,B)","s2=Segment(O,H)","s3=Segment(O,A)"])
         # Scientific notation must not enter any numeric point expression,
         # even for a residual from a different trigonometric construction.
         tiny={**spec,"points":{**spec["points"],"H":(1.836970198721e-16,3.)}}
@@ -494,6 +494,68 @@ assert.deepEqual(layoutMeasurementLabels([{anchor:[10,10],w:80,h:20}],{points:[]
         if node:
             inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
             subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
+    def test_ggb0843_segment_attached_labels(self):
+        import json, math, shutil, subprocess
+        from pathlib import Path
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        p="Cho đường tròn (O; 5 cm). Vẽ dây AB. Kẻ OH vuông góc với AB tại H, biết OH = 3 cm. a) Chứng minh HA = HB. b) Tính AB."
+        q="Cho đường tròn (K; 13 cm). Vẽ dây CD. Biết CD = 10 cm. Kẻ KI vuông góc với CD tại I. Tính KI."
+        geometries=[]
+        for problem,center,end,foot in [(p,"O","A","H"),(q,"K","C","I")]:
+            spec=verified_local_geometry(problem)
+            pts=spec["points"]
+            self.assertIn((center,end),spec["segments"])
+            self.assertAlmostEqual(math.dist(pts[center],pts[end]),spec["R"])
+            geo=measurement_layout_geometry(spec)
+            self.assertEqual(geo["measurements"][0]["attachment"],[pts[center],pts[end]])
+            self.assertEqual(len(geo["right_markers"]),1)
+            self.assertTrue(all(m["attachment"] for m in geo["measurements"]))
+            self.assertIn("item.attachment.map(project)",render_geogebra(spec))
+            geometries.append(geo)
+        self.assertEqual(geometries[0]["measurements"][1]["attachment"],[(0.,0.),(0.,3.)])
+        node=shutil.which("node")
+        if not node:
+            self.skipTest("Node.js not available")
+        js=r"""
+const assert=require('node:assert/strict');
+const {layoutMeasurementLabels}=require(process.argv[1]);
+const geometries=JSON.parse(require('fs').readFileSync(0,'utf8'));
+for(const geo of geometries){
+ for(const width of [220,360,600]){
+  const height=300;
+  const R=Math.max(...geo.points.map(p=>Math.hypot(...p)));
+  const scale=Math.max(2*R/width,2*R/height)*1.28;
+  const project=([x,y])=>[width/2+x/scale,height/2-y/scale];
+  const obstacles={points:geo.points.map(project),lines:geo.lines.map(l=>l.map(project))};
+  const items=geo.measurements.map(m=>({anchor:project(m.anchor),attachment:m.attachment.map(project),w:m.text.length*7.5+2,h:20}));
+  const placed=layoutMeasurementLabels(items,obstacles,width,height);
+  if(geo===geometries[0]&&width>=360)assert.ok(placed.every(Boolean),'ordinary 3-4-5 chord must display both labels');
+  for(let i=0;i<placed.length;i++){
+   const r=placed[i];
+   if(!r)continue;
+   const [a,b]=items[i].attachment,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);
+   const nx=-dy/L,ny=dx/L,cx=r.x+r.w/2,cy=r.y+r.h/2;
+   const gap=Math.abs((cx-a[0])*nx+(cy-a[1])*ny)-Math.abs(nx)*r.w/2-Math.abs(ny)*r.h/2;
+   assert.ok(gap>=5.99&&gap<=18.01,'label detached from segment');
+   const t=((cx-a[0])*dx+(cy-a[1])*dy)/(L*L);
+   assert.ok(t>=.179&&t<=.821);
+   for(const [x,y] of obstacles.points){
+    assert.ok(r.x+r.w+3<=x-10||r.x-3>=x+28||r.y+r.h+3<=y-24||r.y-3>=y+10);
+   }
+   for(const [u,v] of obstacles.lines){
+    for(let j=0;j<=80;j++){
+     const x=u[0]+(v[0]-u[0])*j/80,y=u[1]+(v[1]-u[1])*j/80;
+     assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
+    }
+   }
+  }
+ }
+}
+"""
+        path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
+        subprocess.run([node,"-e",js,str(path)],input=json.dumps(geometries),text=True,check=True,capture_output=True)
 
 if __name__=="__main__":
     unittest.main()
