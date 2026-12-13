@@ -47,9 +47,14 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
         const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
         const support=Math.abs(nx)*item.w/2+Math.abs(ny)*item.h/2;
         const preferred=((ax-a[0])*nx+(ay-a[1])*ny)>=0?1:-1;
-        for(const t of [.5,.42,.58,.34,.66,.26,.74,.18,.82]){
+        const fractions=item.compact
+          ? [.5,...Array.from({length:19},(_,i)=>(i+3)/25)]
+          : [.5,.42,.58,.34,.66,.26,.74,.18,.82];
+        for(const t of fractions){
           for(const side of [preferred,-preferred]){
-            for(const gap of (Array.isArray(obstacles.nameBoxes)?[6,8,9,10,12,13,14,15,16,18]:[6,9,12,15,18])){
+            const gaps=item.compact?[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]
+              :(Array.isArray(obstacles.nameBoxes)?[6,8,9,10,12,13,14,15,16,18]:[6,9,12,15,18]);
+            for(const gap of gaps){
               const d=side*(support+gap);
               const cx=a[0]+t*dx+d*nx,cy=a[1]+t*dy+d*ny;
               const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
@@ -127,4 +132,17 @@ function layoutPointNames(items, obstacles, width, height) {
   }
   return results;
 }
-if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames};}
+// Retry with measured compact font only when ordinary placement fails.
+// Try constrained labels first without sacrificing the collision checks.
+function layoutCompactMeasurements(items, compactItems, obstacles, width, height){
+  const normal=layoutMeasurementLabels(items,obstacles,width,height);
+  if(normal.every(Boolean))return {positions:normal,compact:false};
+  const order=items.map((_,i)=>i).sort((a,b)=>Number(!!normal[a])-Number(!!normal[b])||a-b);
+  const retry=layoutMeasurementLabels(order.map(i=>({...compactItems[i],compact:true})),obstacles,width,height);
+  const positions=Array(items.length).fill(null);
+  order.forEach((i,j)=>{positions[i]=retry[j];});
+  if(positions.filter(Boolean).length>normal.filter(Boolean).length)
+    return {positions,compact:true};
+  return {positions:normal,compact:false};
+}
+if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements};}
