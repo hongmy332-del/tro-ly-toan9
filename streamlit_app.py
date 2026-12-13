@@ -1126,7 +1126,11 @@ def circle_topic_tutor():
                             st.warning("Không thể xử lý yêu cầu dựng hình lúc này. Không dùng hình suy đoán.")
                     proposed = st.session_state.get(plan_key)
                     if proposed:
-                        st.markdown("**Giả thiết Gemini nhận diện — cần đối chiếu với đề:**")
+                        analysis_source = proposed.get("analysis_source", "Gemini")
+                        st.markdown("**Giả thiết đã nhận diện — cần đối chiếu với đề:**")
+                        st.caption("Nguồn phân tích hình học: " + analysis_source)
+                        if analysis_source != "Gemini":
+                            st.info("Gemini chưa tạo được kế hoạch hợp lệ; bộ quy tắc đã đọc được các giả thiết thuộc phạm vi hỗ trợ. Em vẫn cần đối chiếu đầy đủ trước khi dựng hình.")
                         for item in proposed["evidence"]:
                             st.write(item["relation"])
                             st.caption("Căn cứ: " + item["evidence"])
