@@ -1089,60 +1089,66 @@ def circle_topic_tutor():
         # V6 research: opt-in external renderer; legacy drawing remains available.
         from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
         ggb_options = construction_options(ss.get("problem", ""), diagram)
-        with st.expander("📐 GeoGebra – hình học thử nghiệm"):
-            st.caption("Công cụ bên thứ ba; chỉ dựng theo giả thiết đã nhận diện. Hình có dữ kiện ký hiệu dùng kích thước minh họa, không thay cho chứng minh.")
-            ggb_enabled = st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}")
+        with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
+            ggb_enabled = st.checkbox(
+                "Bật GeoGebra (tải từ geogebra.org)",
+                value=bool(st.session_state.get("v61_ggb_opt_in", False)),
+                key=f"v60_ggb_{ss['id']}")
+            # Remember only the user's explicit choice during this browser session.
+            st.session_state["v61_ggb_opt_in"] = bool(ggb_enabled)
             if ggb_enabled:
-                st.caption("Chỉ hiển thị GeoGebra. Bỏ chọn ô trên để trở về hình vẽ dự phòng.")
                 manual = "Em tự dựng hình (GeoGebra)"
-                # GGB08.3: deterministic constructions have priority. The
-                # experimental fallback sends only the problem, with consent.
+                from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
+                import hashlib
+                problem_text = ss.get("problem", "")
+                digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
+                plan_key = f"ggb083_plan_{ss['id']}_{digest}"
+                auto_name = "Hình theo giả thiết"
+                if not ggb_options:
+                    try:
+                        local_spec = verified_local_geometry(problem_text)
+                        ggb_options[auto_name] = local_spec
+                    except GeometryPlanError:
+                        pass
+                # The local complete grammar requires no AI request or checkbox.
+                # Unrecognized problems retain an explicit AI request and review.
                 if not ggb_options and ss.get("use_ai") and ai_is_enabled():
-                    import hashlib
-                    from geometry_plan_v61 import analyze_problem, GeometryPlanError
-                    problem_text = ss.get("problem", "")
-                    digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
-                    plan_key = f"ggb083_plan_{ss['id']}_{digest}"
-                    st.caption("Gemini có thể phân tích đề chưa có mẫu. Hãy đối chiếu giả thiết trước khi dùng hình.")
-                    if st.button("🤖 Phân tích giả thiết và dựng hình bằng AI", key=f"{plan_key}_run"):
-                        st.session_state.pop(plan_key, None)
-                        st.session_state.pop(f"{plan_key}_agree", None)
-                        try:
-                            with st.spinner("Đang phân tích giả thiết hình học…"):
-                                st.session_state[plan_key] = analyze_problem(
-                                    problem_text, secret_value("GEMINI_API_KEY"),
-                                    secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
-                        except GeometryPlanError as exc:
-                            reasons = {
-                                "unsupported": "Đề có quan hệ hình học chưa được hỗ trợ.",
-                                "missing_measure": "Bộ phân tích chưa nhận đủ số đo đoạn thẳng đã cho.",
-                                "inconsistent_measure": "Các số đo hoặc vị trí trong kế hoạch dựng hình chưa tương thích.",
-                                "invalid_plan": "Kế hoạch dựng hình AI chưa qua kiểm tra dữ kiện hoặc thứ tự phép dựng.",
-                                "invalid_json": "Gemini chưa trả về dữ liệu hình học đúng định dạng.",
-                                "gemini_request": "Chưa nhận được phản hồi Gemini; hãy kiểm tra kết nối AI."
-                            }
-                            st.warning(reasons.get(exc.code, reasons["invalid_plan"]) + " Không dùng hình suy đoán.")
-                        except Exception:
-                            st.warning("Không thể xử lý yêu cầu dựng hình lúc này. Không dùng hình suy đoán.")
+                    proposed = st.session_state.get(plan_key)
+                    if not proposed:
+                        if st.button("🤖 Thử dựng hình bằng AI", key=f"{plan_key}_run"):
+                            st.session_state.pop(f"{plan_key}_agree", None)
+                            try:
+                                with st.spinner("Đang phân tích hình học…"):
+                                    st.session_state[plan_key] = analyze_problem(
+                                        problem_text, secret_value("GEMINI_API_KEY"),
+                                        secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
+                            except GeometryPlanError as exc:
+                                reasons = {
+                                    "unsupported": "Đề có quan hệ hình học chưa được hỗ trợ.",
+                                    "missing_measure": "Chưa nhận đủ số đo đã cho.",
+                                    "inconsistent_measure": "Dữ kiện dựng hình chưa tương thích.",
+                                    "invalid_plan": "Kế hoạch AI chưa qua kiểm tra.",
+                                    "invalid_json": "Gemini chưa trả dữ liệu đúng định dạng.",
+                                    "gemini_request": "Chưa nhận được phản hồi Gemini."
+                                }
+                                st.warning(reasons.get(exc.code, reasons["invalid_plan"]))
+                            except Exception:
+                                st.warning("Chưa xử lý được yêu cầu dựng hình.")
                     proposed = st.session_state.get(plan_key)
                     if proposed:
-                        analysis_source = proposed.get("analysis_source", "Gemini")
-                        st.markdown("**Giả thiết đã nhận diện — cần đối chiếu với đề:**")
-                        st.caption("Nguồn phân tích hình học: " + analysis_source)
-                        if analysis_source != "Gemini":
-                            st.info("Gemini chưa tạo được kế hoạch hợp lệ; bộ quy tắc đã đọc được các giả thiết thuộc phạm vi hỗ trợ. Em vẫn cần đối chiếu đầy đủ trước khi dựng hình.")
-                        for item in proposed["evidence"]:
-                            st.write(item["relation"])
-                            st.caption("Căn cứ: " + item["evidence"])
-                        verified = st.checkbox(
-                            "Các giả thiết và số đo trên đã đúng, đầy đủ theo đề; không có kết luận cần chứng minh.",
-                            key=f"{plan_key}_agree")
-                        if verified:
-                            ggb_options["Hình theo giả thiết đã đối chiếu (AI thử nghiệm)"] = proposed
-                            if st.session_state.get(f"v60_ggb_choice_{ss['id']}") == manual:
-                                st.session_state.pop(f"v60_ggb_choice_{ss['id']}", None)
+                        if proposed.get("review_required", True):
+                            st.caption("AI đã đề xuất hình; cần đối chiếu trước khi sử dụng.")
+                            for item in proposed["evidence"]:
+                                st.write(item["relation"])
+                            verified = st.checkbox(
+                                "Giả thiết và số đo đúng, đầy đủ theo đề.",
+                                key=f"{plan_key}_agree")
+                            if verified:
+                                ggb_options[auto_name] = proposed
+                        else:
+                            ggb_options[auto_name] = proposed
                 if not ggb_options:
-                    st.info("Chưa nhận diện đủ giả thiết để dựng tự động. Em có thể tự dựng hình.")
+                    st.info("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.")
                 choice_key = f"v60_ggb_choice_{ss['id']}"
                 focus = ss.pop("v60_pending_geometry_part", None)
                 if focus in ("a","b"):
@@ -1150,20 +1156,29 @@ def circle_topic_tutor():
                     target = next((name for name, spec in ggb_options.items() if spec["kind"] == kind), None)
                     if target and st.session_state.get(choice_key) != manual:
                         st.session_state[choice_key] = target
-                if st.session_state.get(choice_key) not in [*ggb_options, manual]:
-                    st.session_state.pop(choice_key, None)
-                ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=choice_key)
-                active_part = (ss.get("learner_model") or {}).get("v60_active_part")
-                if active_part in ("a","b"):
-                    st.caption(f"Gia sư đang hỗ trợ câu {active_part}. Em vẫn có thể tự chọn hình.")
+                if len(ggb_options) == 1:
+                    only_name = next(iter(ggb_options))
+                    # Keep manual drawing available without requiring a selection.
+                    manual_requested = st.checkbox("Tự dựng hình", key=f"{plan_key}_manual")
+                    ggb_choice = manual if manual_requested else only_name
+                elif ggb_options:
+                    if st.session_state.get(choice_key) not in [*ggb_options, manual]:
+                        st.session_state.pop(choice_key, None)
+                    ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=choice_key)
+                else:
+                    ggb_choice = manual
                 if ggb_choice == manual:
-                    st.caption("Hình tự dựng chưa đồng bộ với gia sư; có thể gửi ảnh đã che thông tin để đối chiếu.")
+                    st.caption("Hình tự dựng chưa được kiểm chứng.")
                     components.html(render_manual_geogebra(), height=440, scrolling=True)
                 else:
                     spec = ggb_options[ggb_choice]
-                    if spec["kind"] in ("double_tangent", "double_tangent_param"):
-                        st.caption("Hình chung dùng cho các câu " + ", ".join(spec["parts"]) + ". Các điểm giữ nguyên vị trí; chưa đánh dấu kết luận cần chứng minh.")
-                    components.html(render_geogebra(spec), height=450 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
+                    components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
+                    if spec["kind"] == "structured":
+                        if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
+                            st.caption("Nguồn: " + spec.get("analysis_source", "Quy tắc hình học"))
+                            for item in spec.get("evidence", []):
+                                st.write(item["relation"])
+                                st.caption("Căn cứ: " + item["evidence"])
         
         if diagram:
             if not ggb_enabled:
