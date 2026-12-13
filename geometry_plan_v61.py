@@ -83,7 +83,7 @@ def compile_plan(problem, plan):
     ops=plan["ops"]
     if not isinstance(ops,list) or not 2<=len(ops)<=24:
         _fail()
-    points={}; segments=[]; right_angles=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
+    points={}; segments=[]; right_angles=[]; equal_segments=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
     center=None; R=None; radius_given=None; illustrative=False
     on_circle=set(); outside=set(); measured_segments={}
     def add(p,xy):
@@ -166,14 +166,22 @@ def compile_plan(problem, plan):
                 if a not in points and b in points:
                     a,b=b,a
                 if a not in points:
-                    radial(a,free_angle());illustrative=True
+                    # For a free chord choose a horizontal representative:
+                    # its perpendicular and midpoint are easier to read.
+                    # Existing geometry is never rotated or moved.
+                    if len(points)==1 and b not in points:
+                        t=math.pi/2+math.asin(min(1.,length/(2*R)))
+                        radial(a,t)
+                    else:
+                        radial(a,free_angle())
+                    illustrative=True
                 if a not in on_circle:
                     _fail("invalid_plan")
                 x,y=get(a)
                 if b not in points:
                     theta=2*math.asin(min(1.,length/(2*R)))
                     t=math.atan2(y,x)
-                    candidates=[(R*math.cos(t+sign*theta),R*math.sin(t+sign*theta)) for sign in (1,-1)]
+                    candidates=[(R*math.cos(t+sign*theta),R*math.sin(t+sign*theta)) for sign in (-1,1)] if len(points)==2 else [(R*math.cos(t+sign*theta),R*math.sin(t+sign*theta)) for sign in (1,-1)]
                     viable=[q for q in candidates if all(math.dist(q,v)>R*1e-7 for v in points.values())]
                     if not viable: _fail("inconsistent_measure")
                     # Choose a valid representative without moving existing points.
@@ -236,9 +244,13 @@ def compile_plan(problem, plan):
                 # Only mark a right angle explicitly given in the construction.
                 right_angles.append((center,h,a))
             elif op=="midpoint":
-                if "trung diem" not in norm: _fail()
                 a,b,p=names["a"],names["b"],names["point"]
+                pair=r"(?:"+a.lower()+b.lower()+"|"+b.lower()+a.lower()+r")"
+                if not re.fullmatch(r"(?:goi\s+)?"+p.lower()+r"\s+la trung diem cua\s+(?:day\s+|doan thang\s+)?"+pair,norm.strip(" .;")):
+                    _fail()
                 x,y=get(a);u,v=get(b);seg(a,b);add(p,((x+u)/2,(y+v)/2))
+                # Mark equal halves only for an explicitly stated midpoint.
+                equal_segments.append(((a,p),(p,b)))
                 details.append(f"{p} là trung điểm {a}{b}")
             elif op=="segment":
                 a,b=names["a"],names["b"]
@@ -298,7 +310,7 @@ def compile_plan(problem, plan):
     if len(points)<2 or len(points)>20:
         _fail()
     return {"kind":"structured","R":R,"center":center,"points":points,
-            "segments":segments,"right_angles":right_angles,"annotations":annotations,"annotation_names":annotation_names,"details":details,
+            "segments":segments,"right_angles":right_angles,"equal_segments":equal_segments,"annotations":annotations,"annotation_names":annotation_names,"details":details,
             "evidence":evidence_rows,"illustrative":illustrative}
 
 def split_geometry_clauses(problem):
