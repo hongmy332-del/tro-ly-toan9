@@ -19,8 +19,53 @@ def _one(text, pattern):
     values = [number(x) for x in found]
     return values[0] if all(x == values[0] for x in values) else None
 
+def parse_double_tangent_problem(problem):
+    """GGB08.1: conservative symbolic O/M/A/B/H family, not free-form AI.
+    Parse the hypothesis separately from proof goals; reject extra conditions
+    instead of silently omitting them. Coordinates are illustrative only.
+    """
+    n = _diagram_text(problem)
+    n = n.replace("·", "*").replace("×", "*").replace("²", "^2")
+    n = re.sub(r"\s*([;,.=()*^])\s*", r"\1", n)
+    # Restore spaces after sentence punctuation for the controlled grammar.
+    n = re.sub(r"([.,])(?=[a-z])", r"\1 ", n)
+    parts = re.split(r"(?<![a-z0-9])([a-d])\)\s*", n)
+    if len(parts) not in (7,9) or parts[1::2] != list("abc" if len(parts)==7 else "abcd"):
+        return None
+    hypothesis = parts[0].strip(" .;")
+    pattern = (
+        r"cho duong tron\s*\(o;r\)\s*va diem m nam ngoai(?: duong tron)?(?:\s*\(o\))?"
+        r"\.\s*tu m ke hai tiep tuyen ma,\s*mb voi duong tron\s*\(o\)"
+        r",\s*(?:trong do )?a va b la cac tiep diem"
+        r"\.\s*goi h la giao diem cua om va ab"
+    )
+    if not re.fullmatch(pattern,hypothesis):
+        return None
+    goals = {parts[i]:parts[i+1].strip(" .;") for i in range(1,len(parts),2)}
+    if goals["a"] != "chung minh ma=mb":
+        return None
+    if goals["b"] != "chung minh om vuong goc voi ab tai h":
+        return None
+    if not re.fullmatch(r"chung minh oh(?:\*|\.)om=r\^2",goals["c"]):
+        return None
+    if "d" in goals and not re.fullmatch(
+        r"ke duong kinh ac cua duong tron\s*\(o\)\.\s*chung minh bc song song voi om",
+        goals["d"]):
+        return None
+    return {
+        "kind":"double_tangent", "R":4, "d":8,
+        "symbolic":True, "diameter": "d" in goals,
+        "points": ["O","M","A","B","H"] + (["C"] if "d" in goals else []),
+        "givens": ["circle_O_R","M_outside","MA_tangent_at_A","MB_tangent_at_B","H_intersection_OM_AB"] + (["AC_diameter_at_part_d"] if "d" in goals else []),
+        "parts": list(goals),
+    }
+
+
 def construction_options(problem, existing=None):
-    """Conservative matching for explicit O, A, B and numeric cm cases."""
+    """Conservative matching for validated numeric and symbolic families."""
+    complex_spec = parse_double_tangent_problem(problem)
+    if complex_spec:
+        return {"Hình chung hai tiếp tuyến (các câu a–d)" if complex_spec["diameter"] else "Hình chung hai tiếp tuyến (các câu a–c)": complex_spec}
     n = _diagram_text(problem)
     options = {}
     try:
@@ -56,7 +101,17 @@ def commands(spec):
         raise ValueError("radius")
     f = lambda v: format(v, ".12f").rstrip("0").rstrip(".") or "0"
     out = ["O=(0,0)", f"c=Circle(O,{f(R)})"]
-    if k == "two_circles":
+    if k == "double_tangent":
+        # Fixed representative layout for symbolic givens, never interpreted
+        # as measured data. Exact coordinates retain the tangent constraints.
+        if R != 4 or spec.get("d") != 8 or spec.get("symbolic") is not True or type(spec.get("diameter")) is not bool:
+            raise ValueError("unsupported symbolic layout")
+        out += ["M=(8,0)","A=(2,2*sqrt(3))","B=(2,-2*sqrt(3))",
+                "s=Segment(M,A)","u=Segment(M,B)","v=Segment(O,M)",
+                "w=Segment(A,B)","H=(2,0)"]
+        if spec["diameter"]:
+            out += ["C=(-2,-2*sqrt(3))","j=Segment(A,C)","k=Segment(B,C)"]
+    elif k == "two_circles":
         r,d = float(spec["r"]),float(spec["d"])
         if not (0 < r <= 10000 and 0 <= d <= 10000): raise ValueError("dimensions")
         out += [f"P=({f(d)},0)",f"e=Circle(P,{f(r)})"]
@@ -84,7 +139,7 @@ def drawing_bounds(spec):
     commands(spec)  # validate dimensions and kind
     R = float(spec["R"])
     xmin, xmax = -R, R
-    if spec["kind"] == "tangent":
+    if spec["kind"] in ("tangent","double_tangent"):
         xmax = float(spec["d"])
     elif spec["kind"] == "two_circles":
         d, r = float(spec["d"]), float(spec["r"])
@@ -150,6 +205,8 @@ def given_summary(spec):
     fmt = lambda v: format(float(v), ".12g")
     R = fmt(spec["R"])
     kind = spec["kind"]
+    if kind == "double_tangent":
+        return "Bán kính R (chưa cho số đo) · M nằm ngoài (O) · H là giao điểm OM và AB" + (" · AC là đường kính (câu d)" if spec["diameter"] else "") + " · Hình minh họa, không có số đo giả định trên hình."
     if kind == "sector":
         return f"Bán kính: {R} cm · Số đo cung AB: {fmt(spec['angle'])}°"
     if kind == "tangent":
@@ -204,7 +261,7 @@ appletOnLoad:function(api){
  for(const cmd of cmds){if(!api.evalCommand(cmd)) throw Error('construction');}
  api.setAxesVisible(false,false); api.setGridVisible(false);
  for(const cmd of cmds){
-   const name=cmd.split('=')[0], point=['O','A','B','P'].includes(name);
+   const name=cmd.split('=')[0], point=['O','A','B','P','M','H','C'].includes(name);
    api.setFixed(name,true,false);
    api.setLabelVisible(name,point);
    api.setColor(name,point?20:30,point?52:105,point?82:170);
@@ -238,7 +295,7 @@ appletOnLoad:function(api){
    try{
     fitDrawing(api);
     clearTimeout(timer);fit.disabled=false;
-    status.textContent=annotationsOK?'Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.':'Hình đã dựng; một số nhãn chưa hiển thị. Xem dữ kiện phía trên.';
+    status.textContent=annotationsOK?(kind==='double_tangent'?'Hình chung theo giả thiết ký hiệu; kích thước minh họa, không thay cho chứng minh.':'Hình theo dữ kiện đã nhận diện; không thay cho chứng minh.'):'Hình đã dựng; một số nhãn chưa hiển thị. Xem dữ kiện phía trên.';
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
     else{clearTimeout(timer);status.textContent='Chưa xác minh được tỉ lệ hình. Không dùng hình này để suy luận.';fit.disabled=false;}
