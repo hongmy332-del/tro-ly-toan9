@@ -277,7 +277,7 @@ def compile_plan(problem, plan):
                 if not R<d<=10000: _fail()
                 p=names["point"];add(p,(d,0.));outside.add(p);seg(center,p)
                 if item["distance_cm"] is not None:
-                    mark(f"{d:g} cm",.45*d,-.17*R,f"{center}{p} = {d:g} cm")
+                    mark(f"{d:g} cm",.28*d,-.17*R,f"{center}{p} = {d:g} cm")
                     measured_segments[frozenset((center,p))]=d
                 details.append(f"{p} ngoài ({center})"+(f"; {center}{p} = {d:g} cm" if item["distance_cm"] is not None else ""))
             elif op in ("single_tangent","tangent_pair"):
