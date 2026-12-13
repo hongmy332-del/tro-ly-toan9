@@ -12,6 +12,8 @@ SCHEMA = {
     "on_circle": ("point","center","evidence"),
     "diameter": ("a","b","center","evidence"),
     "chord_length": ("a","b","center","length_cm","evidence"),
+    "chord_offset": ("a","b","center","foot","distance_cm","measure_evidence","evidence"),
+    "perpendicular_foot": ("a","b","center","foot","evidence"),
     "midpoint": ("point","a","b","evidence"),
     "segment": ("a","b","evidence"),
     "central_angle": ("a","b","center","degrees","evidence"),
@@ -29,6 +31,8 @@ circle: center, radius_cm (số đo cm được cho, hoặc null nếu chưa cho
 on_circle: point, center (điểm tùy ý trên đường tròn, không dùng nếu vị trí bị ràng buộc thêm);
 diameter: a, b, center (a đã có trên đường tròn, hoặc cả hai chưa có);
 chord_length: a, b, center, length_cm (độ dài dây đã cho bằng cm, a đã có trên đường tròn, b chưa dựng; hoặc cả hai chưa dựng; nếu cả hai đã có thì chỉ kiểm tra độ dài);
+chord_offset: a,b,center,foot,distance_cm,measure_evidence (dây AB chưa dựng, OH vuông góc với AB tại H, biết OH bằng số cm; evidence trích phần kẻ đường vuông góc, measure_evidence trích riêng số đo OH, không chứa câu hỏi; dựng A,B,H cùng lúc);
+perpendicular_foot: a,b,center,foot (A,B đã có trên đường tròn, H chưa dựng; chỉ dùng khi đề cho OH vuông góc với AB tại H, không dùng khi cần chứng minh);
 midpoint: point, a, b (hai đầu đã có);
 segment: a, b (đã có);
 central_angle: a, b, center, degrees (góc ở tâm đã cho, b chưa dựng, a đã có hoặc cả hai chưa có);
@@ -39,7 +43,7 @@ Tên điểm chỉ một chữ cái Latin in hoa. Chỉ dùng một đường tr
 Thứ tự phải thỏa phụ thuộc. Không đưa điều cần chứng minh/tính vào ops.
 QUAN TRỌNG: Nếu câu hỏi yêu cầu chứng minh vuông góc hoặc song song, đó là mục tiêu, KHÔNG phải giả thiết chưa hỗ trợ. Không trả unsupported chỉ vì mục tiêu có từ vuông góc, song song, tính độ dài. Điểm thuộc đường tròn khác các điểm đã dựng được bảo đảm bởi phép dựng không trùng điểm, không cần thao tác riêng. Đường kính tự tạo hai đầu trên đường tròn; chord_length tự tạo đầu dây chưa có. Không lặp on_circle cho điểm đã được tạo bởi đường kính hoặc dây.
 Các giả thiết bổ sung ở từng câu được phép, kể cả sau chữ "biết", nhưng evidence chỉ trích phần giả thiết, không kèm yêu cầu tính/chứng minh. Với BC = 8 cm và B,C thuộc đường tròn, dùng chord_length với evidence "BC = 8 cm". Dựng dây trước trung điểm/giao điểm phụ thuộc vào dây. Không dùng on_circle để đặt điểm tùy ý nếu có độ dài dây đã cho; chord_length tự dựng điểm đó. Nếu cả hai điểm chưa có, chọn một đầu làm điểm tự do. Nếu có điều kiện khác như góc khác, vị trí cung, song song,
-vuông góc cho trước hoặc quan hệ chưa hỗ trợ thì trả unsupported, không bỏ qua.
+vuông góc khác các phép đã liệt kê hoặc quan hệ chưa hỗ trợ thì trả unsupported, không bỏ qua.
 Không trả markdown. Không thêm trường khác."""
 
 class GeometryPlanError(ValueError):
@@ -118,7 +122,7 @@ def compile_plan(problem, plan):
         norm=_diagram_text(ev)
         if re.search(r"\b(?:chung minh|tinh|so sanh|xac dinh|suy ra)\b",norm):
             _fail()
-        names={k:_label(item[k]) for k in SCHEMA[op] if k not in ("radius_cm","degrees","distance_cm","length_cm","evidence")}
+        names={k:_label(item[k]) for k in SCHEMA[op] if k not in ("radius_cm","degrees","distance_cm","length_cm","measure_evidence","evidence")}
         # Every named object must appear in the original exercise as an uppercase label.
         if any(not re.search(r"(?<![A-Za-zÀ-ỹ])"+re.escape(v)+r"(?![a-zà-ỹ])",problem) and v not in re.findall(r"[A-Z]",problem) for v in names.values()):
             _fail()
@@ -180,6 +184,51 @@ def compile_plan(problem, plan):
                 mark(f"{length:g} cm",mx+.13*R*(-(v-y)/length),my+.13*R*((u-x)/length),f"{a}{b} = {length:g} cm")
                 measured_segments[frozenset((a,b))]=length
                 details.append(f"{a},{b} thuộc ({center}); {a}{b} = {length:g} cm")
+            elif op in ("chord_offset","perpendicular_foot"):
+                a,b,h=names["a"],names["b"],names["foot"]
+                if len({a,b,h,center})!=4 or h in points:
+                    _fail("invalid_plan")
+                pair=r"(?:"+a.lower()+b.lower()+"|"+b.lower()+a.lower()+r")"
+                perpendicular=r"(?:ke|ve)\s+"+center.lower()+h.lower()+r"\s+(?:vuong goc voi|⊥)\s*"+pair+r"\s+tai\s+"+h.lower()
+                if not re.fullmatch(perpendicular,norm.strip(" .;")):
+                    _fail("invalid_plan")
+                if op=="chord_offset":
+                    measure=item["measure_evidence"]
+                    if not isinstance(measure,str) or not 4<=len(measure)<=200 or measure not in problem:
+                        _fail("invalid_plan")
+                    mn=_diagram_text(measure).strip(" .;")
+                    relation=r"(?:"+center.lower()+h.lower()+"|"+h.lower()+center.lower()+r")"
+                    match=re.fullmatch(r"(?:biet\s+)?(?:do dai\s+)?"+relation+r"\s*(?:=|bang|la)\s*(\d+(?:[.,]\d+)?)\s*cm",mn)
+                    d=_number(item["distance_cm"],measure,r"cm\b")
+                    if not match or d is None or not math.isclose(float(match[1].replace(",",".")),d,rel_tol=1e-12):
+                        _fail("invalid_plan")
+                    if radius_given is None or not 0<d<R or a in points or b in points:
+                        _fail("inconsistent_measure")
+                    half=math.sqrt((R-d)*(R+d))
+                    # A representative horizontal chord, preserving all existing points.
+                    found=None
+                    for t in (math.pi/2,0,math.pi,3*math.pi/2,math.pi/4,3*math.pi/4):
+                        nx,ny=math.cos(t),math.sin(t)
+                        hx,hy=d*nx,d*ny
+                        candidate=[(hx-half*ny,hy+half*nx),(hx+half*ny,hy-half*nx),(hx,hy)]
+                        if all(math.dist(q,v)>R*1e-7 for q in candidate for v in points.values()):
+                            found=candidate;break
+                    if found is None:_fail("inconsistent_measure")
+                    add(a,found[0]);add(b,found[1]);add(h,found[2]);on_circle.update((a,b))
+                    seg(a,b);seg(center,h)
+                    hx,hy=get(h)
+                    mark(f"{d:g} cm",hx/2+.13*R,hy/2,f"{center}{h} = {d:g} cm")
+                    measured_segments[frozenset((center,h))]=d
+                    details.append(f"Dây {a}{b}; {center}{h} vuông góc với {a}{b} tại {h}; {center}{h} = {d:g} cm")
+                    evidence_rows.append({"relation":f"{center}{h} = {d:g} cm","evidence":measure})
+                    illustrative=True
+                else:
+                    if a not in on_circle or b not in on_circle:
+                        _fail("invalid_plan")
+                    x,y=get(a);u,v=get(b)
+                    add(h,((x+u)/2,(y+v)/2))
+                    seg(a,b);seg(center,h)
+                    details.append(f"{center}{h} vuông góc với {a}{b} tại {h}")
             elif op=="midpoint":
                 if "trung diem" not in norm: _fail()
                 a,b,p=names["a"],names["b"],names["point"]
@@ -280,8 +329,12 @@ def explicit_circle_plan(problem):
     solver for arbitrary geometry, and never treats goals as hypotheses.
     """
     givens,_=split_geometry_clauses(problem)
-    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; center=None
+    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; feet=[]; measures=[]; declared_chords=[]; center=None
+    # Separate only the explicit "biết" clause; preserve exact evidence spans.
+    pieces=[]
     for raw in givens:
+        pieces.extend(re.split(r",\s*(?=biết\s+)",raw,flags=re.I))
+    for raw in pieces:
         ev=raw.strip(" .;")
         n=_diagram_text(ev)
         m=re.fullmatch(r"cho duong tron\s*\(\s*([a-z]);\s*(\d+(?:[.,]\d+)?)\s*cm\s*\)(?:\s+co duong kinh\s+([a-z])([a-z]))?",n)
@@ -300,12 +353,18 @@ def explicit_circle_plan(problem):
         m=re.fullmatch(r"lay(?: diem)?\s+([a-z])\s+thuoc\s+(?:duong tron\s*)?\("+o+r"\)(?:,\s*khac\s+([a-z])\s+va\s+([a-z]))?",n)
         if m:
             on.append((dict(op="on_circle",point=m[1].upper(),center=center,evidence=ev),[v.upper() for v in (m[2],m[3]) if v]));continue
+        m=re.fullmatch(r"(?:ve|ke|cho)\s+day\s+([a-z])([a-z])(?:\s+cua\s+(?:duong tron\s*)?\("+o+r"\))?",n)
+        if m:
+            declared_chords.append((m[1].upper(),m[2].upper()));continue
+        m=re.fullmatch(r"(?:ve|ke)\s+"+o+r"([a-z])\s+(?:vuong goc voi|⊥)\s*([a-z])([a-z])\s+tai\s+\1",n)
+        if m:
+            feet.append(dict(op="perpendicular_foot",center=center,foot=m[1].upper(),a=m[2].upper(),b=m[3].upper(),evidence=ev));continue
         m=re.fullmatch(r"goi\s+([a-z])\s+la trung diem cua\s+(?:day\s+|doan thang\s+)?([a-z])([a-z])",n)
         if m:
             mid.append(dict(op="midpoint",point=m[1].upper(),a=m[2].upper(),b=m[3].upper(),evidence=ev));continue
         m=re.fullmatch(r"(?:biet\s+)?(?:do dai\s+)?(?:day\s+)?([a-z])([a-z])\s*(?:=|bang|la)\s*(\d+(?:[.,]\d+)?)\s*cm",n)
         if m:
-            chords.append(dict(op="chord_length",a=m[1].upper(),b=m[2].upper(),center=center,length_cm=float(m[3].replace(",",".")),evidence=ev));continue
+            measures.append((m[1].upper(),m[2].upper(),float(m[3].replace(",",".")),ev));continue
         m=re.fullmatch(r"noi\s+([a-z]{2}(?:(?:,\s*|\s+va\s+)[a-z]{2})*)",n)
         if m:
             for pair in re.findall(r"[a-z]{2}",m[1]):
@@ -314,7 +373,21 @@ def explicit_circle_plan(problem):
             continue
         _fail("unsupported")
     if center is None: _fail("unsupported")
-    declared={p for d in diam for p in (d["a"],d["b"])}|{item["point"] for item,_ in on}
+    declared={p for d in diam for p in (d["a"],d["b"])}|{item["point"] for item,_ in on}|{p for pair in declared_chords for p in pair}
+    offsets=[]
+    for a,b,value,ev in measures:
+        foot=next((f for f in feet if {a,b}=={center,f["foot"]}),None)
+        if foot is not None:
+            if not {foot["a"],foot["b"]}<=declared:
+                _fail("unsupported")
+            feet.remove(foot)
+            offsets.append({**foot,"op":"chord_offset","distance_cm":value,"measure_evidence":ev})
+        else:
+            chords.append(dict(op="chord_length",a=a,b=b,center=center,length_cm=value,evidence=ev))
+    # A standalone chord must be constructed by a length or center offset.
+    supported_pairs=[{d["a"],d["b"]} for d in chords+offsets]
+    if any(set(pair) not in supported_pairs for pair in declared_chords):
+        _fail("unsupported")
     if any(not {d["a"],d["b"]}<=declared for d in chords): _fail("unsupported")
     if any(not set(excluded)<=declared or item["point"] in excluded for item,excluded in on): _fail("unsupported")
     # Topological construction: diameter, measured chord, free points,
@@ -324,6 +397,11 @@ def explicit_circle_plan(problem):
         a,b=d["a"],d["b"]
         if a in made or b in made: _fail("unsupported")
         ops.append(d);made.update((a,b));circle_points.update((a,b))
+    for d in offsets:
+        a,b,h=d["a"],d["b"],d["foot"]
+        if len({a,b,h})!=3 or {a,b,h}&made:
+            _fail("unsupported")
+        ops.append(d);made.update((a,b,h));circle_points.update((a,b))
     pending=list(chords)
     while pending:
         ready=next((d for d in pending if d["a"] in circle_points or d["b"] in circle_points),pending[0])
@@ -332,6 +410,10 @@ def explicit_circle_plan(problem):
     for item,_ in on:
         if item["point"] not in circle_points:
             ops.append(item);made.add(item["point"]);circle_points.add(item["point"])
+    for d in feet:
+        if not {d["a"],d["b"]}<=circle_points or d["foot"] in made:
+            _fail("unsupported")
+        ops.append(d);made.add(d["foot"])
     pending=list(mid)
     while pending:
         ready=next((d for d in pending if d["a"] in made and d["b"] in made),None)
