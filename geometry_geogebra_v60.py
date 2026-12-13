@@ -61,12 +61,96 @@ def parse_double_tangent_problem(problem):
     }
 
 
+def parse_parametric_double_tangent(problem):
+    """GGB08.2: extract a constrained family of geometric relations.
+    Labels and measures are parameters, not hard-coded exercise identifiers.
+    Unrecognized construction clauses are rejected rather than invented.
+    """
+    n = _diagram_text(problem)
+    parts = re.split(r"(?<![a-z0-9])([a-z])\)\s*", n)
+    if len(parts) < 3 or len(parts) > 13 or parts[1::2] != list("abcdef"[:(len(parts)-1)//2]):
+        return None
+    hypothesis = parts[0].strip(" .;")
+    pattern = (
+        r"cho duong tron\s*\(\s*(?P<o>[a-z])\s*;\s*(?P<radius>r|\d+(?:[.,]\d+)?\s*cm)\s*\)"
+        r"\s*va diem (?P<m>[a-z]) nam ngoai(?: duong tron)?(?:\s*\((?P=o)\))?"
+        r"(?:\s*(?:sao cho|biet)\s*(?P=o)(?P=m)\s*=\s*(?P<distance>\d+(?:[.,]\d+)?)\s*cm)?"
+        r"\.\s*(?:tu|qua) (?P=m) ke hai tiep tuyen (?P=m)(?P<a>[a-z])\s*,\s*(?P=m)(?P<b>[a-z])"
+        r"\s*voi duong tron\s*\((?P=o)\)\s*,\s*(?:trong do )?(?P=a) va (?P=b) la cac tiep diem"
+        r"\.\s*goi (?P<h>[a-z]) la giao diem cua (?P=o)(?P=m) va (?P=a)(?P=b)"
+    )
+    match = re.fullmatch(pattern, hypothesis)
+    if not match:
+        return None
+    g = match.groupdict()
+    names = {k:g[k].upper() for k in ("o","m","a","b","h")}
+    if len(set(names.values())) != 5:
+        return None
+    symbolic = g["radius"] == "r"
+    try:
+        R = 4.0 if symbolic else number(re.sub(r"\s*cm$","",g["radius"]))
+        if symbolic and g["distance"]:
+            return None
+        distance_given = g["distance"] is not None
+        d = number(g["distance"]) if distance_given else 2*R
+        if not R < d <= 10000 or d/R-1 < 1e-8:
+            return None
+    except (ValueError, TypeError, OverflowError):
+        return None
+    goals = {parts[i]:parts[i+1].strip(" .;") for i in range(1,len(parts),2)}
+    diameter_part = None
+    for part, goal in goals.items():
+        # A diameter may be introduced in a subpart; never infer it from a
+        # proof conclusion. The other statements are goals, not constraints.
+        diam = re.fullmatch(r"ke duong kinh "+g["a"]+r"([a-z]) cua duong tron\s*\("+g["o"]+r"\)\.\s*(.+)", goal)
+        if diam:
+            if diameter_part is not None or diam[1].upper() in names.values():
+                return None
+            names["c"] = diam[1].upper()
+            diameter_part = part
+            goal = diam[2]
+        if not re.fullmatch(r"(?:chung minh|tinh(?: do dai)?|so sanh|xac dinh)\s+[^.;!?]+",goal):
+            return None
+        if re.search(r"\b(?:ke|goi|lay|biet|sao cho|cat|ve them|gia su)\b",goal):
+            return None
+    return {"kind":"double_tangent_param","R":R,"d":d,
+            "symbolic":symbolic,"distance_given":distance_given,
+            "names":names,"diameter":diameter_part is not None,
+            "diameter_part":diameter_part,"parts":list(goals)}
+
+
+def _parametric_points(spec):
+    R,d = float(spec["R"]),float(spec["d"])
+    names = spec["names"]
+    keys = {"o","m","a","b","h"} | ({"c"} if spec["diameter"] else set())
+    if set(names) != keys or len(set(names.values())) != len(keys) or any(
+        not isinstance(v,str) or not re.fullmatch(r"[A-Z]",v) for v in names.values()):
+        raise ValueError("point names")
+    if not (math.isfinite(R) and math.isfinite(d) and 0 < R < d <= 10000 and d/R-1 >= 1e-8):
+        raise ValueError("dimensions")
+    if type(spec["symbolic"]) is not bool or type(spec["distance_given"]) is not bool:
+        raise ValueError("given flags")
+    if spec["symbolic"] and spec["distance_given"]:
+        raise ValueError("unsupported symbolic dimensions")
+    x=R*(R/d)
+    y=R*math.sqrt(1-(R/d)**2)
+    if not math.isclose(math.hypot(x,y),R,rel_tol=1e-10) or not math.isclose(
+        (x/R)*((d-x)/d)-(y/R)*(y/d),0,abs_tol=1e-10):
+        raise ValueError("tangency")
+    return names,x,y
+
+
 def construction_options(problem, existing=None):
     """Conservative matching for validated numeric and symbolic families."""
     complex_spec = parse_double_tangent_problem(problem)
     if complex_spec:
         return {"Hình chung hai tiếp tuyến (các câu a–d)" if complex_spec["diameter"] else "Hình chung hai tiếp tuyến (các câu a–c)": complex_spec}
+    parametric = parse_parametric_double_tangent(problem)
+    if parametric:
+        return {"Hình chung hai tiếp tuyến (theo giả thiết)": parametric}
     n = _diagram_text(problem)
+    if "hai tiep tuyen" in n:
+        return {}  # do not substitute a simpler unrelated figure
     options = {}
     try:
         if existing and existing.get("kind") == "two_circles":
@@ -101,7 +185,21 @@ def commands(spec):
         raise ValueError("radius")
     f = lambda v: format(v, ".12f").rstrip("0").rstrip(".") or "0"
     out = ["O=(0,0)", f"c=Circle(O,{f(R)})"]
-    if k == "double_tangent":
+    if k == "double_tangent_param":
+        n,x,y = _parametric_points(spec)
+        o,m,a,b,h = (n[k] for k in ("o","m","a","b","h"))
+        ds,rs = f(float(spec["d"])),f(R)
+        xe,ye = f"({rs}^2/{ds})",f"({rs}*sqrt(1-({rs}/{ds})^2))"
+        out = [f"{o}=(0,0)", f"c=Circle({o},{rs})", f"{m}=({ds},0)",
+               f"{a}=({xe},{ye})",f"{b}=({xe},-{ye})",
+               f"s=Segment({m},{a})",f"u=Segment({m},{b})",
+               f"v=Segment({o},{m})",f"w=Segment({a},{b})",f"{h}=({xe},0)"]
+        if spec["diameter"]:
+            z=n["c"]
+            out += [f"{z}=(-{xe},-{ye})",f"j=Segment({a},{z})",f"k=Segment({b},{z})"]
+        else:
+            out += [f"j=Segment({o},{a})"]
+    elif k == "double_tangent":
         # Fixed representative layout for symbolic givens, never interpreted
         # as measured data. Exact coordinates retain the tangent constraints.
         if R != 4 or spec.get("d") != 8 or spec.get("symbolic") is not True or type(spec.get("diameter")) is not bool:
@@ -139,7 +237,7 @@ def drawing_bounds(spec):
     commands(spec)  # validate dimensions and kind
     R = float(spec["R"])
     xmin, xmax = -R, R
-    if spec["kind"] in ("tangent","double_tangent"):
+    if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
     elif spec["kind"] == "two_circles":
         d, r = float(spec["d"]), float(spec["r"])
@@ -157,6 +255,13 @@ def given_annotations(spec):
     def label(name, value, x, y):
         return f'{name}=Text("{value}",{pos(x,y)})'
     kind = spec["kind"]
+    if kind == "double_tangent_param":
+        n,x,y = _parametric_points(spec)
+        d=float(spec["d"])
+        result=[label("t1","R" if spec["symbolic"] else f"{fmt(R)} cm",x/2-.40*R,y/2+.07*R)]
+        if spec["distance_given"]:
+            result.append(label("t2",f"{fmt(d)} cm",.48*d,-.16*R))
+        return result
     if kind == "two_circles":
         r, d = float(spec["r"]), float(spec["d"])
         scale = max(R, r)
@@ -205,6 +310,19 @@ def given_summary(spec):
     fmt = lambda v: format(float(v), ".12g")
     R = fmt(spec["R"])
     kind = spec["kind"]
+    if kind == "double_tangent_param":
+        n,_,_ = _parametric_points(spec)
+        o,m,a,b,h=(n[k] for k in ("o","m","a","b","h"))
+        result = f"Tâm {o} · Bán kính " + ("R (chưa cho số đo)" if spec["symbolic"] else f"{R} cm")
+        result += f" · {m} nằm ngoài ({o})"
+        if spec["distance_given"]:
+            result += f" · {o}{m} = {fmt(spec['d'])} cm"
+        result += f" · {h} là giao điểm {o}{m} và {a}{b}"
+        if spec["diameter"]:
+            result += f" · {a}{n['c']} là đường kính (câu {spec['diameter_part']})"
+        if not spec["distance_given"]:
+            result += " · Vị trí điểm ngoài chỉ minh họa."
+        return result
     if kind == "double_tangent":
         return "Bán kính R (chưa cho số đo) · M nằm ngoài (O) · H là giao điểm OM và AB" + (" · AC là đường kính (câu d)" if spec["diameter"] else "") + " · Hình minh họa, không có số đo giả định trên hình."
     if kind == "sector":
@@ -261,14 +379,14 @@ appletOnLoad:function(api){
  for(const cmd of cmds){if(!api.evalCommand(cmd)) throw Error('construction');}
  api.setAxesVisible(false,false); api.setGridVisible(false);
  for(const cmd of cmds){
-   const name=cmd.split('=')[0], point=['O','A','B','P','M','H','C'].includes(name);
+   const name=cmd.split('=')[0], point=/^[A-Z]$/.test(name);
    api.setFixed(name,true,false);
    api.setLabelVisible(name,point);
    api.setColor(name,point?20:30,point?52:105,point?82:170);
    if(point){api.setPointSize(name,3);}
    else{api.setLineThickness(name,3);}
  }
- if(cmds.some(c=>c.startsWith('P='))){api.setCaption('P',"O′");api.setLabelStyle('P',3);}
+ if(kind==='two_circles' && cmds.some(c=>c.startsWith('P='))){api.setCaption('P',"O′");api.setLabelStyle('P',3);}
  if(kind==='annulus'){
    // Light outer disk, opaque inner cutout, separate inner boundary.
    api.setFilling('c',0.18); api.setLayer('c',0);
