@@ -67,8 +67,16 @@ def parse_parametric_double_tangent(problem):
     Unrecognized construction clauses are rejected rather than invented.
     """
     n = _diagram_text(problem)
-    # A subpart marker must begin a word outside parentheses: (O) is geometry, not question o).
-    parts = re.split(r"(?<!\S)([a-z])\)\s*", n)
+    # Consume balanced simple parenthesized givens before looking for
+    # subpart markers. In particular (O; R) must not split at R).
+    parts = []
+    start = 0
+    for marker in re.finditer(r"\([^()]*\)|(?<!\S)([a-z])\)\s*", n):
+        if marker.group(1) is None:
+            continue
+        parts.extend([n[start:marker.start()], marker.group(1)])
+        start = marker.end()
+    parts.append(n[start:])
     if len(parts) < 3 or len(parts) > 13 or parts[1::2] != list("abcdef"[:(len(parts)-1)//2]):
         return None
     hypothesis = parts[0].strip(" .;")
