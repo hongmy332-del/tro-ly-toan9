@@ -490,10 +490,39 @@ def verified_local_geometry(problem):
             r"|chung minh\s+[a-z]{2}\s*=\s*[a-z]{2}"
             r"|tinh(?:\s+do dai)?\s+[a-z]{2}(?:(?:,\s*|\s+va\s+)[a-z]{2})*"
             r"|so sanh\s+[a-z]{2}\s+va\s+[a-z]{2}"
+            r"|tinh\s+dien tich\s+tam giac\s+[a-z]{3}"
+            r"|tinh\s+khoang cach\s+tu\s+[a-z]\s+den\s+duong thang\s+[a-z]{2}"
         )
         if not re.fullmatch(plain,n):
             _fail("unsupported")
-    spec=compile_plan(problem,explicit_circle_plan(problem))
+    plan=explicit_circle_plan(problem)
+    spec=compile_plan(problem,plan)
+    # Check names in the newly supported calculation requests. A distance
+    # question does not itself introduce a foot or an auxiliary construction.
+    for goal in goals:
+        n=_diagram_text(goal).strip(" .;?")
+        area=re.fullmatch(r"tinh\s+dien tich\s+tam giac\s+([a-z]{3})",n)
+        distance=re.fullmatch(r"tinh\s+khoang cach\s+tu\s+([a-z])\s+den\s+duong thang\s+([a-z]{2})",n)
+        if area or distance:
+            labels=(area[1] if area else distance[1]+distance[2]).upper()
+            if len(set(labels))!=3 or not set(labels)<=set(spec["points"]):
+                _fail("unsupported")
+            a,b,c=(spec["points"][p] for p in labels)
+            if area and abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<=1e-10*spec["R"]**2:
+                _fail("unsupported")
+    # Pure calculation tasks may show basic tangent properties. For any
+    # proof or mixed goal, conservatively withhold all inferred marks; the
+    # diagram must not give away the requested proof or intermediate steps.
+    if goals and all(re.match(r"tinh\b",_diagram_text(g)) for g in goals):
+        for item in plan["ops"]:
+            if item["op"] not in ("single_tangent","tangent_pair"):
+                continue
+            o,p,a=item["center"],item["point"],item["a"]
+            spec["right_angles"].append((o,a,p))
+            if item["op"]=="tangent_pair":
+                b=item["b"]
+                spec["right_angles"].append((o,b,p))
+                spec["equal_segments"].append(((p,a),(p,b)))
     spec["analysis_source"]="Quy tắc hình học"
     spec["review_required"]=False
     return spec
