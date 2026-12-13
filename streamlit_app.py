@@ -1097,7 +1097,19 @@ def circle_topic_tutor():
                 manual = "Em tự dựng hình (GeoGebra)"
                 if not ggb_options:
                     st.info("Chưa nhận diện đủ giả thiết để dựng tự động. Em có thể tự dựng hình.")
-                ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=f"v60_ggb_choice_{ss['id']}")
+                choice_key = f"v60_ggb_choice_{ss['id']}"
+                focus = ss.pop("v60_pending_geometry_part", None)
+                if focus in ("a","b"):
+                    kind = "two_circles" if focus == "a" else "annulus"
+                    target = next((name for name, spec in ggb_options.items() if spec["kind"] == kind), None)
+                    if target and st.session_state.get(choice_key) != manual:
+                        st.session_state[choice_key] = target
+                if st.session_state.get(choice_key) not in [*ggb_options, manual]:
+                    st.session_state.pop(choice_key, None)
+                ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=choice_key)
+                active_part = (ss.get("learner_model") or {}).get("v60_active_part")
+                if active_part in ("a","b"):
+                    st.caption(f"Gia sư đang hỗ trợ câu {active_part}. Em vẫn có thể tự chọn hình.")
                 if ggb_choice == manual:
                     st.caption("Hình tự dựng chưa đồng bộ với gia sư; có thể gửi ảnh đã che thông tin để đối chiếu.")
                     components.html(render_manual_geogebra(), height=440, scrolling=True)
@@ -1247,6 +1259,7 @@ def circle_topic_tutor():
                             if sketch.strip():
                                 verified_text += "\n[Mô tả hình đã được đối chiếu: " + sketch.strip()[:900] + "]"
                             if how == "Bắt đầu đề mới":
+                                ss.pop("v60_pending_geometry_part", None)
                                 ss["problem"] = verified_text[:2500]
                                 fresh_route=detect_linked_lessons(ss["problem"])
                                 ss["selected_lesson"] = fresh_route["primary_lesson"]
@@ -1533,6 +1546,8 @@ def circle_topic_tutor():
                                    "geometry_observations":ss.get("geometry_observations", [])},
                     style=ss["style"], phase=ss["phase"]) 
             
+            if meta.get("v60_focus_changed") and meta.get("v60_active_part") in ("a","b"):
+                ss["v60_pending_geometry_part"] = meta["v60_active_part"]
             ped = (meta.get("learning") or {}).get("pedagogy_state", {})
             
             # A mathematically verified completion must not retain a stale
