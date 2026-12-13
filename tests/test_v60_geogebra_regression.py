@@ -635,5 +635,41 @@ for(const geo of geometries){
         inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
         subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
 
+    def test_ggb0851_named_tangent_constructions(self):
+        import math
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError, structured_commands
+        from geometry_geogebra_v60 import measurement_layout_geometry, construction_options
+        p="Cho đường tròn (K; 5 cm). Lấy điểm P nằm ngoài đường tròn (K) sao cho KP = 13 cm. Từ P kẻ tiếp tuyến PT với đường tròn (K) tại T. a) Chứng minh KT vuông góc với PT. b) Tính PT."
+        q="Cho đường tròn (N; 6 cm). Lấy điểm M nằm ngoài đường tròn (N) sao cho NM = 10 cm. Từ M kẻ hai tiếp tuyến MC, MD với đường tròn (N), C và D là các tiếp điểm. Nối CD. a) Chứng minh MC = MD. b) Tính MC."
+        for problem,center,outer,ends,R,d in [(p,"K","P","T",5,13),(q,"N","M","CD",6,10)]:
+            self.assertFalse(construction_options(problem))
+            spec=verified_local_geometry(problem)
+            self.assertFalse(spec["review_required"])
+            pts=spec["points"]
+            self.assertEqual(set(pts),set(center+outer+ends))
+            self.assertAlmostEqual(math.dist(pts[center],pts[outer]),d)
+            for endpoint in ends:
+                a,o,m=(pts[k] for k in (endpoint,center,outer))
+                self.assertAlmostEqual(math.dist(a,o),R)
+                self.assertAlmostEqual(sum((o[i]-a[i])*(m[i]-a[i]) for i in range(2)),0.)
+                self.assertAlmostEqual(math.dist(a,m),math.sqrt(d*d-R*R))
+                self.assertIn((outer,endpoint),spec["segments"])
+                self.assertIn((center,endpoint),spec["segments"])
+            self.assertEqual(spec["right_angles"],[])
+            self.assertEqual(spec["equal_segments"],[])
+            geo=measurement_layout_geometry(spec)
+            self.assertEqual({m["description"] for m in geo["measurements"]},{f"R = {R} cm",f"{center}{outer} = {d} cm"})
+            self.assertTrue(all(m["attachment"] for m in geo["measurements"]))
+            self.assertNotIn(f"{math.sqrt(d*d-R*R):g} cm",[m["text"] for m in geo["measurements"]])
+            self.assertIn("layoutPointNames",render_geogebra(spec))
+            self.assertTrue(all("e-" not in cmd for cmd in structured_commands(spec)))
+        for bad in [p.replace("13 cm","4 cm"),p.replace("13 cm","5 cm"),
+                    p.replace("tại T","tại Q"),
+                    p.replace("Từ P kẻ","Từ Q kẻ"),
+                    p.replace("a) Chứng minh","Vẽ thêm dây AB. a) Chứng minh"),
+                    q.replace("C và D là các tiếp điểm","C và E là các tiếp điểm")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
+
 if __name__=="__main__":
     unittest.main()
