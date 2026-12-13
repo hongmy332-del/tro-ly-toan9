@@ -350,5 +350,85 @@ class TestV60(unittest.TestCase):
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0834_layout_measurement_geometry(self):
+        import math
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        p="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        spec=verified_local_geometry(p)
+        layout=measurement_layout_geometry(spec)
+        self.assertEqual(len(layout["points"]),5)
+        self.assertEqual({m["description"] for m in layout["measurements"]},{"R = 6 cm","BC = 8 cm"})
+        self.assertAlmostEqual(math.hypot(*layout["measurements"][0]["anchor"]),3)
+        self.assertGreaterEqual(len(layout["lines"]),132)
+        html=render_geogebra(spec)
+        self.assertIn('id="givens" hidden',html)
+        self.assertIn("layoutMeasurementLabels(items,obstacles,w,h)",html)
+        self.assertIn("overflow.hidden=true",html)
+        self.assertIn("BC = 8 cm",html)
+        self.assertNotIn("t1=Text(",html)
+        self.assertNotIn("t2=Text(",html)
+        self.assertNotIn("LAYOUTDATA",html)
+        self.assertNotIn("LAYOUTSCRIPT",html)
+        for sample in [
+            {"kind":"tangent","R":5,"d":13},
+            {"kind":"sector","R":6,"angle":120},
+            {"kind":"two_circles","R":6,"r":3,"d":7},
+            {"kind":"annulus","R":6,"r":3},
+        ]:
+            geometry=measurement_layout_geometry(sample)
+            self.assertTrue(geometry["measurements"])
+            self.assertTrue(geometry["lines"])
+
+    def test_ggb0834_screen_space_no_overlap(self):
+        import json, shutil, subprocess
+        from pathlib import Path
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        node=shutil.which("node")
+        if not node:
+            self.skipTest("Node.js not available for JavaScript layout regression")
+        path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
+        p="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        geometry=measurement_layout_geometry(verified_local_geometry(p))
+        js=r"""
+const assert=require('node:assert/strict');
+const {layoutMeasurementLabels}=require(process.argv[1]);
+const geometry=JSON.parse(require('fs').readFileSync(0,'utf8'));
+for(const width of [220,340,600]){
+ const height=300,scale=Math.max(12/width,12/height)*1.28;
+ const project=([x,y])=>[width/2+x/scale,height/2-y/scale];
+ const obstacles={points:geometry.points.map(project),lines:geometry.lines.map(l=>l.map(project))};
+ const items=geometry.measurements.map(m=>({anchor:project(m.anchor),w:m.text.length*8+2,h:20}));
+ const placed=layoutMeasurementLabels(items,obstacles,width,height);
+ assert.equal(placed.length,2);
+ if(width>=340) assert.ok(placed.every(Boolean),'normal width must fit both measures');
+ for(const p of placed.filter(Boolean)){
+   assert.ok(p.x>=5&&p.y>=5&&p.x+p.w<=width-5&&p.y+p.h<=height-5);
+   for(const [x,y] of obstacles.points){
+     assert.ok(p.x+p.w+3<=x-21||p.x-3>=x+28||p.y+p.h+3<=y-24||p.y-3>=y+21);
+   }
+   // Densely sample every actual line to independently check clearance.
+   for(const [a,b] of obstacles.lines){
+     for(let i=0;i<=80;i++){
+       const x=a[0]+(b[0]-a[0])*i/80,y=a[1]+(b[1]-a[1])*i/80;
+       assert.ok(!(x>p.x-2&&x<p.x+p.w+2&&y>p.y-2&&y<p.y+p.h+2));
+     }
+   }
+ }
+ if(placed.every(Boolean)){
+   const [a,b]=placed;
+   assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y);
+ }
+}
+assert.deepEqual(layoutMeasurementLabels([{anchor:[10,10],w:80,h:20}],{points:[],lines:[]},40,30),[null]);
+"""
+        subprocess.run([node,"-e",js,str(path)],input=json.dumps(geometry),text=True,check=True,capture_output=True)
+        # Also parse the actual inline browser program, not only the pure helper.
+        import re
+        html=render_geogebra(verified_local_geometry(p))
+        inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+        subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
 if __name__=="__main__":
     unittest.main()
