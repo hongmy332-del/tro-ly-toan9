@@ -230,6 +230,9 @@ def compile_plan(problem, plan):
                     add(h,((x+u)/2,(y+v)/2))
                     seg(a,b);seg(center,h)
                     details.append(f"{center}{h} vuông góc với {a}{b} tại {h}")
+                # A single radius to an existing chord endpoint makes the
+                # given radius visible. This is a display aid, not a proof step.
+                seg(center,a)
                 # Only mark a right angle explicitly given in the construction.
                 right_angles.append((center,h,a))
             elif op=="midpoint":
