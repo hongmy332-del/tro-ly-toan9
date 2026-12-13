@@ -154,5 +154,33 @@ class TestV60(unittest.TestCase):
         self.assertIn("chưa đủ căn cứ",v60_external_transition_review("Em xong câu a rồi, làm câu b.",spec))
         self.assertIn("kiểm tra lại bán kính",v60_external_transition_review(step.replace("R = 6","R = 5"),spec))
 
+    def test_ggb08_symbolic_common_diagram(self):
+        from geometry_geogebra_v60 import parse_double_tangent_problem, given_summary, given_annotations, drawing_bounds
+        p="Cho đường tròn (O; R) và điểm M nằm ngoài đường tròn. Từ M kẻ hai tiếp tuyến MA, MB với đường tròn (O), trong đó A và B là các tiếp điểm. Gọi H là giao điểm của OM và AB. a) Chứng minh MA = MB. b) Chứng minh OM vuông góc với AB tại H. c) Chứng minh OH·OM = R². d) Kẻ đường kính AC của đường tròn (O). Chứng minh BC song song với OM."
+        spec=parse_double_tangent_problem(p)
+        self.assertIsNotNone(spec)
+        self.assertEqual(spec["parts"],list("abcd"))
+        self.assertEqual(spec["points"],["O","M","A","B","H","C"])
+        self.assertEqual(list(construction_options(p).values()),[spec])
+        cmds=commands(spec)
+        for expected in ["c=Circle(O,4)","M=(8,0)","A=(2,2*sqrt(3))","B=(2,-2*sqrt(3))","s=Segment(M,A)","u=Segment(M,B)","v=Segment(O,M)","w=Segment(A,B)","H=(2,0)","C=(-2,-2*sqrt(3))","j=Segment(A,C)","k=Segment(B,C)"]:
+            self.assertIn(expected,cmds)
+        self.assertEqual(drawing_bounds(spec),[-4,8,-4,4])
+        self.assertEqual(given_annotations(spec),[])
+        self.assertIn("chưa cho số đo",given_summary(spec))
+        self.assertNotIn("cm",given_summary(spec))
+        self.assertIn("Hình minh họa",given_summary(spec))
+        self.assertNotIn(p,render_geogebra(spec))
+        base=parse_double_tangent_problem(p.split(" d)")[0])
+        self.assertIsNotNone(base)
+        self.assertEqual(commands(base),cmds[:-3])
+        self.assertIsNone(parse_double_tangent_problem(p.replace("nằm ngoài","nằm trong")))
+        self.assertIsNone(parse_double_tangent_problem(p.replace("H là giao điểm của OM và AB","H là giao điểm của MA và MB")))
+        self.assertIsNone(parse_double_tangent_problem(p.replace("MA = MB","MA = 2MB")))
+        self.assertIsNone(parse_double_tangent_problem(p.replace("Gọi H","Biết OM = R. Gọi H")))
+        self.assertIsNone(parse_double_tangent_problem(p+" e) Chứng minh một kết luận khác."))
+        with self.assertRaises(ValueError):
+            commands({**spec,"d":3})
+
 if __name__=="__main__":
     unittest.main()
