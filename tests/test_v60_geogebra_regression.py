@@ -613,7 +613,18 @@ for(const geo of geometries){
   obstacles.nameBoxes=names;
   const items=geo.measurements.map(m=>({anchor:project(m.anchor),attachment:m.attachment?m.attachment.map(project):null,w:m.text.length*7.5+2,h:20}));
   const placed=layoutMeasurementLabels(items,obstacles,width,height);
+  if(geo===geometries[0]&&width>=360){
+   assert.ok(placed.every(Boolean),'both measured lengths must fit the ordinary 5-12-13 chord diagram');
+  }
   for(const r of placed.filter(Boolean)){
+   for(const [x,y] of obstacles.points)
+    assert.ok(r.x+r.w+3<=x-4||r.x-3>=x+4||r.y+r.h+3<=y-4||r.y-3>=y+4);
+   for(const [a,b] of obstacles.lines){
+    for(let j=0;j<=80;j++){
+     const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
+     assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
+    }
+   }
    for(const n of names)assert.ok(r.x+r.w<=n.x||n.x+n.w<=r.x||r.y+r.h<=n.y||n.y+n.h<=r.y);
   }
  }
