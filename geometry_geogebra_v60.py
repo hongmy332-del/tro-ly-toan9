@@ -418,6 +418,24 @@ def measurement_layout_geometry(spec):
             last=tuple(H[i]+v[i] for i in range(2))
             right_markers.append([first,corner,last])
             lines.extend([(first,corner),(corner,last)])
+    equal_markers=[]
+    if k=="structured":
+        for group_index, group in enumerate(spec.get("equal_segments",[])):
+            # Distinct tick counts distinguish independent equality groups.
+            # Limit to three groups to keep small diagrams readable.
+            if group_index>=3: break
+            for a,b in group:
+                P,Q=pts[a],pts[b]
+                length=math.dist(P,Q)
+                if length<=0: continue
+                ux,uy=(Q[0]-P[0])/length,(Q[1]-P[1])/length
+                half=min(.035*R,.09*length)
+                for j in range(group_index+1):
+                    shift=(j-group_index/2)*half*1.3
+                    mx=(P[0]+Q[0])/2+shift*ux
+                    my=(P[1]+Q[1])/2+shift*uy
+                    tick=[(mx-half*uy,my+half*ux),(mx+half*uy,my-half*ux)]
+                    equal_markers.append(tick);lines.append(tuple(tick))
     names=[]
     if k=="structured":
         names=spec.get("annotation_names",[])
@@ -460,7 +478,7 @@ def measurement_layout_geometry(spec):
                     attachment=[pts[match[1]],pts[match[2]]]
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers}
+    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers}
 
 
 def render_geogebra(spec):
@@ -477,7 +495,7 @@ def render_geogebra(spec):
     from pathlib import Path
     layout_js = Path(__file__).with_name("geometry_label_layout_v61.js").read_text(encoding="utf-8")
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;font:13px system-ui,sans-serif}#status:not([hidden]){padding:5px 0}#stage{position:relative;display:inline-block;max-width:100%;vertical-align:top}#ggb{overflow:hidden;pointer-events:none}#measurements{position:absolute;inset:0;pointer-events:none;overflow:hidden} .measurement{position:absolute;white-space:nowrap;font:14px Arial,sans-serif;color:#143452;line-height:18px}#givens{color:#173a59;padding:4px 0;line-height:1.35}#fit{margin:4px 0}</style>
+<style>body{margin:0;font:13px system-ui,sans-serif}#status:not([hidden]){padding:5px 0}#stage{position:relative;display:inline-block;max-width:100%;vertical-align:top}#ggb{overflow:hidden;pointer-events:none}#measurements{position:absolute;inset:0;pointer-events:none;overflow:hidden} .point-name,.measurement{position:absolute;white-space:nowrap;font:14px Arial,sans-serif;color:#143452;line-height:18px}#givens{color:#173a59;padding:4px 0;line-height:1.35}#fit{margin:4px 0}</style>
 <div id="status" role="status">Đang tải GeoGebra…</div><div id="stage"><div id="ggb"></div><div id="measurements" aria-label="Số đo trên hình"></div></div><div id="givens" hidden></div>
 <button id="fit" type="button" disabled>Đưa hình về đúng tỉ lệ</button>
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
@@ -494,11 +512,28 @@ function placeMeasurements(view){
  const marks=document.createElementNS("http://www.w3.org/2000/svg","svg");
  marks.setAttribute("width",String(w));marks.setAttribute("height",String(h));
  marks.style.position="absolute";marks.style.inset="0";overlay.appendChild(marks);
- for(const marker of layoutData.right_markers){
+ for(const marker of [...layoutData.right_markers,...layoutData.equal_markers]){
    const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
    line.setAttribute("points",marker.map(p=>project(p).join(",")).join(" "));
    line.setAttribute("fill","none");line.setAttribute("stroke","#173a59");
    line.setAttribute("stroke-width","1.4");marks.appendChild(line);
+ }
+ if(kind==='structured'){
+   const pointNames=Object.entries(layoutData.named_points);
+   const nameElements=pointNames.map(([name])=>{
+     const span=document.createElement("span");span.className="point-name";span.textContent=name;
+     span.style.visibility="hidden";overlay.appendChild(span);return span;
+   });
+   const nameItems=pointNames.map(([name,p],i)=>({
+     point:project(p),w:Math.ceil(nameElements[i].getBoundingClientRect().width)+2,
+     h:Math.ceil(nameElements[i].getBoundingClientRect().height)+2
+   }));
+   const namePositions=layoutPointNames(nameItems,obstacles,w,h);
+   if(namePositions.some(p=>!p))throw Error("point label placement");
+   namePositions.forEach((p,i)=>{
+     const el=nameElements[i];el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
+   });
+   obstacles.nameBoxes=namePositions;
  }
  const elements=layoutData.measurements.map(item=>{
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
@@ -557,7 +592,7 @@ appletOnLoad:function(api){
  for(const cmd of cmds){
    const name=cmd.split('=')[0], point=/^[A-Z]$/.test(name);
    api.setFixed(name,true,false);
-   api.setLabelVisible(name,point);
+   api.setLabelVisible(name,point && kind!=='structured');
    api.setColor(name,point?20:30,point?52:105,point?82:170);
    if(point){api.setPointSize(name,3);}
    else{api.setLineThickness(name,3);}
