@@ -404,6 +404,22 @@ def measurement_layout_geometry(spec):
         m=re.fullmatch(r"[a-z]\w*=Segment\(("+endpoint+r"),("+endpoint+r")\)",cmd)
         if m:
             lines.append((point(m[1]),point(m[2])))
+    angle_markers=[]; sector_polygons=[]; arc_highlights=[]
+    if k=="structured":
+        sectors=spec.get("sector_highlights",[])
+        for a,o,b,deg in spec.get("central_angles",[]):
+            x,y=pts[o]
+            start=math.atan2(pts[a][1]-y,pts[a][0]-x)
+            sweep=math.radians(deg)
+            def arc(radius):
+                return [(x+radius*math.cos(start+sweep*i/64),y+radius*math.sin(start+sweep*i/64)) for i in range(65)]
+            inner=arc(.22*R)
+            outer=arc(R)
+            angle_markers.append(inner)
+            lines.extend(zip(inner,inner[1:]))
+            arc_highlights.append(outer)
+            if (a,o,b,deg) in sectors:
+                sector_polygons.append([pts[o],*outer])
     right_markers=[]
     if k=="structured":
         for p,h,q in spec.get("right_angles",[]):
@@ -478,7 +494,7 @@ def measurement_layout_geometry(spec):
                     attachment=[pts[match[1]],pts[match[2]]]
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers}
+    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
 
 
 def render_geogebra(spec):
@@ -512,6 +528,20 @@ function placeMeasurements(view){
  const marks=document.createElementNS("http://www.w3.org/2000/svg","svg");
  marks.setAttribute("width",String(w));marks.setAttribute("height",String(h));
  marks.style.position="absolute";marks.style.inset="0";overlay.appendChild(marks);
+ for(const sector of layoutData.sector_polygons){
+   const poly=document.createElementNS("http://www.w3.org/2000/svg","polygon");
+   poly.setAttribute("points",sector.map(p=>project(p).join(",")).join(" "));
+   poly.setAttribute("fill","#397ab9");poly.setAttribute("fill-opacity","0.12");
+   poly.setAttribute("stroke","none");marks.appendChild(poly);
+ }
+ for(const [arcs,color,thickness] of [[layoutData.arc_highlights,"#1e69aa","2.5"],[layoutData.angle_markers,"#173a59","1.4"]]){
+   for(const arc of arcs){
+     const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+     line.setAttribute("points",arc.map(p=>project(p).join(",")).join(" "));
+     line.setAttribute("fill","none");line.setAttribute("stroke",color);
+     line.setAttribute("stroke-width",thickness);marks.appendChild(line);
+   }
+ }
  for(const marker of [...layoutData.right_markers,...layoutData.equal_markers]){
    const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
    line.setAttribute("points",marker.map(p=>project(p).join(",")).join(" "));
