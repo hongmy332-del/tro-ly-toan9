@@ -98,5 +98,38 @@ class TestV60(unittest.TestCase):
         concentric={"kind":"two_circles","R":6,"r":3,"d":0}
         self.assertNotIn("q3=Segment(O,P)",given_annotations(concentric))
 
+    def test_ggb05_focus_and_review(self):
+        from circle_tutor import ask_tutor, v60_linked_parts, v60_active_part, v60_annulus_review
+        p="Cho hai đường tròn (O; 6 cm) và (O'; 3 cm), biết OO' = 9 cm. a) Xác định vị trí tương đối của hai đường tròn. b) Tính diện tích hình vành khuyên giới hạn bởi hai đường tròn đồng tâm có bán kính lần lượt bằng bán kính của hai đường tròn đã cho."
+        specs=v60_linked_parts(p)
+        self.assertEqual(set(specs),{"two_circles","annulus"})
+        self.assertEqual(v60_active_part("Em xong câu a rồi. Giờ làm câu b.", "a"),"b")
+        self.assertEqual(v60_active_part("Em tính thế này đúng chưa?", "b"),"b")
+        messages=[]
+        model={}
+        steps=[
+            ("Em làm câu a trước. Hai đường tròn ở vị trí nào?","a","b17"),
+            ("Em xong câu a rồi. Giờ làm câu b: tính diện tích hình vành khuyên.","b","b15"),
+            ("Em trình bày lời giải câu b như sau: S = π·6² − π·3² = 27π cm². Em làm đúng chưa?","b","b15"),
+        ]
+        for i,(step,part,lesson) in enumerate(steps,1):
+            messages.append({"role":"student","text":step})
+            reply,source,meta=ask_tutor(p,step,"b15",messages,i,False,learner_model=model)
+            self.assertEqual(meta["v60_active_part"],part)
+            self.assertEqual(meta["lesson"],lesson)
+            self.assertFalse(meta["lesson_completed"])
+            self.assertFalse(meta["session_closed"])
+            self.assertEqual(meta["v60_focus_changed"],i<3)
+            if part=="a":
+                self.assertNotIn("diện tích",reply.lower())
+            if i==3:
+                self.assertIn("đều đúng",reply)
+                self.assertTrue(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+            messages.append({"role":"assistant","text":reply})
+            model=meta["learning"]
+        self.assertIn("chưa đúng",v60_annulus_review("S=π·6²−π·3²=26π cm².",specs["annulus"]))
+        self.assertIn("sửa đơn vị",v60_annulus_review("S=π·6²−π·3²=27π cm.",specs["annulus"]))
+        self.assertIsNone(v60_annulus_review("Em đoán 27π.",specs["annulus"]))
+
 if __name__=="__main__":
     unittest.main()
