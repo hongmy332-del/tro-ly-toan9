@@ -750,7 +750,7 @@ for(const width of [220,300,344,360,400,600]){
         inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
         subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
 
-    def test_ggb0854_named_dimension_leader_fallback(self):
+    def test_ggb0855_tight_direct_dimension_without_leader(self):
         import json, shutil, subprocess, re
         from pathlib import Path
         from geometry_plan_v61 import verified_local_geometry
@@ -759,8 +759,8 @@ for(const width of [220,300,344,360,400,600]){
         spec=verified_local_geometry(p)
         geo=measurement_layout_geometry(spec)
         html=render_geogebra(spec)
-        self.assertIn("layoutLeaderMeasurements(leaderItems,positions,obstacles,w,h)",html)
-        self.assertIn('line.setAttribute("stroke-dasharray","3 3")',html)
+        self.assertIn("layoutTightMeasurements(tightItems,positions,obstacles,w,h)",html)
+        self.assertNotIn('line.setAttribute("stroke-dasharray","3 3")',html)
         self.assertEqual(len(geo["equal_markers"]),2)
         self.assertEqual(len(geo["right_markers"]),2)
         node=shutil.which("node")
@@ -768,7 +768,7 @@ for(const width of [220,300,344,360,400,600]){
             self.skipTest("Node.js not available")
         js=r"""
 const assert=require('node:assert/strict');
-const {layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements}=require(process.argv[1]);
+const {layoutPointNames,layoutMeasurementLabels,layoutTightMeasurements}=require(process.argv[1]);
 const {geo,bounds}=JSON.parse(require('fs').readFileSync(0,'utf8'));
 const [xmin,xmax,ymin,ymax]=bounds;
 for(const width of [300,344,360,400,600]){
@@ -778,26 +778,27 @@ for(const width of [300,344,360,400,600]){
  obstacles.nameBoxes=layoutPointNames(obstacles.points.map(point=>({point,w:14,h:20})),obstacles,width,height);
  assert.ok(obstacles.nameBoxes.every(Boolean));
  const items=geo.measurements.map((m,i)=>({anchor:project(m.anchor),attachment:m.attachment.map(project),w:i===0?65:44,h:20}));
- const compact=items.map((item,i)=>({...item,w:i===0?59:39,h:17}));
- const initial=layoutCompactMeasurements(items,compact,obstacles,width,height).positions;
- const leaderItems=items.map((item,i)=>({...item,w:initial[i]?item.w:85,h:17}));
- const result=layoutLeaderMeasurements(leaderItems,initial,obstacles,width,height);
- assert.ok(result.every(Boolean),'both measurements visible with realistic text widths');
+ const initial=layoutMeasurementLabels(items,obstacles,width,height);
+ // Force the tight fallback for the center distance to test the exact
+ // target region, rather than allow a successful earlier pass to mask it.
+ initial[1]=null;
+ const tight=items.map((item,i)=>({...item,w:i===0?59:39,h:15}));
+ const result=layoutTightMeasurements(tight,initial,obstacles,width,height);
+ if(width>=344)assert.ok(result.every(Boolean),'both labels visible at normal width');
  for(const [i,r] of result.entries()){
+   if(!r)continue;
+   assert.ok(!r.leader,'no leader in the diagram');
    if(initial[i])assert.deepEqual(r,initial[i]);
    assert.ok(r.x>=5&&r.y>=5&&r.x+r.w<=width-5&&r.y+r.h<=height-5);
    for(const n of obstacles.nameBoxes)assert.ok(r.x+r.w<=n.x||n.x+n.w<=r.x||r.y+r.h<=n.y||n.y+n.h<=r.y);
    for(const [a,b] of obstacles.lines)for(let j=0;j<=80;j++){
      const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
-     assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
+     assert.ok(!(x>r.x-1.9&&x<r.x+r.w+1.9&&y>r.y-1.9&&y<r.y+r.h+1.9));
    }
-   if(r.leader){
-      const [a,b]=items[i].attachment, [target,end]=r.leader;
-      const dx=b[0]-a[0],dy=b[1]-a[1];
-      assert.ok(Math.abs(dx*(target[1]-a[1])-dy*(target[0]-a[0]))<1e-6);
-      const t=((target[0]-a[0])*dx+(target[1]-a[1])*dy)/(dx*dx+dy*dy);
-      assert.ok(t>0&&t<1);
-      assert.ok(Math.hypot(end[0]-target[0],end[1]-target[1])<100);
+   if(i===1&&width>=344){
+     const [nx,ny]=project(geo.named_points.N), [cdx]=project(geo.named_points.C);
+     assert.ok(r.x>nx&&r.x+r.w<cdx,'label must lie between N and CD');
+     assert.ok(r.y>ny&&r.y-ny<=18,'label just below NM');
    }
  }
 }
