@@ -420,7 +420,22 @@ def measurement_layout_geometry(spec):
         m=re.fullmatch(r't\d+=Text\("([^"]+)",\(('+nums+r'),('+nums+r')\)\)',cmd)
         if m:
             i=len(measurements)
-            measurements.append({"text":m[1],"anchor":[float(m[2]),float(m[3])],
+            anchor=[float(m[2]),float(m[3])]
+            if k=="structured" and m[1].startswith("R = "):
+                center=pts[spec["center"]]
+                radial=[]
+                for a,b in spec["segments"]:
+                    u,v=pts[a],pts[b]
+                    if math.dist(u,center)<1e-9*R and math.isclose(math.dist(v,center),R,rel_tol=1e-8):
+                        radial.append(v)
+                    elif math.dist(v,center)<1e-9*R and math.isclose(math.dist(u,center),R,rel_tol=1e-8):
+                        radial.append(u)
+                    elif math.isclose(math.dist(u,v),2*R,rel_tol=1e-8) and math.dist(((u[0]+v[0])/2,(u[1]+v[1])/2),center)<1e-8*R:
+                        radial.extend((u,v))
+                if radial:
+                    target=max(radial,key=lambda p:min((math.dist(((p[0]+center[0])/2,(p[1]+center[1])/2),q) for q in pts.values() if q!=center and q!=p),default=R))
+                    anchor=[(target[0]+center[0])/2,(target[1]+center[1])/2]
+            measurements.append({"text":m[1],"anchor":anchor,
                 "description":names[i] if i<len(names) else m[1]})
     return {"points":list(pts.values()),"lines":lines,"measurements":measurements}
 
@@ -431,7 +446,11 @@ def render_geogebra(spec):
     payload = json.dumps(cmds, ensure_ascii=True)
     bounds = json.dumps(drawing_bounds(spec), allow_nan=False)
     annotations = json.dumps([cmd for cmd in given_annotations(spec) if "=Text(" not in cmd], ensure_ascii=True)
-    layout_data = json.dumps(measurement_layout_geometry(spec), ensure_ascii=True, allow_nan=False)
+    layout=measurement_layout_geometry(spec)
+    layout["illustrative_dimensions"]=(spec["kind"]=="double_tangent" or
+        (spec["kind"]=="double_tangent_param" and not spec["distance_given"]) or
+        (spec["kind"]=="structured" and not any(item["text"].startswith("R = ") for item in layout["measurements"])))
+    layout_data = json.dumps(layout, ensure_ascii=True, allow_nan=False)
     from pathlib import Path
     layout_js = Path(__file__).with_name("geometry_label_layout_v61.js").read_text(encoding="utf-8")
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -450,7 +469,7 @@ function placeMeasurements(view){
  const project=([x,y])=>[w/2+(x-cx)/unitsPerPixel,h/2-(y-cy)/unitsPerPixel];
  const obstacles={points:layoutData.points.map(project),lines:layoutData.lines.map(line=>line.map(project))};
  const elements=layoutData.measurements.map(item=>{
-   const span=document.createElement("span");span.className="measurement";span.textContent=item.text;
+   const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
  const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
@@ -525,8 +544,8 @@ appletOnLoad:function(api){
     const view=fitDrawing(api);
     placeMeasurements(view);
     clearTimeout(timer);fit.disabled=false;
-    status.hidden=annotationsOK;
-    status.textContent=annotationsOK?"":"Một số nét hỗ trợ chưa hiển thị."
+    status.hidden=annotationsOK&&!layoutData.illustrative_dimensions;
+    status.textContent=annotationsOK?"Hình minh họa (kích thước chưa cho không phải số đo thực).":"Một số nét hỗ trợ chưa hiển thị."
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
     else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();status.textContent='Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Không dùng hình này để suy luận.';fit.disabled=false;}
