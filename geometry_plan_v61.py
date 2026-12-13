@@ -78,7 +78,7 @@ def compile_plan(problem, plan):
     ops=plan["ops"]
     if not isinstance(ops,list) or not 2<=len(ops)<=24:
         _fail()
-    points={}; segments=[]; annotations=[]; details=[]; evidence_rows=[]
+    points={}; segments=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
     center=None; R=None; radius_given=None; illustrative=False
     on_circle=set(); outside=set(); measured_segments={}
     def add(p,xy):
@@ -103,8 +103,9 @@ def compile_plan(problem, plan):
             if all(math.hypot(R*math.cos(t)-x,R*math.sin(t)-y)>R*.15 for x,y in points.values()):
                 return t
         _fail()
-    def mark(text,x,y):
+    def mark(text,x,y,description=None):
         annotations.append((text,x,y))
+        annotation_names.append(description or text)
     for item in ops:
         if not isinstance(item,dict) or item.get("op") not in SCHEMA:
             _fail()
@@ -176,7 +177,7 @@ def compile_plan(problem, plan):
                     _fail("inconsistent_measure")
                 seg(a,b)
                 u,v=get(b);mx,my=(x+u)/2,(y+v)/2
-                mark(f"{length:g} cm",mx+.13*R*(-(v-y)/length),my+.13*R*((u-x)/length))
+                mark(f"{length:g} cm",mx+.13*R*(-(v-y)/length),my+.13*R*((u-x)/length),f"{a}{b} = {length:g} cm")
                 measured_segments[frozenset((a,b))]=length
                 details.append(f"{a},{b} thuộc ({center}); {a}{b} = {length:g} cm")
             elif op=="midpoint":
@@ -197,7 +198,7 @@ def compile_plan(problem, plan):
                 x,y=get(a); t=math.atan2(y,x)
                 radial(b,t+math.radians(angle));seg(center,a);seg(center,b)
                 t+=math.radians(angle)/2
-                mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t))
+                mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t),f"{a}{center}{b} = {angle:g}°")
                 details.append(f"Góc {a}{center}{b} = {angle:g}°")
             elif op=="outside":
                 if "nam ngoai" not in norm: _fail()
@@ -207,7 +208,7 @@ def compile_plan(problem, plan):
                 if not R<d<=10000: _fail()
                 p=names["point"];add(p,(d,0.));outside.add(p);seg(center,p)
                 if item["distance_cm"] is not None:
-                    mark(f"{d:g} cm",.45*d,-.17*R)
+                    mark(f"{d:g} cm",.45*d,-.17*R,f"{center}{p} = {d:g} cm")
                     measured_segments[frozenset((center,p))]=d
                 details.append(f"{p} ngoài ({center})"+(f"; {center}{p} = {d:g} cm" if item["distance_cm"] is not None else ""))
             elif op=="tangent_pair":
@@ -242,7 +243,7 @@ def compile_plan(problem, plan):
     if len(points)<2 or len(points)>20:
         _fail()
     return {"kind":"structured","R":R,"center":center,"points":points,
-            "segments":segments,"annotations":annotations,"details":details,
+            "segments":segments,"annotations":annotations,"annotation_names":annotation_names,"details":details,
             "evidence":evidence_rows,"illustrative":illustrative}
 
 def split_geometry_clauses(problem):
