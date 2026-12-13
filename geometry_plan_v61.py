@@ -37,6 +37,7 @@ tangent_pair: point, a, b, center (điểm ngoài đã dựng, hai tiếp điể
 intersection: point, a, b, c, d (giao điểm hai đường thẳng AB và CD đã xác định).
 Tên điểm chỉ một chữ cái Latin in hoa. Chỉ dùng một đường tròn.
 Thứ tự phải thỏa phụ thuộc. Không đưa điều cần chứng minh/tính vào ops.
+QUAN TRỌNG: Nếu câu hỏi yêu cầu chứng minh vuông góc hoặc song song, đó là mục tiêu, KHÔNG phải giả thiết chưa hỗ trợ. Không trả unsupported chỉ vì mục tiêu có từ vuông góc, song song, tính độ dài. Điểm thuộc đường tròn khác các điểm đã dựng được bảo đảm bởi phép dựng không trùng điểm, không cần thao tác riêng. Đường kính tự tạo hai đầu trên đường tròn; chord_length tự tạo đầu dây chưa có. Không lặp on_circle cho điểm đã được tạo bởi đường kính hoặc dây.
 Các giả thiết bổ sung ở từng câu được phép, kể cả sau chữ "biết", nhưng evidence chỉ trích phần giả thiết, không kèm yêu cầu tính/chứng minh. Với BC = 8 cm và B,C thuộc đường tròn, dùng chord_length với evidence "BC = 8 cm". Dựng dây trước trung điểm/giao điểm phụ thuộc vào dây. Không dùng on_circle để đặt điểm tùy ý nếu có độ dài dây đã cho; chord_length tự dựng điểm đó. Nếu cả hai điểm chưa có, chọn một đầu làm điểm tự do. Nếu có điều kiện khác như góc khác, vị trí cung, song song,
 vuông góc cho trước hoặc quan hệ chưa hỗ trợ thì trả unsupported, không bỏ qua.
 Không trả markdown. Không thêm trường khác."""
@@ -244,6 +245,101 @@ def compile_plan(problem, plan):
             "segments":segments,"annotations":annotations,"details":details,
             "evidence":evidence_rows,"illustrative":illustrative}
 
+def split_geometry_clauses(problem):
+    """Separate simple goals from givens while keeping verbatim source spans.
+
+    Only remove clearly identified goals; any ambiguous clause is retained.
+    Decimal points inside numbers are not sentence separators.
+    """
+    givens,goals=[],[]
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+",problem.strip()):
+        sentence=re.sub(r"^\s*[a-z]\)\s*","",sentence.strip(),flags=re.I)
+        if not sentence:
+            continue
+        if re.match(r"^(?:chứng minh|tính|so sánh|xác định)\b",sentence,re.I):
+            # The suffix after an explicit "biết" is a given even when it
+            # occurs after a question. Keep its exact text for evidence.
+            tail=re.search(r"[,;]\s*(?:cho\s+)?biết\s+(.+)",sentence,re.I)
+            if tail:
+                goals.append(sentence[:tail.start()].strip())
+                givens.append(tail[1].strip())
+            elif re.search(r"\b(?:biết|cho|vẽ|kẻ|gọi|lấy|nếu|khi|giả sử|sao cho|với điều kiện)\b",sentence,re.I):
+                givens.append(sentence)  # ambiguous: do not discard
+            else:
+                goals.append(sentence)
+        else:
+            givens.append(sentence)
+    return givens,goals
+
+
+def explicit_circle_plan(problem):
+    """Independent limited fallback for explicit one-circle relations.
+
+    Every retained clause must be consumed by the grammar. This is not a
+    solver for arbitrary geometry, and never treats goals as hypotheses.
+    """
+    givens,_=split_geometry_clauses(problem)
+    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; center=None
+    for raw in givens:
+        ev=raw.strip(" .;")
+        n=_diagram_text(ev)
+        m=re.fullmatch(r"cho duong tron\s*\(\s*([a-z]);\s*(\d+(?:[.,]\d+)?)\s*cm\s*\)(?:\s+co duong kinh\s+([a-z])([a-z]))?",n)
+        if m:
+            if center is not None: _fail("unsupported")
+            center=m[1].upper()
+            ops.append(dict(op="circle",center=center,radius_cm=float(m[2].replace(",",".")),evidence=ev))
+            if m[3]:
+                diam.append(dict(op="diameter",a=m[3].upper(),b=m[4].upper(),center=center,evidence=ev))
+            continue
+        if center is None: _fail("unsupported")
+        o=center.lower()
+        m=re.fullmatch(r"(?:ve|ke)\s+duong kinh\s+([a-z])([a-z])\s+cua\s*(?:duong tron\s*)?\("+o+r"\)",n)
+        if m:
+            diam.append(dict(op="diameter",a=m[1].upper(),b=m[2].upper(),center=center,evidence=ev));continue
+        m=re.fullmatch(r"lay(?: diem)?\s+([a-z])\s+thuoc\s+(?:duong tron\s*)?\("+o+r"\)(?:,\s*khac\s+([a-z])\s+va\s+([a-z]))?",n)
+        if m:
+            on.append((dict(op="on_circle",point=m[1].upper(),center=center,evidence=ev),[v.upper() for v in (m[2],m[3]) if v]));continue
+        m=re.fullmatch(r"goi\s+([a-z])\s+la trung diem cua\s+(?:day\s+|doan thang\s+)?([a-z])([a-z])",n)
+        if m:
+            mid.append(dict(op="midpoint",point=m[1].upper(),a=m[2].upper(),b=m[3].upper(),evidence=ev));continue
+        m=re.fullmatch(r"(?:biet\s+)?(?:do dai\s+)?(?:day\s+)?([a-z])([a-z])\s*(?:=|bang|la)\s*(\d+(?:[.,]\d+)?)\s*cm",n)
+        if m:
+            chords.append(dict(op="chord_length",a=m[1].upper(),b=m[2].upper(),center=center,length_cm=float(m[3].replace(",",".")),evidence=ev));continue
+        m=re.fullmatch(r"noi\s+([a-z]{2}(?:(?:,\s*|\s+va\s+)[a-z]{2})*)",n)
+        if m:
+            for pair in re.findall(r"[a-z]{2}",m[1]):
+                if pair=="va":continue
+                segs.append(dict(op="segment",a=pair[0].upper(),b=pair[1].upper(),evidence=ev))
+            continue
+        _fail("unsupported")
+    if center is None: _fail("unsupported")
+    declared={p for d in diam for p in (d["a"],d["b"])}|{item["point"] for item,_ in on}
+    if any(not {d["a"],d["b"]}<=declared for d in chords): _fail("unsupported")
+    if any(not set(excluded)<=declared or item["point"] in excluded for item,excluded in on): _fail("unsupported")
+    # Topological construction: diameter, measured chord, free points,
+    # midpoints, explicitly joined segments. No coordinates from the parser.
+    made={center}; circle_points=set()
+    for d in diam:
+        a,b=d["a"],d["b"]
+        if a in made or b in made: _fail("unsupported")
+        ops.append(d);made.update((a,b));circle_points.update((a,b))
+    pending=list(chords)
+    while pending:
+        ready=next((d for d in pending if d["a"] in circle_points or d["b"] in circle_points),pending[0])
+        pending.remove(ready)
+        ops.append(ready);made.update((ready["a"],ready["b"]));circle_points.update((ready["a"],ready["b"]))
+    for item,_ in on:
+        if item["point"] not in circle_points:
+            ops.append(item);made.add(item["point"]);circle_points.add(item["point"])
+    pending=list(mid)
+    while pending:
+        ready=next((d for d in pending if d["a"] in made and d["b"] in made),None)
+        if ready is None or ready["point"] in made: _fail("unsupported")
+        pending.remove(ready);ops.append(ready);made.add(ready["point"])
+    ops.extend(segs)
+    return {"status":"ok","ops":ops}
+
+
 def analyze_problem(problem, api_key, model):
     """Use the existing model replacement policy; caller handles consent."""
     if not isinstance(problem,str) or not 1<=len(problem)<=6000 or not api_key:
@@ -254,18 +350,37 @@ def analyze_problem(problem, api_key, model):
     client=genai.Client(api_key=api_key,http_options=types.HttpOptions(timeout=30000))
     cfg=types.GenerateContentConfig(system_instruction=INSTRUCTION,
         response_mime_type="application/json",max_output_tokens=3500)
+    givens,goals=split_geometry_clauses(problem)
+    payload={"problem":problem,"hypothesis_candidates":givens,"goal_candidates":goals}
+    last_error=None
+    for attempt in range(2):
+        if attempt:
+            payload["review_note"]="Kiểm tra lại các giả thiết và thao tác được hỗ trợ. Không coi mục tiêu chứng minh/tính là ràng buộc. Ưu tiên dựng đường kính, dây có độ dài, rồi trung điểm. Chỉ unsupported nếu thực sự có giả thiết không biểu diễn được."
+        try:
+            result,_,_=generate_with_legacy_replacement(client.models,model=model,
+                contents=json.dumps(payload,ensure_ascii=False),config=cfg)
+        except Exception:
+            last_error=GeometryPlanError("gemini_request")
+            break  # do not retry auth/quota/transport failures
+        try:
+            raw=result.text or ""
+            if len(raw)>30000: _fail()
+            try:
+                plan=json.loads(raw)
+            except (ValueError,TypeError):
+                _fail("invalid_json")
+            spec=compile_plan(problem,plan)
+            spec["analysis_source"]="Gemini"
+            return spec
+        except GeometryPlanError as exc:
+            last_error=exc
+    # Independently verified, limited grammar; no silent fake AI success.
     try:
-        result,_,_=generate_with_legacy_replacement(client.models,model=model,
-            contents=json.dumps({"problem":problem},ensure_ascii=False),config=cfg)
-    except Exception:
-        _fail("gemini_request")
-    raw=result.text or ""
-    if len(raw)>30000: _fail()
-    try:
-        plan=json.loads(raw)
-    except (ValueError,TypeError):
-        _fail("invalid_json")
-    return compile_plan(problem,plan)
+        spec=compile_plan(problem,explicit_circle_plan(problem))
+        spec["analysis_source"]="Quy tắc hình học dự phòng"
+        return spec
+    except GeometryPlanError:
+        raise last_error or GeometryPlanError("unsupported")
 
 def structured_commands(spec):
     # Compiler emits only bounded point names, coordinates, and segment names.
