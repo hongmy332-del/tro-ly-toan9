@@ -20,6 +20,7 @@ SCHEMA = {
     "central_angle": ("a","b","center","degrees","evidence"),
     "outside": ("point","center","distance_cm","evidence"),
     "tangent_pair": ("point","a","b","center","evidence"),
+    "single_tangent": ("point","a","center","evidence"),
     "intersection": ("point","a","b","c","d","evidence"),
 }
 INSTRUCTION = """Bạn chỉ phân tích giả thiết hình học thuộc Chương V Toán 9 KNTT.
@@ -38,6 +39,7 @@ midpoint: point, a, b (hai đầu đã có);
 segment: a, b (đã có);
 central_angle: a, b, center, degrees (góc ở tâm đã cho, b chưa dựng, a đã có hoặc cả hai chưa có);
 outside: point, center, distance_cm (khoảng cách tâm đã cho bằng cm, hoặc null);
+single_tangent: point, a, center (điểm ngoài đã dựng, tiếp điểm chưa dựng; evidence trích câu kẻ tiếp tuyến PA với đường tròn (O) tại A);
 tangent_pair: point, a, b, center (điểm ngoài đã dựng, hai tiếp điểm chưa dựng);
 intersection: point, a, b, c, d (giao điểm hai đường thẳng AB và CD đã xác định).
 Tên điểm chỉ một chữ cái Latin in hoa. Chỉ dùng một đường tròn.
@@ -278,13 +280,27 @@ def compile_plan(problem, plan):
                     mark(f"{d:g} cm",.45*d,-.17*R,f"{center}{p} = {d:g} cm")
                     measured_segments[frozenset((center,p))]=d
                 details.append(f"{p} ngoài ({center})"+(f"; {center}{p} = {d:g} cm" if item["distance_cm"] is not None else ""))
-            elif op=="tangent_pair":
-                if "tiep tuyen" not in norm: _fail()
-                p,a,b=names["point"],names["a"],names["b"]
-                if p not in outside: _fail()
-                d,_=get(p);x=R*R/d;y=R*math.sqrt(1-(R/d)**2)
-                add(a,(x,y));add(b,(x,-y));on_circle.update((a,b));seg(p,a);seg(p,b)
-                details.append(f"{p}{a}, {p}{b} là hai tiếp tuyến")
+            elif op in ("single_tangent","tangent_pair"):
+                p,a=names["point"],names["a"]
+                pl,al,ol=p.lower(),a.lower(),center.lower()
+                prefix=r"(?:tu|qua)\s+"+pl+r"\s+(?:ke|ve)\s+"
+                suffix=r"\s+voi duong tron\s*\("+ol+r"\)"
+                if op=="single_tangent":
+                    pattern=prefix+r"tiep tuyen\s+"+pl+al+suffix+r"(?:\s+tai\s+"+al+r"|,\s*"+al+r"\s+la tiep diem)"
+                else:
+                    b=names["b"];bl=b.lower()
+                    pattern=prefix+r"hai tiep tuyen\s+"+pl+al+r"\s*(?:,|va)\s*"+pl+bl+suffix+r"(?:,\s*(?:trong do\s+)?"+al+r"\s+va\s+"+bl+r"\s+la cac tiep diem)?"
+                if not re.fullmatch(pattern,norm.strip(" .;")) or p not in outside:
+                    _fail("invalid_plan")
+                d,_=get(p);x=R*(R/d);y=R*math.sqrt((1-R/d)*(1+R/d))
+                add(a,(x,y));on_circle.add(a);seg(p,a);seg(center,a)
+                if op=="tangent_pair":
+                    add(b,(x,-y));on_circle.add(b);seg(p,b);seg(center,b)
+                    details.append(f"{p}{a}, {p}{b} là hai tiếp tuyến")
+                else:
+                    details.append(f"{p}{a} là tiếp tuyến tại {a}")
+                # Tangent perpendicularity and equality may be proof goals;
+                # the construction itself is exact, without inferred marks.
             elif op=="intersection":
                 if "giao diem" not in norm: _fail()
                 a,b,c,d,p=(names[k] for k in ("a","b","c","d","point"))
@@ -347,7 +363,7 @@ def explicit_circle_plan(problem):
     solver for arbitrary geometry, and never treats goals as hypotheses.
     """
     givens,_=split_geometry_clauses(problem)
-    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; feet=[]; measures=[]; declared_chords=[]; center=None
+    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; feet=[]; measures=[]; declared_chords=[]; outer=[]; tangents=[]; center=None
     # Separate only the explicit "biết" clause; preserve exact evidence spans.
     pieces=[]
     for raw in givens:
@@ -365,6 +381,15 @@ def explicit_circle_plan(problem):
             continue
         if center is None: _fail("unsupported")
         o=center.lower()
+        m=re.fullmatch(r"(?:lay|cho)\s+diem\s+([a-z])\s+nam ngoai\s+duong tron\s*\("+o+r"\)(?:\s+sao cho\s+"+o+r"\1\s*=\s*(\d+(?:[.,]\d+)?)\s*cm)?",n)
+        if m:
+            outer.append(dict(op="outside",point=m[1].upper(),center=center,distance_cm=float(m[2].replace(",",".")) if m[2] else None,evidence=ev));continue
+        m=re.fullmatch(r"(?:tu|qua)\s+([a-z])\s+(?:ke|ve)\s+tiep tuyen\s+\1([a-z])\s+voi duong tron\s*\("+o+r"\)(?:\s+tai\s+\2|,\s*\2\s+la tiep diem)",n)
+        if m:
+            tangents.append(dict(op="single_tangent",point=m[1].upper(),a=m[2].upper(),center=center,evidence=ev));continue
+        m=re.fullmatch(r"(?:tu|qua)\s+([a-z])\s+(?:ke|ve)\s+hai tiep tuyen\s+\1([a-z])\s*(?:,|va)\s*\1([a-z])\s+voi duong tron\s*\("+o+r"\)(?:,\s*(?:trong do\s+)?\2\s+va\s+\3\s+la cac tiep diem)?",n)
+        if m:
+            tangents.append(dict(op="tangent_pair",point=m[1].upper(),a=m[2].upper(),b=m[3].upper(),center=center,evidence=ev));continue
         m=re.fullmatch(r"(?:ve|ke)\s+duong kinh\s+([a-z])([a-z])\s+cua\s*(?:duong tron\s*)?\("+o+r"\)",n)
         if m:
             diam.append(dict(op="diameter",a=m[1].upper(),b=m[2].upper(),center=center,evidence=ev));continue
@@ -411,6 +436,13 @@ def explicit_circle_plan(problem):
     # Topological construction: diameter, measured chord, free points,
     # midpoints, explicitly joined segments. No coordinates from the parser.
     made={center}; circle_points=set()
+    for d in outer:
+        if d["point"] in made: _fail("unsupported")
+        ops.append(d);made.add(d["point"])
+    for d in tangents:
+        ends={d["a"]} if d["op"]=="single_tangent" else {d["a"],d["b"]}
+        if d["point"] not in made or ends&made: _fail("unsupported")
+        ops.append(d);made.update(ends);circle_points.update(ends)
     for d in diam:
         a,b=d["a"],d["b"]
         if a in made or b in made: _fail("unsupported")
