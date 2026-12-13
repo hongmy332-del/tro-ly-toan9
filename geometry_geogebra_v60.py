@@ -555,26 +555,18 @@ function placeMeasurements(view){
    if(!retry.compact)for(const el of elements){el.style.fontSize="14px";el.style.lineHeight="18px";}
  }
  if(kind==='structured' && positions.some(p=>!p)){
-   const leaderItems=items.map((item,i)=>{
+   const tightItems=items.map((item,i)=>{
      const el=elements[i];
      if(!positions[i]){
-       el.textContent=layoutData.measurements[i].description;
-       el.style.fontSize="12px";el.style.lineHeight="15px";
+       el.style.fontSize="12px";el.style.lineHeight="13px";
      }
      const rect=el.getBoundingClientRect();
-     return {...item,w:Math.ceil(rect.width)+2,h:Math.ceil(rect.height)+2};
+     return {...item,w:Math.ceil(rect.width)+1,h:Math.ceil(rect.height)+1};
    });
-   positions=layoutLeaderMeasurements(leaderItems,positions,obstacles,w,h);
+   positions=layoutTightMeasurements(tightItems,positions,obstacles,w,h);
  }
  const missing=[];
  positions.forEach((p,i)=>{const el=elements[i];if(!p){el.remove();missing.push(layoutData.measurements[i].description);return;}
-   if(p.leader){
-     const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
-     line.setAttribute("points",p.leader.map(pt=>pt.join(",")).join(" "));
-     line.setAttribute("fill","none");line.setAttribute("stroke","#64748b");
-     line.setAttribute("stroke-width","1");line.setAttribute("stroke-dasharray","3 3");
-     marks.appendChild(line);
-   }
    el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
  });
  if(missing.length){overflow.textContent=missing.join(" · ");overflow.hidden=false;}
