@@ -1095,6 +1095,38 @@ def circle_topic_tutor():
             if ggb_enabled:
                 st.caption("Chỉ hiển thị GeoGebra. Bỏ chọn ô trên để trở về hình vẽ dự phòng.")
                 manual = "Em tự dựng hình (GeoGebra)"
+                # GGB08.3: deterministic constructions have priority. The
+                # experimental fallback sends only the problem, with consent.
+                if not ggb_options and ss.get("use_ai") and ai_is_enabled():
+                    import hashlib
+                    from geometry_plan_v61 import analyze_problem
+                    problem_text = ss.get("problem", "")
+                    digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
+                    plan_key = f"ggb083_plan_{ss['id']}_{digest}"
+                    st.caption("Gemini có thể phân tích đề chưa có mẫu. Hãy đối chiếu giả thiết trước khi dùng hình.")
+                    if st.button("🤖 Phân tích giả thiết và dựng hình bằng AI", key=f"{plan_key}_run"):
+                        st.session_state.pop(plan_key, None)
+                        st.session_state.pop(f"{plan_key}_agree", None)
+                        try:
+                            with st.spinner("Đang phân tích giả thiết hình học…"):
+                                st.session_state[plan_key] = analyze_problem(
+                                    problem_text, secret_value("GEMINI_API_KEY"),
+                                    secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
+                        except Exception:
+                            st.warning("Chưa thể dựng hình từ dữ kiện này hoặc Gemini chưa phản hồi hợp lệ. Không dùng hình suy đoán.")
+                    proposed = st.session_state.get(plan_key)
+                    if proposed:
+                        st.markdown("**Giả thiết Gemini nhận diện — cần đối chiếu với đề:**")
+                        for item in proposed["evidence"]:
+                            st.write(item["relation"])
+                            st.caption("Căn cứ: " + item["evidence"])
+                        verified = st.checkbox(
+                            "Các giả thiết và số đo trên đã đúng, đầy đủ theo đề; không có kết luận cần chứng minh.",
+                            key=f"{plan_key}_agree")
+                        if verified:
+                            ggb_options["Hình theo giả thiết đã đối chiếu (AI thử nghiệm)"] = proposed
+                            if st.session_state.get(f"v60_ggb_choice_{ss['id']}") == manual:
+                                st.session_state.pop(f"v60_ggb_choice_{ss['id']}", None)
                 if not ggb_options:
                     st.info("Chưa nhận diện đủ giả thiết để dựng tự động. Em có thể tự dựng hình.")
                 choice_key = f"v60_ggb_choice_{ss['id']}"
@@ -1117,7 +1149,7 @@ def circle_topic_tutor():
                     spec = ggb_options[ggb_choice]
                     if spec["kind"] in ("double_tangent", "double_tangent_param"):
                         st.caption("Hình chung dùng cho các câu " + ", ".join(spec["parts"]) + ". Các điểm giữ nguyên vị trí; chưa đánh dấu kết luận cần chứng minh.")
-                    components.html(render_geogebra(spec), height=450 if spec["kind"] in ("double_tangent", "double_tangent_param") else 390, scrolling=True)
+                    components.html(render_geogebra(spec), height=450 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
         
         if diagram:
             if not ggb_enabled:
