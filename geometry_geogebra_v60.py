@@ -189,6 +189,9 @@ def construction_options(problem, existing=None):
 
 def commands(spec):
     k = spec["kind"]
+    if k == "structured":
+        from geometry_plan_v61 import structured_commands
+        return structured_commands(spec)
     R = float(spec["R"])
     if not math.isfinite(R) or not 0 < R <= 10000:
         raise ValueError("radius")
@@ -246,6 +249,9 @@ def drawing_bounds(spec):
     commands(spec)  # validate dimensions and kind
     R = float(spec["R"])
     xmin, xmax = -R, R
+    if spec["kind"] == "structured":
+        pts=list(spec["points"].values())
+        return [min([-R]+[p[0] for p in pts]),max([R]+[p[0] for p in pts]),min([-R]+[p[1] for p in pts]),max([R]+[p[1] for p in pts])]
     if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
     elif spec["kind"] == "two_circles":
@@ -264,6 +270,9 @@ def given_annotations(spec):
     def label(name, value, x, y):
         return f'{name}=Text("{value}",{pos(x,y)})'
     kind = spec["kind"]
+    if kind == "structured":
+        from geometry_plan_v61 import structured_annotations
+        return structured_annotations(spec)
     if kind == "double_tangent_param":
         n,x,y = _parametric_points(spec)
         d=float(spec["d"])
@@ -319,6 +328,8 @@ def given_summary(spec):
     fmt = lambda v: format(float(v), ".12g")
     R = fmt(spec["R"])
     kind = spec["kind"]
+    if kind == "structured":
+        return "Hình theo giả thiết đã đối chiếu; " + ("vị trí hoặc kích thước chưa cho chỉ minh họa." if spec["illustrative"] else "dữ kiện số theo đề.")
     if kind == "double_tangent_param":
         n,_,_ = _parametric_points(spec)
         o,m,a,b,h=(n[k] for k in ("o","m","a","b","h"))
