@@ -19,9 +19,10 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   }
   const pointBoxes=obstacles.points.map(([x,y])=>({x:x-21,y:y-24,w:49,h:45}));
   const inside=r=>r.x>=margin&&r.y>=margin&&r.x+r.w<=width-margin&&r.y+r.h<=height-margin;
-  function clear(r){
+  const linkedPointBoxes=obstacles.points.map(([x,y])=>({x:x-10,y:y-24,w:38,h:34}));
+  function clear(r,linked=false){
     const expanded={x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};
-    return inside(expanded)&&!pointBoxes.some(b=>overlap(expanded,b))
+    return inside(expanded)&&!(linked?linkedPointBoxes:pointBoxes).some(b=>overlap(expanded,b))
       &&!boxes.some(b=>overlap(expanded,b))
       &&!obstacles.lines.some(([a,b])=>lineHitsBox(a,b,expanded));
   }
@@ -29,6 +30,35 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   for(const item of items){
     const [ax,ay]=item.anchor;
     let best=null,bestScore=Infinity;
+    // For named segment measurements, search parallel to that segment.
+    // The edge-to-line gap is bounded, not the distance to the text center.
+    // Never relocate a measurement to an unrelated segment.
+    if(item.attachment){
+      const [a,b]=item.attachment,dx=b[0]-a[0],dy=b[1]-a[1];
+      const len=Math.hypot(dx,dy);
+      if(len>1e-7){
+        const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+        const support=Math.abs(nx)*item.w/2+Math.abs(ny)*item.h/2;
+        const preferred=((ax-a[0])*nx+(ay-a[1])*ny)>=0?1:-1;
+        for(const t of [.5,.42,.58,.34,.66,.26,.74,.18,.82]){
+          for(const side of [preferred,-preferred]){
+            for(const gap of [6,9,12,15,18]){
+              const d=side*(support+gap);
+              const cx=a[0]+t*dx+d*nx,cy=a[1]+t*dy+d*ny;
+              const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
+              if(!clear(rect,true))continue;
+              const score=gap+Math.abs(t-.5)*len*.6+(side===preferred?0:2);
+              if(score<bestScore){best=rect;bestScore=score;}
+            }
+          }
+        }
+      }
+      if(best){boxes.push({x:best.x-pad,y:best.y-pad,w:best.w+2*pad,h:best.h+2*pad});}
+      // A cramped label becomes a named measurement below the drawing.
+      // It must not silently float far away from the measured segment.
+      results.push(best);
+      continue;
+    }
     // Candidate center positions near the intended label anchor, not near
     // arbitrary points. Use both sides and multiple distances.
     const maxDist=Math.min(90,Math.max(42,Math.min(width,height)*.32));
