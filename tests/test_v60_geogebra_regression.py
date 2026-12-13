@@ -671,5 +671,30 @@ for(const geo of geometries){
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0852_tangent_calculation_goals_and_safe_marks(self):
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        base="Cho đường tròn (K; 5 cm). Lấy điểm P nằm ngoài đường tròn (K) sao cho KP = 13 cm. Từ P kẻ tiếp tuyến PT với đường tròn (K) tại T."
+        p=base+" a) Tính độ dài PT. b) Tính diện tích tam giác KPT. c) Tính khoảng cách từ T đến đường thẳng KP."
+        spec=verified_local_geometry(p)
+        self.assertFalse(spec["review_required"])
+        self.assertEqual(set(spec["points"]),set("KPT"))
+        self.assertEqual(spec["right_angles"],[("K","T","P")])
+        self.assertEqual(spec["equal_segments"],[])
+        geo=measurement_layout_geometry(spec)
+        self.assertEqual(len(geo["right_markers"]),1)
+        self.assertEqual({m["description"] for m in geo["measurements"]},{"R = 5 cm","KP = 13 cm"})
+        self.assertEqual(verified_local_geometry(base+" a) Chứng minh KT vuông góc với PT. b) Tính PT.")["right_angles"],[])
+        q="Cho đường tròn (N; 6 cm). Lấy điểm M nằm ngoài đường tròn (N) sao cho NM = 10 cm. Từ M kẻ hai tiếp tuyến MC, MD với đường tròn (N), C và D là các tiếp điểm. Nối CD. Tính MC."
+        two=verified_local_geometry(q)
+        self.assertEqual(two["right_angles"],[("N","C","M"),("N","D","M")])
+        self.assertEqual(two["equal_segments"],[(("M","C"),("M","D"))])
+        for bad in [p.replace("tam giác KPT","tam giác KPH"),
+                    p.replace("tam giác KPT","tam giác KKK"),
+                    p.replace("đường thẳng KP","đường thẳng KM"),
+                    p.replace("Tính diện tích tam giác KPT","Tính diện tích tam giác KPT khi có thêm đường cao TH")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
+
 if __name__=="__main__":
     unittest.main()
