@@ -1107,6 +1107,54 @@ def v60_active_part(step: str, previous: str = "a") -> str:
     return mentions[-1] if mentions else (previous if previous in ("a","b") else "a")
 
 
+def v60_transition_step(step: str, target: str) -> str:
+    """Never forward a previous part's solution as evidence for a new part."""
+    return ("Em mới bắt đầu yêu cầu tính diện tích hình vành khuyên, "
+            "em cần gợi ý bước đầu tiên." if target == "b" else
+            "Em muốn tìm hướng xác định vị trí tương đối của hai đường tròn.")
+
+
+def v60_transition_hint(target: str) -> str:
+    return ("Sang câu b, em hãy thử viết hiệu diện tích hai hình tròn đồng tâm."
+            if target == "b" else
+            "Quay lại câu a, em hãy so sánh khoảng cách hai tâm với tổng và hiệu hai bán kính.")
+
+
+def v60_external_transition_review(step: str, spec: dict) -> str:
+    """Certify only an explicit, consistent external-tangency argument.
+    Do not treat a request to move on as proof of either part.
+    """
+    import math
+    n = normalize(step)
+    if "tiep xuc ngoai" not in n or any(t in n for t in (
+        "khong phai", "khong tiep xuc", "chua chac", "hay la", "doan", "sai"
+    )):
+        return "Câu a: chưa đủ căn cứ trong lượt này để xác nhận toàn bộ lập luận."
+    compact = re.sub(r"\s+", "", step.lower()).replace("′", "'").replace("’", "'").replace(",", ".")
+    num = r"(\d+(?:\.\d+)?)"
+    equal = lambda a,b: math.isclose(float(a),float(b),rel_tol=1e-10,abs_tol=1e-10)
+    R,r,d = (spec[k] for k in ("R","r","d"))
+    if not equal(d,R+r):
+        return "Câu a: kết luận tiếp xúc ngoài chưa phù hợp với dữ kiện. Em cần kiểm tra lại phép so sánh."
+    for symbol, expected in [("R",R),("r",r)]:
+        for v in re.findall(r"\b"+symbol+r"\s*=\s*"+num+r"\s*cm\b",step.replace(",", ".")):
+            if not equal(v,expected):
+                return "Câu a: em cần kiểm tra lại bán kính đã ghi."
+    for v in re.findall(r"oo'="+num+r"cm",compact):
+        if not equal(v,d):
+            return "Câu a: em cần kiểm tra lại khoảng cách hai tâm đã ghi."
+    sums = re.findall(r"r\+r="+num+r"(?:\+"+num+r"="+num+r")?cm",compact)
+    if not sums or "oo'=r+r" not in compact:
+        return "Câu a: chưa đủ căn cứ trong lượt này để xác nhận toàn bộ lập luận."
+    for x,y,z in sums:
+        if y:
+            if not (all(equal(a,b) for a,b in zip(sorted((float(x),float(y))),sorted((R,r)))) and equal(z,R+r)):
+                return "Câu a: em cần kiểm tra lại phép tính tổng hai bán kính."
+        elif not equal(x,R+r):
+            return "Câu a: em cần kiểm tra lại phép tính tổng hai bán kính."
+    return "Câu a: lập luận của em đúng vì em đã đối chiếu OO' = R + r theo dữ kiện đề bài."
+
+
 def v60_annulus_review(step: str, spec: dict) -> str | None:
     """Check a narrow, explicit numeric pi*R²-pi*r²=coefficient*pi chain.
     No arbitrary expression evaluation and no certification of unseen steps.
@@ -1159,23 +1207,36 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         local_model = {} if switched else dict(learner_model or {})
         local_messages = []
         history_part = "a"
+        transition_turn = False
         for item in messages:
             if item.get("role") in ("student","user"):
-                history_part = v60_active_part(item.get("text",""), history_part)
-            if history_part == active:
-                local_messages.append(item)
-        local_step = student_step
-        if switched:
-            # A transition can contain a solution to the previous part.
-            # Only forward the request following the final explicit part label.
-            split = re.split(r"\bcâu\s+[ab]\b", student_step, flags=re.I)
-            if len(split)>1:
-                local_step = "Em làm câu " + active + " " + split[-1]
+                next_part = v60_active_part(item.get("text",""), history_part)
+                transition_turn = next_part != history_part
+                history_part = next_part
+                if history_part == active:
+                    local_messages.append({**item, "text": v60_transition_step(item.get("text",""), active)} if transition_turn else item)
+            elif history_part == active:
+                # The bridge reply includes the previous part's review.
+                # Only its new-part hint belongs in this part's history.
+                local_messages.append({**item, "text": v60_transition_hint(active)} if transition_turn else item)
+                transition_turn = False
+        local_step = v60_transition_step(student_step, active) if switched else student_step
         review = v60_annulus_review(local_step,spec) if active == "b" else None
         reply, source, meta = ask_tutor(
             scoped, local_step, target, local_messages, max(1, len([m for m in local_messages if m.get("role") in ("student","user")])),
-            use_ai and review is None, chosen_exercise=None,
+            use_ai and review is None and not switched, chosen_exercise=None,
             learner_model=local_model, style=style, phase=phase)
+        if switched:
+            # A subpart transition is a deterministic, evidence-gated bridge,
+            # not an AI inference of completion. Keep the target at T1.
+            reply = v60_transition_hint(active)
+            if previous == "a" and active == "b":
+                reply = v60_external_transition_review(student_step,mixed["two_circles"]) + " " + reply
+            source = "Điều phối liên bài · kiểm chứng và gợi mở theo dữ kiện"
+            meta["ai_used"] = False
+            meta["fallback_reason"] = "v60_part_transition"
+            meta["diagnostic"] = "Chuyển câu; không mang kết luận của câu trước sang câu mới"
+            meta.setdefault("learning", {})["pedagogy_state"] = analyze_pedagogical_state(local_step, [], previous_state=None)
         meta["linked_lessons"] = ["b15","b17"]
         meta["v60_active_part"] = active
         meta["v60_focus_changed"] = switched or not (learner_model or {}).get("v60_active_part")
@@ -1188,8 +1249,10 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta["ai_used"] = False
             meta["diagnostic"] = "Đối chiếu biểu thức diện tích vành khuyên đã nhập"
             state = learning.setdefault("pedagogy_state",{})
-            state["stage"] = "concluded"
-            state["conclusion_verified"] = review.startswith("Câu b:")
+            verified = review.startswith("Câu b:")
+            state["stage"] = "concluded" if verified else "exploring"
+            state["stage_label"] = "T2 – Kiểm chứng kết luận" if verified else "T1 – Tìm hướng giải"
+            state["conclusion_verified"] = verified
         return reply, source, meta
     link_route = detect_linked_lessons(
         problem, lesson_id if lesson_id in LESSONS else "auto")
