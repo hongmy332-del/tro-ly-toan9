@@ -23,6 +23,7 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   function clear(r,linked=false){
     const expanded={x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};
     return inside(expanded)&&!(linked?linkedPointBoxes:pointBoxes).some(b=>overlap(expanded,b))
+      &&!(obstacles.nameBoxes||[]).some(b=>overlap(expanded,b))
       &&!boxes.some(b=>overlap(expanded,b))
       &&!obstacles.lines.some(([a,b])=>lineHitsBox(a,b,expanded));
   }
@@ -79,4 +80,45 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   }
   return results;
 }
-if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels};}
+// Place point names before measurement labels. All given marks and line
+// segments are already included in obstacles.lines.
+function layoutPointNames(items, obstacles, width, height) {
+  const boxes=[];
+  const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  function hits(a,b,r){
+    let lo=0,hi=1;
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    for(const [p,q] of [[-dx,a[0]-r.x],[dx,r.x+r.w-a[0]],[-dy,a[1]-r.y],[dy,r.y+r.h-a[1]]]){
+      if(Math.abs(p)<1e-10){if(q<0)return false;continue;}
+      const t=q/p;
+      if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+      if(lo>hi)return false;
+    }
+    return true;
+  }
+  const results=[];
+  for(const item of items){
+    const [x,y]=item.point;
+    let best=null,bestScore=Infinity;
+    for(const gap of [4,7,10,13,16,20]){
+      for(let i=0;i<16;i++){
+        const theta=-Math.PI/4+i*Math.PI/8;
+        const ux=Math.cos(theta),uy=Math.sin(theta);
+        const d=Math.abs(ux)*item.w/2+Math.abs(uy)*item.h/2+gap;
+        const r={x:x+ux*d-item.w/2,y:y+uy*d-item.h/2,w:item.w,h:item.h};
+        const expanded={x:r.x-2,y:r.y-2,w:r.w+4,h:r.h+4};
+        if(expanded.x<3||expanded.y<3||expanded.x+expanded.w>width-3||expanded.y+expanded.h>height-3)continue;
+        if(boxes.some(b=>overlap(expanded,b)))continue;
+        if(obstacles.points.some(([px,py])=>overlap(expanded,{x:px-3,y:py-3,w:6,h:6})))continue;
+        if(obstacles.lines.some(([a,b])=>hits(a,b,expanded)))continue;
+        const score=gap+.03*i;
+        if(score<bestScore){best=r;bestScore=score;}
+      }
+      if(best)break;
+    }
+    results.push(best);
+    if(best)boxes.push(best);
+  }
+  return results;
+}
+if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames};}
