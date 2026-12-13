@@ -22,7 +22,13 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   const linkedPointBoxes=obstacles.points.map(([x,y])=>({x:x-10,y:y-24,w:38,h:34}));
   function clear(r,linked=false){
     const expanded={x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};
-    return inside(expanded)&&!(linked?linkedPointBoxes:pointBoxes).some(b=>overlap(expanded,b))
+    // Structured drawings already provide actual point-name rectangles.
+    // Do not reserve a second, fictitious label area around every point.
+    // Legacy GeoGebra labels still use the conservative estimated boxes.
+    const reserved=Array.isArray(obstacles.nameBoxes)
+      ? obstacles.points.map(([x,y])=>({x:x-4,y:y-4,w:8,h:8}))
+      : (linked?linkedPointBoxes:pointBoxes);
+    return inside(expanded)&&!reserved.some(b=>overlap(expanded,b))
       &&!(obstacles.nameBoxes||[]).some(b=>overlap(expanded,b))
       &&!boxes.some(b=>overlap(expanded,b))
       &&!obstacles.lines.some(([a,b])=>lineHitsBox(a,b,expanded));
@@ -43,7 +49,7 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
         const preferred=((ax-a[0])*nx+(ay-a[1])*ny)>=0?1:-1;
         for(const t of [.5,.42,.58,.34,.66,.26,.74,.18,.82]){
           for(const side of [preferred,-preferred]){
-            for(const gap of [6,9,12,15,18]){
+            for(const gap of (Array.isArray(obstacles.nameBoxes)?[6,8,9,10,12,13,14,15,16,18]:[6,9,12,15,18])){
               const d=side*(support+gap);
               const cx=a[0]+t*dx+d*nx,cy=a[1]+t*dy+d*ny;
               const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
