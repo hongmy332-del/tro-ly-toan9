@@ -182,5 +182,44 @@ class TestV60(unittest.TestCase):
         with self.assertRaises(ValueError):
             commands({**spec,"d":3})
 
+    def test_ggb082_parametric_double_tangent(self):
+        from geometry_geogebra_v60 import given_summary, given_annotations, drawing_bounds, parse_parametric_double_tangent, _parametric_points
+        import math
+        p="Cho đường tròn (O; 5 cm) và điểm P nằm ngoài đường tròn sao cho OP = 13 cm. Từ P kẻ hai tiếp tuyến PA, PB với đường tròn (O), A và B là các tiếp điểm. Gọi I là giao điểm của OP và AB. a) Tính độ dài PA và PB. b) Chứng minh OP vuông góc với AB tại I. c) Tính độ dài OI và AB. d) Kẻ đường kính AD của đường tròn (O). Chứng minh BD song song với OP."
+        spec=next(iter(construction_options(p).values()))
+        self.assertEqual(spec["kind"],"double_tangent_param")
+        self.assertEqual(spec["names"],dict(o="O",m="P",a="A",b="B",h="I",c="D"))
+        self.assertEqual((spec["R"],spec["d"]),(5,13))
+        self.assertEqual(drawing_bounds(spec),[-5,13,-5,5])
+        _,x,y=_parametric_points(spec)
+        self.assertAlmostEqual(math.hypot(x,y),5)
+        self.assertAlmostEqual(math.hypot(13-x,y),12)
+        self.assertAlmostEqual(x*(13-x)-y*y,0)
+        self.assertIn("v=Segment(O,P)",commands(spec))
+        self.assertIn("j=Segment(A,D)",commands(spec))
+        self.assertIn("k=Segment(B,D)",commands(spec))
+        self.assertTrue(any('Text("5 cm"' in x for x in given_annotations(spec)))
+        self.assertTrue(any('Text("13 cm"' in x for x in given_annotations(spec)))
+        self.assertNotIn("12 cm",given_summary(spec))
+        self.assertIn("kind==='two_circles' && cmds.some",render_geogebra(spec))
+        variants=[
+            p.replace("5 cm","6 cm").replace("13 cm","10 cm"),
+            p.replace("(O;","(K;").replace("(O)","(K)").replace("OP","KP").replace("OI","KI"),
+            p.replace("5 cm","R").replace(" sao cho OP = 13 cm",""),
+            p.split(" d)")[0],
+            p.replace("Tính độ dài PA và PB","So sánh PA và PB"),
+        ]
+        for variant in variants:
+            with self.subTest(variant=variant):
+                result=parse_parametric_double_tangent(variant)
+                self.assertIsNotNone(result)
+                self.assertTrue(commands(result))
+        for bad in [p.replace("13 cm","4 cm"),p.replace("nằm ngoài","nằm trong"),
+                    p.replace("Gọi I","Biết PA = 1 cm. Gọi I"),
+                    p.replace("Kẻ đường kính AD","Kẻ đường kính AP"),
+                    p.replace("Tính độ dài OI và AB","Lấy điểm X rồi tính AB")]:
+            self.assertIsNone(parse_parametric_double_tangent(bad))
+            self.assertEqual(construction_options(bad),{})
+
 if __name__=="__main__":
     unittest.main()
