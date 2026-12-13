@@ -557,5 +557,72 @@ for(const geo of geometries){
         path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
         subprocess.run([node,"-e",js,str(path)],input=json.dumps(geometries),text=True,check=True,capture_output=True)
 
+    def test_ggb0844_point_labels_and_given_equality_marks(self):
+        import math, json, shutil, subprocess, re
+        from pathlib import Path
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        p="Cho đường tròn (K; 13 cm). Vẽ dây CD. Biết CD = 10 cm. Kẻ KI vuông góc với CD tại I. a) Chứng minh IC = ID. b) Tính độ dài KI."
+        q="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        first=verified_local_geometry(p)
+        pts=first["points"]
+        self.assertAlmostEqual(pts["C"][1],pts["D"][1])
+        self.assertAlmostEqual(pts["I"][0],0.)
+        self.assertAlmostEqual(math.dist(pts["K"],pts["I"]),12.)
+        self.assertEqual(first["equal_segments"],[])
+        second=verified_local_geometry(q)
+        self.assertEqual(second["equal_segments"],[(("A","H"),("H","C"))])
+        g1,g2=(measurement_layout_geometry(s) for s in (first,second))
+        self.assertEqual(len(g1["right_markers"]),1)
+        self.assertEqual(g1["equal_markers"],[])
+        self.assertEqual(g2["right_markers"],[])
+        self.assertEqual(len(g2["equal_markers"]),2)
+        for mark,seg in zip(g2["equal_markers"],[("A","H"),("H","C")]):
+            a,b=map(second["points"].get,seg)
+            u,v=mark
+            self.assertAlmostEqual(sum((b[i]-a[i])*(v[i]-u[i]) for i in range(2)),0.)
+            for i in range(2):
+                self.assertAlmostEqual((u[i]+v[i])/2,(a[i]+b[i])/2)
+        html=render_geogebra(first)
+        self.assertIn("layoutPointNames(nameItems,obstacles,w,h)",html)
+        self.assertIn("obstacles.nameBoxes=namePositions",html)
+        node=shutil.which("node")
+        if not node:
+            self.skipTest("Node.js not available")
+        js=r"""
+const assert=require('node:assert/strict');
+const {layoutPointNames,layoutMeasurementLabels}=require(process.argv[1]);
+const geometries=JSON.parse(require('fs').readFileSync(0,'utf8'));
+for(const geo of geometries){
+ for(const width of [220,360,600]){
+  const height=300,R=Math.max(...geo.points.map(p=>Math.hypot(...p)));
+  const scale=Math.max(2*R/width,2*R/height)*1.28;
+  const project=([x,y])=>[width/2+x/scale,height/2-y/scale];
+  const obstacles={points:geo.points.map(project),lines:geo.lines.map(l=>l.map(project))};
+  const names=layoutPointNames(obstacles.points.map(point=>({point,w:13,h:20})),obstacles,width,height);
+  assert.ok(names.every(Boolean),'point names must all be placed');
+  for(let i=0;i<names.length;i++){
+   const r=names[i];
+   for(const [a,b] of obstacles.lines){
+    for(let j=0;j<=80;j++){
+     const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
+     assert.ok(!(x>r.x-1&&x<r.x+r.w+1&&y>r.y-1&&y<r.y+r.h+1),'line or angle mark crosses point label');
+    }
+   }
+  }
+  obstacles.nameBoxes=names;
+  const items=geo.measurements.map(m=>({anchor:project(m.anchor),attachment:m.attachment?m.attachment.map(project):null,w:m.text.length*7.5+2,h:20}));
+  const placed=layoutMeasurementLabels(items,obstacles,width,height);
+  for(const r of placed.filter(Boolean)){
+   for(const n of names)assert.ok(r.x+r.w<=n.x||n.x+n.w<=r.x||r.y+r.h<=n.y||n.y+n.h<=r.y);
+  }
+ }
+}
+"""
+        path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
+        subprocess.run([node,"-e",js,str(path)],input=json.dumps([g1,g2]),text=True,check=True,capture_output=True)
+        inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+        subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
 if __name__=="__main__":
     unittest.main()
