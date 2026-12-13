@@ -269,7 +269,12 @@ class TestV60(unittest.TestCase):
         self.assertIn('if not ggb_options and ss.get("use_ai") and ai_is_enabled():',source)
         self.assertIn('if verified:',source)
         self.assertIn('st.session_state[plan_key] = analyze_problem(',source)
-        self.assertIn('ggb_options["Hình theo giả thiết đã đối chiếu (AI thử nghiệm)"] = proposed',source)
+        self.assertIn('if proposed.get("review_required", True):',source)
+        self.assertIn('ggb_options[auto_name] = proposed',source)
+        self.assertIn('local_spec = verified_local_geometry(problem_text)',source)
+        self.assertIn('ggb_options[auto_name] = local_spec',source)
+        self.assertIn('Xem chi tiết phân tích (tùy chọn)',source)
+        self.assertIn('v61_ggb_opt_in',source)
 
     def test_ggb0831_chord_length_later_subpart(self):
         import math
@@ -327,6 +332,23 @@ class TestV60(unittest.TestCase):
         for bad in [p.replace("8 cm","13 cm"),p.replace("Nối AC, BC và OH.","Nối AC, BC và OH. Vẽ tiếp tuyến tại C."),p.replace("BC = 8 cm","OH = 8 cm"),p.replace("Chứng minh OH song song với BC","Cho OH song song với BC")]:
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 compile_plan(bad,explicit_circle_plan(bad))
+
+    def test_ggb0833_automatic_local_review_gate(self):
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+        from geometry_geogebra_v60 import given_annotations
+        import math
+        p="Cho đường tròn (O; 6 cm) có đường kính AB. Lấy điểm C thuộc đường tròn (O), khác A và B. Gọi H là trung điểm của dây AC. Nối AC, BC và OH. a) Chứng minh OH vuông góc với AC. b) Chứng minh OH song song với BC. c) Tính độ dài OH, biết BC = 8 cm."
+        spec=verified_local_geometry(p)
+        self.assertIs(spec["review_required"],False)
+        self.assertEqual(spec["analysis_source"],"Quy tắc hình học")
+        self.assertAlmostEqual(math.dist(spec["points"]["B"],spec["points"]["C"]),8)
+        self.assertTrue(any('8 cm' in x for x in given_annotations(spec)))
+        for bad in [p.replace("8 cm","13 cm"),
+                    p.replace("Chứng minh OH song song với BC","Chứng minh OH song song với BC trong trường hợp C là trung điểm cung AB"),
+                    p.replace("Nối AC, BC và OH.","Nối AC, BC và OH. Kẻ tiếp tuyến tại C."),
+                    p.replace("BC = 8 cm","OH = 8 cm")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
 
 if __name__=="__main__":
     unittest.main()
