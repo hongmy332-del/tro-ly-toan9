@@ -1090,7 +1090,7 @@ def circle_topic_tutor():
         from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
         ggb_options = construction_options(ss.get("problem", ""), diagram)
         with st.expander("📐 GeoGebra – hình học thử nghiệm"):
-            st.caption("Công cụ bên thứ ba; chỉ dữ kiện số đã nhận diện được đưa vào hình. Không thay cho chứng minh.")
+            st.caption("Công cụ bên thứ ba; chỉ dựng theo giả thiết đã nhận diện. Hình có dữ kiện ký hiệu dùng kích thước minh họa, không thay cho chứng minh.")
             ggb_enabled = st.checkbox("Bật GeoGebra (tải từ geogebra.org)", key=f"v60_ggb_{ss['id']}")
             if ggb_enabled:
                 st.caption("Chỉ hiển thị GeoGebra. Bỏ chọn ô trên để trở về hình vẽ dự phòng.")
@@ -1114,7 +1114,10 @@ def circle_topic_tutor():
                     st.caption("Hình tự dựng chưa đồng bộ với gia sư; có thể gửi ảnh đã che thông tin để đối chiếu.")
                     components.html(render_manual_geogebra(), height=440, scrolling=True)
                 else:
-                    components.html(render_geogebra(ggb_options[ggb_choice]), height=390, scrolling=True)
+                    spec = ggb_options[ggb_choice]
+                    if spec["kind"] == "double_tangent":
+                        st.caption("Hình chung dùng cho các câu " + ", ".join(spec["parts"]) + ". Các điểm giữ nguyên vị trí; chưa đánh dấu kết luận cần chứng minh.")
+                    components.html(render_geogebra(spec), height=450 if spec["kind"] == "double_tangent" else 390, scrolling=True)
         
         if diagram:
             if not ggb_enabled:
