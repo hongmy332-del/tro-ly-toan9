@@ -11,6 +11,7 @@ SCHEMA = {
     "circle": ("center","radius_cm","evidence"),
     "on_circle": ("point","center","evidence"),
     "diameter": ("a","b","center","evidence"),
+    "chord_length": ("a","b","center","length_cm","evidence"),
     "midpoint": ("point","a","b","evidence"),
     "segment": ("a","b","evidence"),
     "central_angle": ("a","b","center","degrees","evidence"),
@@ -27,6 +28,7 @@ Mỗi thao tác có "op", "evidence" (trích nguyên văn liên tục từ đề
 circle: center, radius_cm (số đo cm được cho, hoặc null nếu chưa cho số);
 on_circle: point, center (điểm tùy ý trên đường tròn, không dùng nếu vị trí bị ràng buộc thêm);
 diameter: a, b, center (a đã có trên đường tròn, hoặc cả hai chưa có);
+chord_length: a, b, center, length_cm (độ dài dây đã cho bằng cm, a đã có trên đường tròn, b chưa dựng; hoặc cả hai chưa dựng; nếu cả hai đã có thì chỉ kiểm tra độ dài);
 midpoint: point, a, b (hai đầu đã có);
 segment: a, b (đã có);
 central_angle: a, b, center, degrees (góc ở tâm đã cho, b chưa dựng, a đã có hoặc cả hai chưa có);
@@ -35,13 +37,18 @@ tangent_pair: point, a, b, center (điểm ngoài đã dựng, hai tiếp điể
 intersection: point, a, b, c, d (giao điểm hai đường thẳng AB và CD đã xác định).
 Tên điểm chỉ một chữ cái Latin in hoa. Chỉ dùng một đường tròn.
 Thứ tự phải thỏa phụ thuộc. Không đưa điều cần chứng minh/tính vào ops.
-Các giả thiết bổ sung ở đầu từng câu được phép nếu trích đúng phần dựng hình.
-Nếu có điều kiện khác như độ dài dây, góc khác, vị trí cung, song song,
+Các giả thiết bổ sung ở từng câu được phép, kể cả sau chữ "biết", nhưng evidence chỉ trích phần giả thiết, không kèm yêu cầu tính/chứng minh. Với BC = 8 cm và B,C thuộc đường tròn, dùng chord_length với evidence "BC = 8 cm". Dựng dây trước trung điểm/giao điểm phụ thuộc vào dây. Không dùng on_circle để đặt điểm tùy ý nếu có độ dài dây đã cho; chord_length tự dựng điểm đó. Nếu cả hai điểm chưa có, chọn một đầu làm điểm tự do. Nếu có điều kiện khác như góc khác, vị trí cung, song song,
 vuông góc cho trước hoặc quan hệ chưa hỗ trợ thì trả unsupported, không bỏ qua.
 Không trả markdown. Không thêm trường khác."""
 
-def _fail():
-    raise ValueError("Kế hoạch hình học không hợp lệ hoặc vượt phạm vi hỗ trợ")
+class GeometryPlanError(ValueError):
+    """Fixed safe reason codes, never raw AI output or credentials."""
+    def __init__(self, code="invalid_plan"):
+        self.code=code
+        super().__init__(code)
+
+def _fail(code="invalid_plan"):
+    raise GeometryPlanError(code)
 
 def _label(v):
     if not isinstance(v,str) or not re.fullmatch(r"[A-Z]",v):
@@ -63,6 +70,8 @@ def compile_plan(problem, plan):
     """Return safe numeric drawing primitives, never accept code from Gemini."""
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:
         _fail()
+    if isinstance(plan,dict) and plan.get("status")=="unsupported":
+        _fail("unsupported")
     if not isinstance(plan,dict) or set(plan)!={"status","ops"} or plan["status"]!="ok":
         _fail()
     ops=plan["ops"]
@@ -70,7 +79,7 @@ def compile_plan(problem, plan):
         _fail()
     points={}; segments=[]; annotations=[]; details=[]; evidence_rows=[]
     center=None; R=None; radius_given=None; illustrative=False
-    on_circle=set(); outside=set()
+    on_circle=set(); outside=set(); measured_segments={}
     def add(p,xy):
         if p in points or not all(math.isfinite(t) for t in xy):
             _fail()
@@ -107,7 +116,7 @@ def compile_plan(problem, plan):
         norm=_diagram_text(ev)
         if re.search(r"\b(?:chung minh|tinh|so sanh|xac dinh|suy ra)\b",norm):
             _fail()
-        names={k:_label(item[k]) for k in SCHEMA[op] if k not in ("radius_cm","degrees","distance_cm","evidence")}
+        names={k:_label(item[k]) for k in SCHEMA[op] if k not in ("radius_cm","degrees","distance_cm","length_cm","evidence")}
         # Every named object must appear in the original exercise as an uppercase label.
         if any(not re.search(r"(?<![A-Za-zÀ-ỹ])"+re.escape(v)+r"(?![a-zà-ỹ])",problem) and v not in re.findall(r"[A-Z]",problem) for v in names.values()):
             _fail()
@@ -136,6 +145,39 @@ def compile_plan(problem, plan):
                 if a not in on_circle or b in points: _fail()
                 x,y=get(a); add(b,(-x,-y));on_circle.add(b);seg(a,b)
                 details.append(f"{a}{b} là đường kính")
+            elif op=="chord_length":
+                a,b=names["a"],names["b"]
+                length=_number(item["length_cm"],ev,r"cm\b")
+                if radius_given is None or length is None or not 0<length<=2*R or a==b:
+                    _fail("inconsistent_measure")
+                # Require the actual named segment and its explicit measure,
+                # not a number taken from some other sentence or segment.
+                pair=r"(?:"+a.lower()+b.lower()+"|"+b.lower()+a.lower()+r")"
+                match=re.fullmatch(r"(?:biet\s+)?(?:do dai\s+)?(?:day\s+)?"+pair+r"\s*(?:=|bang|la)\s*(\d+(?:[.,]\d+)?)\s*cm",norm.strip(" .;"))
+                if not match or not math.isclose(float(match[1].replace(",",".")),length,rel_tol=1e-12):
+                    _fail("invalid_plan")
+                if a not in points and b in points:
+                    a,b=b,a
+                if a not in points:
+                    radial(a,free_angle());illustrative=True
+                if a not in on_circle:
+                    _fail("invalid_plan")
+                x,y=get(a)
+                if b not in points:
+                    theta=2*math.asin(min(1.,length/(2*R)))
+                    t=math.atan2(y,x)
+                    candidates=[(R*math.cos(t+sign*theta),R*math.sin(t+sign*theta)) for sign in (1,-1)]
+                    viable=[q for q in candidates if all(math.dist(q,v)>R*1e-7 for v in points.values())]
+                    if not viable: _fail("inconsistent_measure")
+                    # Choose a valid representative without moving existing points.
+                    add(b,viable[0]);on_circle.add(b);illustrative=True
+                if b not in on_circle or not math.isclose(math.dist(get(a),get(b)),length,rel_tol=1e-9,abs_tol=R*1e-9):
+                    _fail("inconsistent_measure")
+                seg(a,b)
+                u,v=get(b);mx,my=(x+u)/2,(y+v)/2
+                mark(f"{length:g} cm",mx+.13*R*(-(v-y)/length),my+.13*R*((u-x)/length))
+                measured_segments[frozenset((a,b))]=length
+                details.append(f"{a},{b} thuộc ({center}); {a}{b} = {length:g} cm")
             elif op=="midpoint":
                 if "trung diem" not in norm: _fail()
                 a,b,p=names["a"],names["b"],names["point"]
@@ -163,7 +205,9 @@ def compile_plan(problem, plan):
                 elif radius_given is None: _fail()
                 if not R<d<=10000: _fail()
                 p=names["point"];add(p,(d,0.));outside.add(p);seg(center,p)
-                if item["distance_cm"] is not None: mark(f"{d:g} cm",.45*d,-.17*R)
+                if item["distance_cm"] is not None:
+                    mark(f"{d:g} cm",.45*d,-.17*R)
+                    measured_segments[frozenset((center,p))]=d
                 details.append(f"{p} ngoài ({center})"+(f"; {center}{p} = {d:g} cm" if item["distance_cm"] is not None else ""))
             elif op=="tangent_pair":
                 if "tiep tuyen" not in norm: _fail()
@@ -186,6 +230,14 @@ def compile_plan(problem, plan):
                 add(p,(x+q*dx,y+q*dy));seg(a,b);seg(c,d)
                 details.append(f"{p} là giao điểm {a}{b} và {c}{d}")
         evidence_rows.append({"relation":details[-1],"evidence":ev})
+    # Coverage guard for explicit named segment lengths, including givens
+    # introduced in later subparts. Never silently render an arbitrary chord.
+    for m in re.finditer(r"(?<![A-Za-z])([A-Z])([A-Z])\s*=\s*(\d+(?:[.,]\d+)?)\s*cm\b",problem):
+        pair=frozenset((m[1],m[2]))
+        value=float(m[3].replace(",","."))
+        known=measured_segments.get(pair)
+        if known is None or not math.isclose(known,value,rel_tol=1e-10):
+            _fail("missing_measure")
     if len(points)<2 or len(points)>20:
         _fail()
     return {"kind":"structured","R":R,"center":center,"points":points,
@@ -202,11 +254,18 @@ def analyze_problem(problem, api_key, model):
     client=genai.Client(api_key=api_key,http_options=types.HttpOptions(timeout=30000))
     cfg=types.GenerateContentConfig(system_instruction=INSTRUCTION,
         response_mime_type="application/json",max_output_tokens=3500)
-    result,_,_=generate_with_legacy_replacement(client.models,model=model,
-        contents=json.dumps({"problem":problem},ensure_ascii=False),config=cfg)
+    try:
+        result,_,_=generate_with_legacy_replacement(client.models,model=model,
+            contents=json.dumps({"problem":problem},ensure_ascii=False),config=cfg)
+    except Exception:
+        _fail("gemini_request")
     raw=result.text or ""
     if len(raw)>30000: _fail()
-    return compile_plan(problem,json.loads(raw))
+    try:
+        plan=json.loads(raw)
+    except (ValueError,TypeError):
+        _fail("invalid_json")
+    return compile_plan(problem,plan)
 
 def structured_commands(spec):
     # Compiler emits only bounded point names, coordinates, and segment names.
