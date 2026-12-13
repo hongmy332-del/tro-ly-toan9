@@ -430,5 +430,31 @@ assert.deepEqual(layoutMeasurementLabels([{anchor:[10,10],w:80,h:20}],{points:[]
         inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
         subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
 
+    def test_ggb0841_chord_offset_and_perpendicular_foot(self):
+        import math
+        from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+        from geometry_geogebra_v60 import measurement_layout_geometry
+        p="Cho đường tròn (O; 5 cm). Vẽ dây AB. Kẻ OH vuông góc với AB tại H, biết OH = 3 cm. a) Chứng minh HA = HB. b) Tính AB."
+        spec=verified_local_geometry(p)
+        self.assertIs(spec["review_required"],False)
+        o,a,b,h=(spec["points"][k] for k in "OABH")
+        self.assertAlmostEqual(math.dist(o,h),3)
+        self.assertAlmostEqual(math.dist(a,b),8)
+        self.assertAlmostEqual(math.dist(o,a),5)
+        self.assertAlmostEqual(math.dist(o,b),5)
+        self.assertAlmostEqual(math.dist(a,h),math.dist(b,h))
+        self.assertAlmostEqual(sum((h[i]-o[i])*(b[i]-a[i]) for i in range(2)),0)
+        layout=measurement_layout_geometry(spec)
+        self.assertEqual({m["description"] for m in layout["measurements"]},{"R = 5 cm","OH = 3 cm"})
+        self.assertNotIn("8 cm",[m["text"] for m in layout["measurements"]])
+        self.assertIn("layoutMeasurementLabels",render_geogebra(spec))
+        q="Cho đường tròn (K; 13 cm). Vẽ dây CD. Biết CD = 10 cm. Kẻ KI vuông góc với CD tại I. Tính KI."
+        other=verified_local_geometry(q)
+        self.assertAlmostEqual(math.dist(other["points"]["K"],other["points"]["I"]),12)
+        self.assertEqual({m["description"] for m in measurement_layout_geometry(other)["measurements"]},{"R = 13 cm","CD = 10 cm"})
+        for bad in [p.replace("3 cm","5 cm"),p.replace("3 cm","6 cm"),p.replace("OH = 3 cm","OH = 0 cm"),p.replace("Vẽ dây AB.","Vẽ dây AB. Vẽ tiếp tuyến tại A."),p.replace("tại H","tại M"),p.replace("biết OH","biết OA")]:
+            with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
+                verified_local_geometry(bad)
+
 if __name__=="__main__":
     unittest.main()
