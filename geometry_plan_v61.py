@@ -267,7 +267,7 @@ def compile_plan(problem, plan):
                 angular=r"(?:goc o tam|goc)\s+"+pair+r"\s*(?:=|bang|co so do)\s*"
                 full=r"lay hai diem\s+"+al+r"\s+va\s+"+bl+r"\s+thuoc duong tron\s*\("+ol+r"\)\s+sao cho\s+"+angular
                 arc=r"cung nho\s+"+al+bl+r"\s*(?:=|bang|co so do)\s*"
-                if not re.fullmatch(r"(?:"+angular+r"|"+full+r"|"+arc+r")\d+(?:[.,]\d+)?\s*(?:°|do)",norm.strip(" .;")):
+                if not re.fullmatch(r"(?:"+angular.replace("(?:goc o tam|goc)","goc o tam")+r"|"+full+r"|"+arc+r")\d+(?:[.,]\d+)?\s*(?:°|do)",norm.strip(" .;")):
                     _fail("invalid_plan")
                 if a not in points:
                     radial(a,0. if len(points)==1 else free_angle())
@@ -391,7 +391,7 @@ def explicit_circle_plan(problem):
             continue
         if center is None: _fail("unsupported")
         o=center.lower()
-        m=re.fullmatch(r"(?:goc o tam|goc)\s+([a-z])"+o+r"([a-z])\s*(?:=|bang|co so do)\s*(\d+(?:[.,]\d+)?)\s*(?:°|do)",n)
+        m=re.fullmatch(r"goc o tam\s+([a-z])"+o+r"([a-z])\s*(?:=|bang|co so do)\s*(\d+(?:[.,]\d+)?)\s*(?:°|do)",n)
         if not m:
             m=re.fullmatch(r"lay hai diem\s+([a-z])\s+va\s+([a-z])\s+thuoc duong tron\s*\("+o+r"\)\s+sao cho\s+(?:goc o tam|goc)\s+\1"+o+r"\2\s*(?:=|bang|co so do)\s*(\d+(?:[.,]\d+)?)\s*(?:°|do)",n)
         if not m:
