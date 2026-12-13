@@ -696,5 +696,59 @@ for(const geo of geometries){
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0853_crowded_double_tangent_dimensions(self):
+        import json, shutil, subprocess, re
+        from pathlib import Path
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry, drawing_bounds
+        p="Cho đường tròn (N; 6 cm). Lấy điểm M nằm ngoài đường tròn (N) sao cho NM = 10 cm. Từ M kẻ hai tiếp tuyến MC, MD với đường tròn (N), C và D là các tiếp điểm. Nối CD. a) Tính độ dài MC và MD. b) Tính độ dài CD. c) Tính diện tích tam giác MCD."
+        spec=verified_local_geometry(p)
+        geo=measurement_layout_geometry(spec)
+        self.assertEqual(len(geo["right_markers"]),2)
+        self.assertEqual(len(geo["equal_markers"]),2)
+        self.assertEqual({m["description"] for m in geo["measurements"]},{"R = 6 cm","NM = 10 cm"})
+        html=render_geogebra(spec)
+        self.assertIn("layoutCompactMeasurements(items,compactItems,obstacles,w,h)",html)
+        self.assertIn('halo.setAttribute("stroke","white")',html)
+        node=shutil.which("node")
+        if not node:
+            self.skipTest("Node.js not available")
+        js=r"""
+const assert=require('node:assert/strict');
+const {layoutPointNames,layoutCompactMeasurements}=require(process.argv[1]);
+const {geo,bounds}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const [xmin,xmax,ymin,ymax]=bounds;
+for(const width of [220,300,344,360,400,600]){
+ const height=300,scale=Math.max((xmax-xmin)/width,(ymax-ymin)/height)*1.28;
+ const project=([x,y])=>[width/2+(x-(xmin+xmax)/2)/scale,height/2-(y-(ymin+ymax)/2)/scale];
+ const obstacles={points:geo.points.map(project),lines:geo.lines.map(l=>l.map(project))};
+ obstacles.nameBoxes=layoutPointNames(obstacles.points.map(point=>({point,w:13,h:20})),obstacles,width,height);
+ assert.ok(obstacles.nameBoxes.every(Boolean));
+ const items=geo.measurements.map((m,i)=>({anchor:project(m.anchor),attachment:m.attachment.map(project),w:i===0?65:38,h:20}));
+ const compact=items.map((item,i)=>({...item,w:i===0?56:33,h:17}));
+ const result=layoutCompactMeasurements(items,compact,obstacles,width,height);
+ if(width>=344) assert.ok(result.positions.every(Boolean),'both labels must fit at ordinary width');
+ for(const [i,r] of result.positions.entries()){
+   if(!r)continue;
+   assert.ok(r.x>=5&&r.y>=5&&r.x+r.w<=width-5&&r.y+r.h<=height-5);
+   for(const n of obstacles.nameBoxes)assert.ok(r.x+r.w<=n.x||n.x+n.w<=r.x||r.y+r.h<=n.y||n.y+n.h<=r.y);
+   for(const [a,b] of obstacles.lines){
+     for(let j=0;j<=80;j++){
+       const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
+       assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
+     }
+   }
+   const [a,b]=items[i].attachment,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);
+   const nx=-dy/L,ny=dx/L;
+   const gap=Math.abs((r.x+r.w/2-a[0])*nx+(r.y+r.h/2-a[1])*ny)-Math.abs(nx)*r.w/2-Math.abs(ny)*r.h/2;
+   assert.ok(gap>=3.99&&gap<=18.01);
+ }
+}
+"""
+        path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
+        subprocess.run([node,"-e",js,str(path)],input=json.dumps({"geo":geo,"bounds":drawing_bounds(spec)}),text=True,check=True,capture_output=True)
+        inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+        subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
 if __name__=="__main__":
     unittest.main()
