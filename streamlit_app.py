@@ -1115,9 +1115,9 @@ def circle_topic_tutor():
                     components.html(render_manual_geogebra(), height=440, scrolling=True)
                 else:
                     spec = ggb_options[ggb_choice]
-                    if spec["kind"] == "double_tangent":
+                    if spec["kind"] in ("double_tangent", "double_tangent_param"):
                         st.caption("Hình chung dùng cho các câu " + ", ".join(spec["parts"]) + ". Các điểm giữ nguyên vị trí; chưa đánh dấu kết luận cần chứng minh.")
-                    components.html(render_geogebra(spec), height=450 if spec["kind"] == "double_tangent" else 390, scrolling=True)
+                    components.html(render_geogebra(spec), height=450 if spec["kind"] in ("double_tangent", "double_tangent_param") else 390, scrolling=True)
         
         if diagram:
             if not ggb_enabled:
