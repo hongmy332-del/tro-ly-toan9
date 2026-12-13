@@ -1099,7 +1099,7 @@ def circle_topic_tutor():
                 # experimental fallback sends only the problem, with consent.
                 if not ggb_options and ss.get("use_ai") and ai_is_enabled():
                     import hashlib
-                    from geometry_plan_v61 import analyze_problem
+                    from geometry_plan_v61 import analyze_problem, GeometryPlanError
                     problem_text = ss.get("problem", "")
                     digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
                     plan_key = f"ggb083_plan_{ss['id']}_{digest}"
@@ -1112,8 +1112,18 @@ def circle_topic_tutor():
                                 st.session_state[plan_key] = analyze_problem(
                                     problem_text, secret_value("GEMINI_API_KEY"),
                                     secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
+                        except GeometryPlanError as exc:
+                            reasons = {
+                                "unsupported": "Đề có quan hệ hình học chưa được hỗ trợ.",
+                                "missing_measure": "Bộ phân tích chưa nhận đủ số đo đoạn thẳng đã cho.",
+                                "inconsistent_measure": "Các số đo hoặc vị trí trong kế hoạch dựng hình chưa tương thích.",
+                                "invalid_plan": "Kế hoạch dựng hình AI chưa qua kiểm tra dữ kiện hoặc thứ tự phép dựng.",
+                                "invalid_json": "Gemini chưa trả về dữ liệu hình học đúng định dạng.",
+                                "gemini_request": "Chưa nhận được phản hồi Gemini; hãy kiểm tra kết nối AI."
+                            }
+                            st.warning(reasons.get(exc.code, reasons["invalid_plan"]) + " Không dùng hình suy đoán.")
                         except Exception:
-                            st.warning("Chưa thể dựng hình từ dữ kiện này hoặc Gemini chưa phản hồi hợp lệ. Không dùng hình suy đoán.")
+                            st.warning("Không thể xử lý yêu cầu dựng hình lúc này. Không dùng hình suy đoán.")
                     proposed = st.session_state.get(plan_key)
                     if proposed:
                         st.markdown("**Giả thiết Gemini nhận diện — cần đối chiếu với đề:**")
