@@ -1136,10 +1136,12 @@ def v60_external_transition_review(step: str, spec: dict) -> str:
     R,r,d = (spec[k] for k in ("R","r","d"))
     if not equal(d,R+r):
         return "Câu a: kết luận tiếp xúc ngoài chưa phù hợp với dữ kiện. Em cần kiểm tra lại phép so sánh."
-    for symbol, expected in [("R",R),("r",r)]:
-        for v in re.findall(r"\b"+symbol+r"\s*=\s*"+num+r"\s*cm\b",step.replace(",", ".")):
-            if not equal(v,expected):
-                return "Câu a: em cần kiểm tra lại bán kính đã ghi."
+    raw = step.replace(",", ".")
+    for m in re.finditer(r"\b([Rr])\s*=\s*"+num+r"\s*cm\b",raw):
+        if raw[:m.start()].rstrip().endswith(("+","-","−")):
+            continue  # R+r=... is a sum, not an assignment to r.
+        if not equal(m.group(2), R if m.group(1)=="R" else r):
+            return "Câu a: em cần kiểm tra lại bán kính đã ghi."
     for v in re.findall(r"oo'="+num+r"cm",compact):
         if not equal(v,d):
             return "Câu a: em cần kiểm tra lại khoảng cách hai tâm đã ghi."
