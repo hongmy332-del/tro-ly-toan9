@@ -346,6 +346,20 @@ def verified_local_geometry(problem):
     The explicit grammar must consume all retained givens and the compiler
     must check the geometry and measurements. AI-only plans still need review.
     """
+    # Auto-display is deliberately narrower than the reviewed fallback:
+    # only plain proof/calculation goals with no hidden construction or condition.
+    _,goals=split_geometry_clauses(problem)
+    for goal in goals:
+        n=_diagram_text(goal).strip(" .;?")
+        plain=(
+            r"chung minh\s+[a-z]{2}\s+(?:vuong goc|song song)\s+voi\s+[a-z]{2}"
+            r"(?:\s+tai\s+[a-z])?"
+            r"|chung minh\s+[a-z]{2}\s*=\s*[a-z]{2}"
+            r"|tinh(?:\s+do dai)?\s+[a-z]{2}(?:(?:,\s*|\s+va\s+)[a-z]{2})*"
+            r"|so sanh\s+[a-z]{2}\s+va\s+[a-z]{2}"
+        )
+        if not re.fullmatch(plain,n):
+            _fail("unsupported")
     spec=compile_plan(problem,explicit_circle_plan(problem))
     spec["analysis_source"]="Quy tắc hình học"
     spec["review_required"]=False
@@ -389,7 +403,11 @@ def analyze_problem(problem, api_key, model):
             last_error=exc
     # Independently verified, limited grammar; no silent fake AI success.
     try:
-        spec=verified_local_geometry(problem)
+        try:
+            spec=verified_local_geometry(problem)
+        except GeometryPlanError:
+            spec=compile_plan(problem,explicit_circle_plan(problem))
+            spec["review_required"]=True
         spec["analysis_source"]="Quy tắc hình học dự phòng"
         return spec
     except GeometryPlanError:
