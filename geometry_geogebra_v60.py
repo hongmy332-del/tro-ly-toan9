@@ -516,7 +516,13 @@ function placeMeasurements(view){
    const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
    line.setAttribute("points",marker.map(p=>project(p).join(",")).join(" "));
    line.setAttribute("fill","none");line.setAttribute("stroke","#173a59");
-   line.setAttribute("stroke-width","1.4");marks.appendChild(line);
+   line.setAttribute("stroke-width","1.4");
+   // Keep all given geometry; a thin white outline separates the marker
+   // from an intersecting chord rather than erasing the chord itself.
+   const halo=line.cloneNode(true);
+   halo.setAttribute("stroke","white");halo.setAttribute("stroke-width","3.8");
+   halo.setAttribute("stroke-linejoin","round");marks.appendChild(halo);
+   marks.appendChild(line);
  }
  if(kind==='structured'){
    const pointNames=Object.entries(layoutData.named_points);
@@ -540,7 +546,14 @@ function placeMeasurements(view){
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
  const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
- const positions=layoutMeasurementLabels(items,obstacles,w,h);
+ let positions=layoutMeasurementLabels(items,obstacles,w,h);
+ if(kind==='structured' && positions.some(p=>!p)){
+   for(const el of elements){el.style.fontSize="12px";el.style.lineHeight="15px";}
+   const compactItems=items.map((item,i)=>({...item,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+   const retry=layoutCompactMeasurements(items,compactItems,obstacles,w,h);
+   positions=retry.positions;
+   if(!retry.compact)for(const el of elements){el.style.fontSize="14px";el.style.lineHeight="18px";}
+ }
  const missing=[];
  positions.forEach((p,i)=>{const el=elements[i];if(!p){el.remove();missing.push(layoutData.measurements[i].description);return;}
    el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
