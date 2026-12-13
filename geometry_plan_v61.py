@@ -18,6 +18,7 @@ SCHEMA = {
     "midpoint": ("point","a","b","evidence"),
     "segment": ("a","b","evidence"),
     "central_angle": ("a","b","center","degrees","evidence"),
+    "major_arc": ("a","b","center","degrees","evidence"),
     "outside": ("point","center","distance_cm","evidence"),
     "tangent_pair": ("point","a","b","center","evidence"),
     "single_tangent": ("point","a","center","evidence"),
@@ -37,7 +38,8 @@ chord_offset: a,b,center,foot,distance_cm,measure_evidence (dây AB chưa dựng
 perpendicular_foot: a,b,center,foot (A,B đã có trên đường tròn, H chưa dựng; chỉ dùng khi đề cho OH vuông góc với AB tại H, không dùng khi cần chứng minh);
 midpoint: point, a, b (hai đầu đã có);
 segment: a, b (đã có);
-central_angle: a, b, center, degrees (góc ở tâm đã cho, b chưa dựng, a đã có hoặc cả hai chưa có);
+central_angle: a, b, center, degrees (góc ở tâm đã cho, nhỏ hơn 180 độ, b chưa dựng, a đã có hoặc cả hai chưa có);
+major_arc: a, b, center, degrees (cung lớn được cho tường minh, lớn hơn 180 và nhỏ hơn 360 độ; không gọi số đo cung lớn là góc ở tâm; b chưa dựng, a đã có hoặc cả hai chưa có);
 outside: point, center, distance_cm (khoảng cách tâm đã cho bằng cm, hoặc null);
 single_tangent: point, a, center (điểm ngoài đã dựng, tiếp điểm chưa dựng; evidence trích câu kẻ tiếp tuyến PA với đường tròn (O) tại A);
 tangent_pair: point, a, b, center (điểm ngoài đã dựng, hai tiếp điểm chưa dựng);
@@ -85,7 +87,7 @@ def compile_plan(problem, plan):
     ops=plan["ops"]
     if not isinstance(ops,list) or not 2<=len(ops)<=24:
         _fail()
-    points={}; segments=[]; right_angles=[]; equal_segments=[]; central_angles=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
+    points={}; segments=[]; right_angles=[]; equal_segments=[]; central_angles=[]; major_arcs=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
     center=None; R=None; radius_given=None; illustrative=False
     on_circle=set(); outside=set(); measured_segments={}
     def add(p,xy):
@@ -257,9 +259,10 @@ def compile_plan(problem, plan):
             elif op=="segment":
                 a,b=names["a"],names["b"]
                 seg(a,b);details.append(f"Đoạn {a}{b}")
-            elif op=="central_angle":
+            elif op in ("central_angle","major_arc"):
                 angle=_number(item["degrees"],ev,r"(?:°|do\b)")
-                if angle is None or not 0<angle<180: _fail()
+                major=op=="major_arc"
+                if angle is None or not (180<angle<360 if major else 0<angle<180): _fail()
                 a,b=names["a"],names["b"]
                 al,bl,ol=a.lower(),b.lower(),center.lower()
                 if len({a,b,center})!=3: _fail()
@@ -267,7 +270,8 @@ def compile_plan(problem, plan):
                 angular=r"(?:goc o tam|goc)\s+"+pair+r"\s*(?:=|bang|co so do)\s*"
                 full=r"lay hai diem\s+"+al+r"\s+va\s+"+bl+r"\s+thuoc duong tron\s*\("+ol+r"\)\s+sao cho\s+"+angular
                 arc=r"cung nho\s+"+al+bl+r"\s*(?:=|bang|co so do)\s*"
-                if not re.fullmatch(r"(?:"+angular.replace("(?:goc o tam|goc)","goc o tam")+r"|"+full+r"|"+arc+r")\d+(?:[.,]\d+)?\s*(?:°|do)",norm.strip(" .;")):
+                pattern=(r"cung lon\s+"+al+bl+r"\s*(?:=|bang|co so do)\s*" if major else r"(?:"+angular.replace("(?:goc o tam|goc)","goc o tam")+r"|"+full+r"|"+arc+r")")
+                if not re.fullmatch(pattern+r"\d+(?:[.,]\d+)?\s*(?:°|do)",norm.strip(" .;")):
                     _fail("invalid_plan")
                 if a not in points:
                     radial(a,0. if len(points)==1 else free_angle())
@@ -275,10 +279,15 @@ def compile_plan(problem, plan):
                 if a not in on_circle or b in points: _fail()
                 x,y=get(a); t=math.atan2(y,x)
                 radial(b,t+math.radians(angle));seg(center,a);seg(center,b)
-                central_angles.append((a,center,b,angle))
                 t+=math.radians(angle)/2
-                mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t),f"{a}{center}{b} = {angle:g}°")
-                details.append(f"Góc {a}{center}{b} = {angle:g}°")
+                if major:
+                    major_arcs.append((a,center,b,angle))
+                    mark(f"{angle:g}°",.76*R*math.cos(t),.76*R*math.sin(t),f"Cung lớn {a}{b} = {angle:g}°")
+                    details.append(f"Cung lớn {a}{b} có số đo {angle:g}°")
+                else:
+                    central_angles.append((a,center,b,angle))
+                    mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t),f"{a}{center}{b} = {angle:g}°")
+                    details.append(f"Góc {a}{center}{b} = {angle:g}°")
             elif op=="outside":
                 if "nam ngoai" not in norm: _fail()
                 d=_number(item["distance_cm"],ev,r"cm\b")
@@ -336,7 +345,7 @@ def compile_plan(problem, plan):
     if len(points)<2 or len(points)>20:
         _fail()
     return {"kind":"structured","R":R,"center":center,"points":points,
-            "segments":segments,"right_angles":right_angles,"equal_segments":equal_segments,"central_angles":central_angles,"annotations":annotations,"annotation_names":annotation_names,"details":details,
+            "segments":segments,"right_angles":right_angles,"equal_segments":equal_segments,"central_angles":central_angles,"major_arcs":major_arcs,"annotations":annotations,"annotation_names":annotation_names,"details":details,
             "evidence":evidence_rows,"illustrative":illustrative}
 
 def split_geometry_clauses(problem):
@@ -398,6 +407,9 @@ def explicit_circle_plan(problem):
             m=re.fullmatch(r"cung nho\s+([a-z])([a-z])\s*(?:=|bang|co so do)\s*(\d+(?:[.,]\d+)?)\s*(?:°|do)",n)
         if m:
             angles.append(dict(op="central_angle",a=m[1].upper(),b=m[2].upper(),center=center,degrees=float(m[3].replace(",",".")),evidence=ev));continue
+        m=re.fullmatch(r"cung lon\s+([a-z])([a-z])\s*(?:=|bang|co so do)\s*(\d+(?:[.,]\d+)?)\s*(?:°|do)",n)
+        if m:
+            angles.append(dict(op="major_arc",a=m[1].upper(),b=m[2].upper(),center=center,degrees=float(m[3].replace(",",".")),evidence=ev));continue
         m=re.fullmatch(r"(?:lay|cho)\s+diem\s+([a-z])\s+nam ngoai\s+duong tron\s*\("+o+r"\)(?:\s+sao cho\s+"+o+r"\1\s*=\s*(\d+(?:[.,]\d+)?)\s*cm)?",n)
         if m:
             outer.append(dict(op="outside",point=m[1].upper(),center=center,distance_cm=float(m[2].replace(",",".")) if m[2] else None,evidence=ev));continue
@@ -520,6 +532,8 @@ def verified_local_geometry(problem):
             r"|tinh\s+dien tich\s+tam giac\s+[a-z]{3}"
             r"|tinh\s+do dai\s+cung\s+(?:nho\s+)?[a-z]{2}"
             r"|tinh\s+dien tich\s+hinh quat(?: tron)?\s+[a-z]{3}"
+            r"|tinh\s+do dai\s+cung lon\s+[a-z]{2}"
+            r"|tinh\s+dien tich\s+hinh quat(?: tron)?\s+ung voi cung lon\s+[a-z]{2}"
             r"|tinh\s+khoang cach\s+tu\s+[a-z]\s+den\s+duong thang\s+[a-z]{2}"
         )
         if not re.fullmatch(plain,n):
@@ -534,6 +548,17 @@ def verified_local_geometry(problem):
         distance=re.fullmatch(r"tinh\s+khoang cach\s+tu\s+([a-z])\s+den\s+duong thang\s+([a-z]{2})",n)
         arc=re.fullmatch(r"tinh\s+do dai\s+cung\s+(?:nho\s+)?([a-z]{2})",n)
         sector=re.fullmatch(r"tinh\s+dien tich\s+hinh quat(?: tron)?\s+([a-z]{3})",n)
+        major_arc=re.fullmatch(r"tinh\s+do dai\s+cung lon\s+([a-z]{2})",n)
+        major_sector=re.fullmatch(r"tinh\s+dien tich\s+hinh quat(?: tron)?\s+ung voi cung lon\s+([a-z]{2})",n)
+        if major_arc or major_sector:
+            pair=(major_arc or major_sector)[1].upper()
+            matching=[v for v in spec["major_arcs"] if set(pair)=={v[0],v[2]}]
+            if len(matching)!=1:
+                _fail("unsupported")
+            if major_sector:
+                spec.setdefault("sector_highlights",[])
+                if matching[0] not in spec["sector_highlights"]:
+                    spec["sector_highlights"].append(matching[0])
         if arc or sector:
             matching=[]
             for a,o,b,deg in spec["central_angles"]:
