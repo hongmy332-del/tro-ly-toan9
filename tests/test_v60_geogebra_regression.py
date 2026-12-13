@@ -221,5 +221,55 @@ class TestV60(unittest.TestCase):
             self.assertIsNone(parse_parametric_double_tangent(bad))
             self.assertEqual(construction_options(bad),{})
 
+    def test_ggb083_structured_circle_diameter_angle(self):
+        from geometry_plan_v61 import compile_plan
+        from geometry_geogebra_v60 import given_annotations, drawing_bounds, given_summary
+        import math
+        p="Cho đường tròn (K; 6 cm). Vẽ đường kính AB của (K). Lấy C thuộc đường tròn (K). Nối AC và BC. Chứng minh một hệ thức."
+        ops=[
+            dict(op="circle",center="K",radius_cm=6,evidence="Cho đường tròn (K; 6 cm)"),
+            dict(op="diameter",a="A",b="B",center="K",evidence="Vẽ đường kính AB của (K)"),
+            dict(op="on_circle",point="C",center="K",evidence="Lấy C thuộc đường tròn (K)"),
+            dict(op="segment",a="A",b="C",evidence="Nối AC và BC"),
+            dict(op="segment",a="B",b="C",evidence="Nối AC và BC"),
+        ]
+        spec=compile_plan(p,{"status":"ok","ops":ops})
+        self.assertEqual(spec["kind"],"structured")
+        self.assertEqual(set(spec["points"]),set("KABC"))
+        a,b,c=(spec["points"][k] for k in "ABC")
+        self.assertAlmostEqual(math.dist(a,b),12)
+        self.assertAlmostEqual(math.hypot(*c),6)
+        self.assertAlmostEqual((a[0]-c[0])*(b[0]-c[0])+(a[1]-c[1])*(b[1]-c[1]),0)
+        self.assertEqual(drawing_bounds(spec),[-6,6,-6,6])
+        self.assertIn("c=Circle(K,6)",commands(spec))
+        self.assertTrue(any('R = 6 cm' in x for x in given_annotations(spec)))
+        self.assertIn("minh họa",given_summary(spec))
+        self.assertNotIn(p,render_geogebra(spec))
+        q="Cho đường tròn (O; 4 cm). Góc ở tâm AOB bằng 120°. Tính độ dài cung AB."
+        angular=compile_plan(q,{"status":"ok","ops":[
+            dict(op="circle",center="O",radius_cm=4,evidence="Cho đường tròn (O; 4 cm)"),
+            dict(op="central_angle",center="O",a="A",b="B",degrees=120,evidence="Góc ở tâm AOB bằng 120°")]})
+        a,b=angular["points"]["A"],angular["points"]["B"]
+        self.assertAlmostEqual((a[0]*b[0]+a[1]*b[1])/16,-.5)
+        self.assertTrue(any('120°' in x for x in given_annotations(angular)))
+        with self.assertRaises(ValueError):
+            compile_plan(p,{"status":"ok","ops":[{**ops[0],"radius_cm":7},*ops[1:]]})
+        with self.assertRaises(ValueError):
+            compile_plan(p,{"status":"ok","ops":[ops[0],{**ops[1],"evidence":"Chứng minh một hệ thức"}]})
+        with self.assertRaises(ValueError):
+            compile_plan(p,{"status":"ok","ops":[ops[0],dict(op="eval",code="anything",evidence="Vẽ đường kính AB của (K)")]})
+        with self.assertRaises(ValueError):
+            compile_plan(p,{"status":"ok","ops":[ops[0],{**ops[1],"b":"B;Delete(A)"}]})
+        with self.assertRaises(ValueError):
+            compile_plan(p,{"status":"unsupported","ops":[]})
+
+    def test_ggb083_consent_and_review_wiring(self):
+        from pathlib import Path
+        source=(Path(__file__).resolve().parents[1]/"streamlit_app.py").read_text(encoding="utf-8")
+        self.assertIn('if not ggb_options and ss.get("use_ai") and ai_is_enabled():',source)
+        self.assertIn('if verified:',source)
+        self.assertIn('st.session_state[plan_key] = analyze_problem(',source)
+        self.assertIn('ggb_options["Hình theo giả thiết đã đối chiếu (AI thử nghiệm)"] = proposed',source)
+
 if __name__=="__main__":
     unittest.main()
