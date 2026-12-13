@@ -420,6 +420,16 @@ def measurement_layout_geometry(spec):
             arc_highlights.append(outer)
             if (a,o,b,deg) in sectors:
                 sector_polygons.append([pts[o],*outer])
+        # A major arc is not a reflex central-angle symbol. Draw the long
+        # circumference and the corresponding non-convex sector only.
+        for a,o,b,deg in spec.get("major_arcs",[]):
+            x,y=pts[o]
+            start=math.atan2(pts[a][1]-y,pts[a][0]-x)
+            sweep=math.radians(deg)
+            outer=[(x+R*math.cos(start+sweep*i/128),y+R*math.sin(start+sweep*i/128)) for i in range(129)]
+            arc_highlights.append(outer)
+            if (a,o,b,deg) in sectors:
+                sector_polygons.append([pts[o],*outer])
     right_markers=[]
     if k=="structured":
         for p,h,q in spec.get("right_angles",[]):
