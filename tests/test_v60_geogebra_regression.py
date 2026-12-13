@@ -131,5 +131,28 @@ class TestV60(unittest.TestCase):
         self.assertIn("sửa đơn vị",v60_annulus_review("S=π·6²−π·3²=27π cm.",specs["annulus"]))
         self.assertIsNone(v60_annulus_review("Em đoán 27π.",specs["annulus"]))
 
+    def test_ggb05_ai_transition_no_false_completion(self):
+        from unittest.mock import patch
+        from circle_tutor import ask_tutor, v60_external_transition_review
+        p="Cho hai đường tròn (O; 6 cm) và (O'; 3 cm), biết OO' = 9 cm. a) Xác định vị trí tương đối của hai đường tròn. b) Tính diện tích hình vành khuyên giới hạn bởi hai đường tròn đồng tâm có bán kính lần lượt bằng bán kính của hai đường tròn đã cho."
+        step="Em xác định được R = 6 cm, r = 3 cm và OO' = 9 cm. Em tính được R + r = 9 cm. Vì OO' = R + r nên hai đường tròn tiếp xúc ngoài. Thầy kiểm tra lập luận của em và hướng dẫn em làm tiếp câu b với ạ."
+        history=[{"role":"student","text":"Em chưa biết làm câu a."},{"role":"assistant","text":"Em hãy xác định hai bán kính."},{"role":"student","text":step}]
+        with patch("circle_tutor.generate_with_legacy_replacement",side_effect=AssertionError("No AI call allowed on deterministic transition")) as ai:
+            reply,source,meta=ask_tutor(p,step,"b17",history,2,True,learner_model={"v60_active_part":"a","pedagogy_state":{"stage":"concluded","conclusion_verified":True}})
+            ai.assert_not_called()
+        self.assertIn("lập luận của em đúng",reply)
+        self.assertIn("hiệu diện tích",reply)
+        self.assertEqual(meta["v60_active_part"],"b")
+        self.assertTrue(meta["v60_focus_changed"])
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+        self.assertFalse(meta["ai_used"])
+        self.assertEqual(meta["learning"]["pedagogy_state"]["stage"],"exploring")
+        self.assertFalse(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+        spec={"R":6,"r":3,"d":9}
+        self.assertIn("kiểm tra lại phép tính",v60_external_transition_review(step.replace("R + r = 9","R + r = 8"),spec))
+        self.assertIn("chưa đủ căn cứ",v60_external_transition_review("Em xong câu a rồi, làm câu b.",spec))
+        self.assertIn("kiểm tra lại bán kính",v60_external_transition_review(step.replace("R = 6","R = 5"),spec))
+
 if __name__=="__main__":
     unittest.main()
