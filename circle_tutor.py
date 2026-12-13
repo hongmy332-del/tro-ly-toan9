@@ -1082,6 +1082,58 @@ def _b14_t3_ai_oversteps(response: str, student_step: str) -> bool:
     )
 
 
+def v60_linked_parts(problem: str) -> dict:
+    """Recognize only explicit a/b B17 + B15 annulus tasks with given radii."""
+    from geometry_geogebra_v60 import construction_options
+    from geometry_diagram_v57 import match_diagram
+    match = re.search(r"(?:^|\s)a\)\s*(.*?)\s+b\)\s*(.+)$", problem, re.I | re.S)
+    if not match:
+        return {}
+    a, b = (normalize(match.group(i)) for i in (1,2))
+    if "vi tri tuong doi" not in a or "hai duong tron" not in a or "dien tich" not in b or "vanh khuyen" not in b or "dong tam" not in b:
+        return {}
+    if re.search(r"(?:^|\s)[c-z]\)", match.group(2), re.I):
+        return {}
+    options = construction_options(problem, match_diagram(problem, ["b15","b17"]))
+    specs = {v["kind"]: v for v in options.values()}
+    if not {"two_circles","annulus"}.issubset(specs):
+        return {}
+    return specs
+
+
+def v60_active_part(step: str, previous: str = "a") -> str:
+    """An explicit reference takes precedence; otherwise keep the active part."""
+    mentions = re.findall(r"\bcau\s+([ab])\b", normalize(step))
+    return mentions[-1] if mentions else (previous if previous in ("a","b") else "a")
+
+
+def v60_annulus_review(step: str, spec: dict) -> str | None:
+    """Check a narrow, explicit numeric pi*R²-pi*r²=coefficient*pi chain.
+    No arbitrary expression evaluation and no certification of unseen steps.
+    """
+    import math
+    s = step.lower().replace("−","-").replace("²","^2").replace("·","*").replace("×","*")
+    s = re.sub(r"\s+","",s).replace(",",".")
+    num = r"(\d+(?:\.\d+)?)"
+    pattern = r"(?:^|[^a-z0-9])s=π\*?" + num + r"\^2-π\*?" + num + r"\^2=" + num + r"\*?π(cm\^2|cm)(?![\w^])"
+    m = re.search(pattern,s)
+    if not m:
+        # whitespace-stripped Vietnamese prose may immediately follow the unit;
+        # accept punctuation or end only, not a different unit/exponent.
+        m = re.search(r"s=π\*?" + num + r"\^2-π\*?" + num + r"\^2=" + num + r"\*?π(cm\^2|cm)(?=[.!?;]|$)",s)
+    if not m:
+        return None
+    R,r,k = map(float,m.group(1,2,3))
+    same = lambda a,b: math.isclose(a,b,rel_tol=1e-10,abs_tol=1e-10)
+    if not same(R,spec["R"]) or not same(r,spec["r"]):
+        return "Em hãy đối chiếu lại hai bán kính đã thay vào công thức với dữ kiện của đề."
+    if not same(k,R*R-r*r):
+        return "Công thức hiệu diện tích của em đúng, nhưng phép tính hệ số của π chưa đúng. Em hãy kiểm tra lại bình phương và phép trừ."
+    if m.group(4) != "cm^2":
+        return "Biểu thức và phép tính của em đúng. Em hãy sửa đơn vị diện tích cho phù hợp."
+    return "Câu b: công thức, phép thay số, kết quả và đơn vị diện tích em viết đều đúng. Em có thể giữ nguyên phần tính toán này; nếu cần trình bày tự luận, hãy bổ sung câu nêu hai bán kính theo đề."
+
+
 def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
               messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
               learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
@@ -1091,6 +1143,54 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     """
     if len(problem.strip()) < 15:
         return 'Em bổ sung dữ kiện và yêu cầu của đề được không?', 'Đề chưa đủ rõ', {'ai_used': False, 'learning':{}}
+    mixed = v60_linked_parts(problem)
+    if mixed:
+        previous = (learner_model or {}).get("v60_active_part", "a")
+        active = v60_active_part(student_step, previous)
+        spec = mixed["two_circles"] if active == "a" else mixed["annulus"]
+        if active == "a":
+            scoped = f"Cho hai đường tròn (O; {spec['R']:g} cm) và (O'; {spec['r']:g} cm), biết OO' = {spec['d']:g} cm. Xác định vị trí tương đối của hai đường tròn."
+            target = "b17"
+        else:
+            scoped = f"Cho hai đường tròn đồng tâm O có bán kính lần lượt là {spec['R']:g} cm và {spec['r']:g} cm. Tính diện tích hình vành khuyên tạo bởi hai đường tròn đó."
+            target = "b15"
+        # Do not transfer completion or stale evidence from a different part.
+        switched = active != previous
+        local_model = {} if switched else dict(learner_model or {})
+        local_messages = []
+        history_part = "a"
+        for item in messages:
+            if item.get("role") in ("student","user"):
+                history_part = v60_active_part(item.get("text",""), history_part)
+            if history_part == active:
+                local_messages.append(item)
+        local_step = student_step
+        if switched:
+            # A transition can contain a solution to the previous part.
+            # Only forward the request following the final explicit part label.
+            split = re.split(r"\bcâu\s+[ab]\b", student_step, flags=re.I)
+            if len(split)>1:
+                local_step = "Em làm câu " + active + " " + split[-1]
+        review = v60_annulus_review(local_step,spec) if active == "b" else None
+        reply, source, meta = ask_tutor(
+            scoped, local_step, target, local_messages, max(1, len([m for m in local_messages if m.get("role") in ("student","user")])),
+            use_ai and review is None, chosen_exercise=None,
+            learner_model=local_model, style=style, phase=phase)
+        meta["linked_lessons"] = ["b15","b17"]
+        meta["v60_active_part"] = active
+        meta["v60_focus_changed"] = switched or not (learner_model or {}).get("v60_active_part")
+        meta["lesson_completed"] = False
+        meta["session_closed"] = False
+        learning = meta.setdefault("learning", {})
+        learning.update({"v60_active_part":active,"lesson_completed":False,"session_closed":False})
+        if review is not None:
+            reply, source = review, "Kiểm chứng phép tính câu b · dữ kiện đề bài"
+            meta["ai_used"] = False
+            meta["diagnostic"] = "Đối chiếu biểu thức diện tích vành khuyên đã nhập"
+            state = learning.setdefault("pedagogy_state",{})
+            state["stage"] = "concluded"
+            state["conclusion_verified"] = review.startswith("Câu b:")
+        return reply, source, meta
     link_route = detect_linked_lessons(
         problem, lesson_id if lesson_id in LESSONS else "auto")
     if lesson_id not in LESSONS:
