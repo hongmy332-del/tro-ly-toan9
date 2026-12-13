@@ -20,8 +20,9 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
   const pointBoxes=obstacles.points.map(([x,y])=>({x:x-21,y:y-24,w:49,h:45}));
   const inside=r=>r.x>=margin&&r.y>=margin&&r.x+r.w<=width-margin&&r.y+r.h<=height-margin;
   const linkedPointBoxes=obstacles.points.map(([x,y])=>({x:x-10,y:y-24,w:38,h:34}));
-  function clear(r,linked=false){
-    const expanded={x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};
+  function clear(r,linked=false,tight=false){
+    const clearance=tight?2:pad;
+    const expanded={x:r.x-clearance,y:r.y-clearance,w:r.w+2*clearance,h:r.h+2*clearance};
     // Structured drawings already provide actual point-name rectangles.
     // Do not reserve a second, fictitious label area around every point.
     // Legacy GeoGebra labels still use the conservative estimated boxes.
@@ -47,19 +48,20 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
         const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
         const support=Math.abs(nx)*item.w/2+Math.abs(ny)*item.h/2;
         const preferred=((ax-a[0])*nx+(ay-a[1])*ny)>=0?1:-1;
-        const fractions=item.compact
+        const fractions=item.tight ? [.5,...Array.from({length:77},(_,i)=>(i+12)/100)] : item.compact
           ? [.5,...Array.from({length:19},(_,i)=>(i+3)/25)]
           : [.5,.42,.58,.34,.66,.26,.74,.18,.82];
         for(const t of fractions){
           for(const side of [preferred,-preferred]){
-            const gaps=item.compact?[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]
+            const gaps=item.tight?[3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]:item.compact?[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]
               :(Array.isArray(obstacles.nameBoxes)?[6,8,9,10,12,13,14,15,16,18]:[6,9,12,15,18]);
             for(const gap of gaps){
               const d=side*(support+gap);
               const cx=a[0]+t*dx+d*nx,cy=a[1]+t*dy+d*ny;
               const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
-              if(!clear(rect,true))continue;
-              const score=gap+Math.abs(t-.5)*len*.6+(side===preferred?0:2);
+              if(!clear(rect,true,item.tight))continue;
+              const anchorT=((ax-a[0])*dx+(ay-a[1])*dy)/(len*len);
+              const score=gap+Math.abs(t-(item.tight?anchorT:.5))*len*.6+(side===preferred?0:2);
               if(score<bestScore){best=rect;bestScore=score;}
             }
           }
@@ -210,4 +212,16 @@ function layoutLeaderMeasurements(items, positions, obstacles, width, height) {
   }
   return out;
 }
-if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements};}
+// Tight direct labels are tried only after standard placement fails.
+// Preserve existing labels and collision checks. Never draw a leader.
+function layoutTightMeasurements(items, positions, obstacles, width, height){
+  const out=positions.slice();
+  for(let i=0;i<items.length;i++){
+    if(out[i]||!items[i].attachment)continue;
+    const reserved={...obstacles,nameBoxes:[...(obstacles.nameBoxes||[]),...out.filter(Boolean)]};
+    const [candidate]=layoutMeasurementLabels([{...items[i],tight:true}],reserved,width,height);
+    if(candidate)out[i]=candidate;
+  }
+  return out;
+}
+if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements,layoutTightMeasurements};}
