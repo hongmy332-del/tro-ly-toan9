@@ -145,4 +145,69 @@ function layoutCompactMeasurements(items, compactItems, obstacles, width, height
     return {positions,compact:true};
   return {positions:normal,compact:false};
 }
-if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements};}
+// Last in-figure fallback: named dimensions with short, dashed leaders.
+// Keep direct placements intact. Prefer leaders without crossing geometry;
+// if unavoidable, allow the leader (never the text) to cross a single line.
+function layoutLeaderMeasurements(items, positions, obstacles, width, height) {
+  const out=positions.slice();
+  const pad=3, overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  const expand=(r,p=pad)=>({x:r.x-p,y:r.y-p,w:r.w+2*p,h:r.h+2*p});
+  const pointBoxes=obstacles.points.map(([x,y])=>({x:x-4,y:y-4,w:8,h:8}));
+  const reserved=[...pointBoxes,...(obstacles.nameBoxes||[]),...positions.filter(Boolean)];
+  function hits(a,b,r){
+    let lo=0,hi=1;
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    for(const [p,q] of [[-dx,a[0]-r.x],[dx,r.x+r.w-a[0]],[-dy,a[1]-r.y],[dy,r.y+r.h-a[1]]]){
+      if(Math.abs(p)<1e-10){if(q<0)return false;continue;}
+      const t=q/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+      if(lo>hi)return false;
+    }
+    return true;
+  }
+  function crosses(a,b,c,d){
+    const dx=b[0]-a[0],dy=b[1]-a[1],ex=d[0]-c[0],ey=d[1]-c[1];
+    const det=dx*ey-dy*ex;
+    if(Math.abs(det)<1e-8)return false;
+    const t=((c[0]-a[0])*ey-(c[1]-a[1])*ex)/det;
+    const u=((c[0]-a[0])*dy-(c[1]-a[1])*dx)/det;
+    return t>0.035&&t<.99&&u>=0&&u<=1;
+  }
+  const leaders=[];
+  for(let i=0;i<items.length;i++){
+    const item=items[i];if(out[i]||!item.attachment)continue;
+    const [a,b]=item.attachment,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);
+    if(L<1e-7)continue;
+    const ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+    let best=null,score=Infinity;
+    for(const t of [.5,.35,.65,.2,.8,.12,.88,.28,.72,.42,.58]){
+      const target=[a[0]+t*dx,a[1]+t*dy];
+      if(obstacles.points.some(p=>Math.hypot(p[0]-target[0],p[1]-target[1])<9))continue;
+      // Avoid starting a leader at the intersection of two distinct lines.
+      if(obstacles.lines.some(([p,q])=>{
+        const lx=q[0]-p[0],ly=q[1]-p[1],ll=Math.hypot(lx,ly);
+        if(ll<1e-7||Math.abs(lx*uy-ly*ux)/ll<.04)return false;
+        const s=((target[0]-p[0])*lx+(target[1]-p[1])*ly)/(ll*ll);
+        return s>=0&&s<=1&&Math.hypot(target[0]-p[0]-s*lx,target[1]-p[1]-s*ly)<5;
+      }))continue;
+      for(const side of [1,-1])for(const skew of [0,-.35,.35,-.7,.7])for(const gap of [20,26,32,40,48,56,64,72]){
+        const vx=nx*side+ux*skew,vy=ny*side+uy*skew,vl=Math.hypot(vx,vy),vx1=vx/vl,vy1=vy/vl;
+        const support=Math.abs(vx1)*item.w/2+Math.abs(vy1)*item.h/2;
+        const cx=target[0]+vx1*(support+gap),cy=target[1]+vy1*(support+gap);
+        const r={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h},e=expand(r);
+        if(e.x<5||e.y<5||e.x+e.w>width-5||e.y+e.h>height-5)continue;
+        if(reserved.some(n=>overlap(e,n))||obstacles.lines.some(([p,q])=>hits(p,q,e))||leaders.some(([p,q])=>hits(p,q,e)))continue;
+        const edge=Math.min(Math.abs(vx1)>1e-8?item.w/2/Math.abs(vx1):Infinity,Math.abs(vy1)>1e-8?item.h/2/Math.abs(vy1):Infinity);
+        const end=[cx-vx1*(edge+2),cy-vy1*(edge+2)];
+        if(reserved.some(n=>hits(target,end,expand(n,1))))continue;
+        if(leaders.some(([p,q])=>crosses(target,end,p,q)))continue;
+        const crossing=obstacles.lines.filter(([p,q])=>crosses(target,end,p,q)).length;
+        if(crossing>1)continue;
+        const cost=crossing*180+Math.hypot(end[0]-target[0],end[1]-target[1])+Math.abs(t-.5)*L*.25+Math.abs(skew)*5;
+        if(cost<score){score=cost;best={...r,leader:[target,end]};}
+      }
+    }
+    if(best){out[i]=best;reserved.push(best);leaders.push(best.leader);}
+  }
+  return out;
+}
+if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements};}
