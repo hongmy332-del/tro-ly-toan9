@@ -435,6 +435,8 @@ def measurement_layout_geometry(spec):
         if m:
             i=len(measurements)
             anchor=[float(m[2]),float(m[3])]
+            attachment=None
+            description=names[i] if i<len(names) else m[1]
             if k=="structured" and m[1].startswith("R = "):
                 center=pts[spec["center"]]
                 radial=[]
@@ -449,8 +451,15 @@ def measurement_layout_geometry(spec):
                 if radial:
                     target=max(radial,key=lambda p:min((math.dist(((p[0]+center[0])/2,(p[1]+center[1])/2),q) for q in pts.values() if q!=center and q!=p),default=R))
                     anchor=[(target[0]+center[0])/2,(target[1]+center[1])/2]
+                    attachment=[center,target]
+            if k=="structured" and attachment is None:
+                # Measurements carry the exact named segment from the compiler.
+                match=re.fullmatch(r"([A-Z])([A-Z]) = .+ cm",description)
+                if match and match[1] in pts and match[2] in pts and any(
+                    {a,b}=={match[1],match[2]} for a,b in spec["segments"]):
+                    attachment=[pts[match[1]],pts[match[2]]]
             measurements.append({"text":m[1],"anchor":anchor,
-                "description":names[i] if i<len(names) else m[1]})
+                "description":description,"attachment":attachment})
     return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers}
 
 
@@ -495,7 +504,7 @@ function placeMeasurements(view){
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
- const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+ const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
  const positions=layoutMeasurementLabels(items,obstacles,w,h);
  const missing=[];
  positions.forEach((p,i)=>{const el=elements[i];if(!p){el.remove();missing.push(layoutData.measurements[i].description);return;}
