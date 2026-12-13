@@ -5,6 +5,7 @@ A human must review completeness and meaning before rendering a plan.
 import json
 import math
 import re
+from decimal import Decimal
 from geometry_diagram_v57 import _diagram_text
 
 SCHEMA = {
@@ -82,7 +83,7 @@ def compile_plan(problem, plan):
     ops=plan["ops"]
     if not isinstance(ops,list) or not 2<=len(ops)<=24:
         _fail()
-    points={}; segments=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
+    points={}; segments=[]; right_angles=[]; annotations=[]; annotation_names=[]; details=[]; evidence_rows=[]
     center=None; R=None; radius_given=None; illustrative=False
     on_circle=set(); outside=set(); measured_segments={}
     def add(p,xy):
@@ -207,8 +208,8 @@ def compile_plan(problem, plan):
                     half=math.sqrt((R-d)*(R+d))
                     # A representative horizontal chord, preserving all existing points.
                     found=None
-                    for t in (math.pi/2,0,math.pi,3*math.pi/2,math.pi/4,3*math.pi/4):
-                        nx,ny=math.cos(t),math.sin(t)
+                    diagonal=math.sqrt(.5)
+                    for nx,ny in ((0.,1.),(1.,0.),(-1.,0.),(0.,-1.),(diagonal,diagonal),(-diagonal,diagonal)):
                         hx,hy=d*nx,d*ny
                         candidate=[(hx-half*ny,hy+half*nx),(hx+half*ny,hy-half*nx),(hx,hy)]
                         if all(math.dist(q,v)>R*1e-7 for q in candidate for v in points.values()):
@@ -229,6 +230,8 @@ def compile_plan(problem, plan):
                     add(h,((x+u)/2,(y+v)/2))
                     seg(a,b);seg(center,h)
                     details.append(f"{center}{h} vuông góc với {a}{b} tại {h}")
+                # Only mark a right angle explicitly given in the construction.
+                right_angles.append((center,h,a))
             elif op=="midpoint":
                 if "trung diem" not in norm: _fail()
                 a,b,p=names["a"],names["b"],names["point"]
@@ -292,7 +295,7 @@ def compile_plan(problem, plan):
     if len(points)<2 or len(points)>20:
         _fail()
     return {"kind":"structured","R":R,"center":center,"points":points,
-            "segments":segments,"annotations":annotations,"annotation_names":annotation_names,"details":details,
+            "segments":segments,"right_angles":right_angles,"annotations":annotations,"annotation_names":annotation_names,"details":details,
             "evidence":evidence_rows,"illustrative":illustrative}
 
 def split_geometry_clauses(problem):
@@ -500,7 +503,9 @@ def structured_commands(spec):
     # Compiler emits only bounded point names, coordinates, and segment names.
     def f(x):
         if type(x) not in (int,float) or not math.isfinite(x) or abs(x)>100000: _fail()
-        return format(x,".12g")
+        # GeoGebra algebra syntax can reinterpret a lowercase e in scientific
+        # notation as a symbol. Emit plain decimal literals, never exponents.
+        return "0" if x==0 else format(Decimal(format(x,".15g")),"f")
     pts=spec["points"]
     center=_label(spec["center"])
     cmds=[f"{_label(p)}=({f(x)},{f(y)})" for p,(x,y) in pts.items()]
