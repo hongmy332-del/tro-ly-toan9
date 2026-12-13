@@ -404,6 +404,20 @@ def measurement_layout_geometry(spec):
         m=re.fullmatch(r"[a-z]\w*=Segment\(("+endpoint+r"),("+endpoint+r")\)",cmd)
         if m:
             lines.append((point(m[1]),point(m[2])))
+    right_markers=[]
+    if k=="structured":
+        for p,h,q in spec.get("right_angles",[]):
+            P,H,Q=pts[p],pts[h],pts[q]
+            a,b=math.dist(P,H),math.dist(Q,H)
+            if min(a,b)<=0: continue
+            size=min(.13*R,.25*a,.25*b)
+            u=tuple((P[i]-H[i])*size/a for i in range(2))
+            v=tuple((Q[i]-H[i])*size/b for i in range(2))
+            first=tuple(H[i]+u[i] for i in range(2))
+            corner=tuple(H[i]+u[i]+v[i] for i in range(2))
+            last=tuple(H[i]+v[i] for i in range(2))
+            right_markers.append([first,corner,last])
+            lines.extend([(first,corner),(corner,last)])
     names=[]
     if k=="structured":
         names=spec.get("annotation_names",[])
@@ -437,7 +451,7 @@ def measurement_layout_geometry(spec):
                     anchor=[(target[0]+center[0])/2,(target[1]+center[1])/2]
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":names[i] if i<len(names) else m[1]})
-    return {"points":list(pts.values()),"lines":lines,"measurements":measurements}
+    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers}
 
 
 def render_geogebra(spec):
@@ -468,6 +482,15 @@ function placeMeasurements(view){
  const {w,h,cx,cy,unitsPerPixel}=view;
  const project=([x,y])=>[w/2+(x-cx)/unitsPerPixel,h/2-(y-cy)/unitsPerPixel];
  const obstacles={points:layoutData.points.map(project),lines:layoutData.lines.map(line=>line.map(project))};
+ const marks=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ marks.setAttribute("width",String(w));marks.setAttribute("height",String(h));
+ marks.style.position="absolute";marks.style.inset="0";overlay.appendChild(marks);
+ for(const marker of layoutData.right_markers){
+   const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+   line.setAttribute("points",marker.map(p=>project(p).join(",")).join(" "));
+   line.setAttribute("fill","none");line.setAttribute("stroke","#173a59");
+   line.setAttribute("stroke-width","1.4");marks.appendChild(line);
+ }
  const elements=layoutData.measurements.map(item=>{
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
    span.style.visibility="hidden";overlay.appendChild(span);return span;
@@ -507,6 +530,20 @@ enableShiftDragZoom:false,language:'vi',
 appletOnLoad:function(api){
  try{
  for(const cmd of cmds){if(!api.evalCommand(cmd)) throw Error('construction');}
+ // A successful evalCommand is not sufficient: confirm the actual applet
+ // parsed each named coordinate and created the requested segment objects.
+ if(kind==='structured'){
+   const tolerance=Math.max(bounds[1]-bounds[0],bounds[3]-bounds[2])*1e-8;
+   for(const [name,[x,y]] of Object.entries(layoutData.named_points)){
+     if(api.getObjectType(name)!=='point' ||
+        !Number.isFinite(api.getXcoord(name)) || !Number.isFinite(api.getYcoord(name)) ||
+        Math.hypot(api.getXcoord(name)-x,api.getYcoord(name)-y)>tolerance)
+       throw Error('point coordinate mismatch');
+   }
+   for(const cmd of cmds.filter(c=>c.includes('=Segment('))){
+     if(api.getObjectType(cmd.split('=')[0])!=='segment') throw Error('segment mismatch');
+   }
+ }
  api.setAxesVisible(false,false); api.setGridVisible(false);
  for(const cmd of cmds){
    const name=cmd.split('=')[0], point=/^[A-Z]$/.test(name);
@@ -553,7 +590,7 @@ appletOnLoad:function(api){
  }
  fit.onclick=()=>tryFit(0);
  setTimeout(()=>tryFit(0),350);
- }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';status.textContent='Không dựng được hình. Dùng hình tĩnh hoặc tự vẽ.';}
+ }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';status.textContent='Hình chưa vượt qua kiểm tra dựng hình. Em có thể tự dựng hoặc báo giáo viên.';}
 }};
  new GGBApplet(params,true).inject('ggb');
 }catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
