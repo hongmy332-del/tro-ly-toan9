@@ -340,6 +340,18 @@ def explicit_circle_plan(problem):
     return {"status":"ok","ops":ops}
 
 
+def verified_local_geometry(problem):
+    """Auto-display only a complete, independently parsed local construction.
+
+    The explicit grammar must consume all retained givens and the compiler
+    must check the geometry and measurements. AI-only plans still need review.
+    """
+    spec=compile_plan(problem,explicit_circle_plan(problem))
+    spec["analysis_source"]="Quy tắc hình học"
+    spec["review_required"]=False
+    return spec
+
+
 def analyze_problem(problem, api_key, model):
     """Use the existing model replacement policy; caller handles consent."""
     if not isinstance(problem,str) or not 1<=len(problem)<=6000 or not api_key:
@@ -371,12 +383,13 @@ def analyze_problem(problem, api_key, model):
                 _fail("invalid_json")
             spec=compile_plan(problem,plan)
             spec["analysis_source"]="Gemini"
+            spec["review_required"]=True
             return spec
         except GeometryPlanError as exc:
             last_error=exc
     # Independently verified, limited grammar; no silent fake AI success.
     try:
-        spec=compile_plan(problem,explicit_circle_plan(problem))
+        spec=verified_local_geometry(problem)
         spec["analysis_source"]="Quy tắc hình học dự phòng"
         return spec
     except GeometryPlanError:
