@@ -151,6 +151,14 @@ def _parametric_points(spec):
 
 def construction_options(problem, existing=None):
     """Conservative matching for validated numeric and symbolic families."""
+    from geometry_extended_v61 import parse_extended_geometry
+    from geometry_plan_v61 import GeometryPlanError
+    try:
+        extended=parse_extended_geometry(problem,include_arcs=False)
+        if extended is not None:
+            return {"Hình theo giả thiết":extended}
+    except GeometryPlanError:
+        return {}
     complex_spec = parse_double_tangent_problem(problem)
     if complex_spec:
         return {"Hình chung hai tiếp tuyến (các câu a–d)" if complex_spec["diameter"] else "Hình chung hai tiếp tuyến (các câu a–c)": complex_spec}
@@ -251,7 +259,12 @@ def drawing_bounds(spec):
     xmin, xmax = -R, R
     if spec["kind"] == "structured":
         pts=list(spec["points"].values())
-        return [min([-R]+[p[0] for p in pts]),max([R]+[p[0] for p in pts]),min([-R]+[p[1] for p in pts]),max([R]+[p[1] for p in pts])]
+        for name,radius in spec.get("circles",[(spec["center"],R)]):
+            x,y=spec["points"][name]
+            pts.extend([(x-radius,y-radius),(x+radius,y+radius)])
+        for a,b in spec.get("display_lines",[])+spec.get("display_segments",[]):
+            pts.extend((a,b))
+        return [min(p[0] for p in pts),max(p[0] for p in pts),min(p[1] for p in pts),max(p[1] for p in pts)]
     if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
     elif spec["kind"] == "two_circles":
@@ -363,7 +376,7 @@ def measurement_layout_geometry(spec):
     circles=[((0.,0.),R)]
     if k=="structured":
         pts={p:tuple(v) for p,v in spec["points"].items()}
-        circles=[(pts[spec["center"]],R)]
+        circles=[(pts[o],radius) for o,radius in spec.get("circles",[(spec["center"],R)])]
     elif k in ("double_tangent","double_tangent_param"):
         if k=="double_tangent":
             n={"o":"O","m":"M","a":"A","b":"B","h":"H","c":"C"}
@@ -404,7 +417,9 @@ def measurement_layout_geometry(spec):
         m=re.fullmatch(r"[a-z]\w*=Segment\(("+endpoint+r"),("+endpoint+r")\)",cmd)
         if m:
             lines.append((point(m[1]),point(m[2])))
-    angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]
+    if k=="structured":
+        lines.extend(spec.get("display_lines",[]))
+    angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]; annulus_rings=[]
     if k=="structured":
         sectors=spec.get("sector_highlights",[])
         for a,o,b,deg in spec.get("central_angles",[]):
@@ -434,6 +449,19 @@ def measurement_layout_geometry(spec):
             arc_highlights.append(outer)
             if (a,o,b,deg) in sectors:
                 sector_polygons.append([pts[o],*outer])
+        # A complementary sector may be requested, but its derived number
+        # is not an annotation. Only the actual requested region is shaded.
+        given=spec.get("central_angles",[])+spec.get("major_arcs",[])
+        for a,o,b,deg in sectors:
+            if (a,o,b,deg) in given: continue
+            x,y=pts[o];start=math.atan2(pts[a][1]-y,pts[a][0]-x)
+            sweep=math.radians(deg)
+            outer=[(x+R*math.cos(start+sweep*i/128),y+R*math.sin(start+sweep*i/128)) for i in range(129)]
+            sector_polygons.append([pts[o],*outer])
+        if spec.get("annulus"):
+            o=spec["center"];x,y=pts[o]
+            for radius in spec["annulus"]:
+                annulus_rings.append([(x+radius*math.cos(i*math.tau/128),y+radius*math.sin(i*math.tau/128)) for i in range(129)])
     right_markers=[]
     if k=="structured":
         for p,h,q in spec.get("right_angles",[]):
@@ -506,6 +534,8 @@ def measurement_layout_geometry(spec):
                 if match and match[1] in pts and match[2] in pts and any(
                     {a,b}=={match[1],match[2]} for a,b in spec["segments"]):
                     attachment=[pts[match[1]],pts[match[2]]]
+            if k=="structured" and i<len(spec.get("measurement_attachments",[])):
+                attachment=spec["measurement_attachments"][i] or attachment
             arc_attachment=None
             if k=="structured":
                 match=re.fullmatch(r"Cung (lớn|nhỏ) ([A-Z])([A-Z]) = .+°",description)
@@ -520,7 +550,7 @@ def measurement_layout_geometry(spec):
                             break
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
 
 
 def render_geogebra(spec):
@@ -532,7 +562,7 @@ def render_geogebra(spec):
     layout=measurement_layout_geometry(spec)
     layout["illustrative_dimensions"]=(spec["kind"]=="double_tangent" or
         (spec["kind"]=="double_tangent_param" and not spec["distance_given"]) or
-        (spec["kind"]=="structured" and not any(item["text"].startswith("R = ") for item in layout["measurements"])))
+        (spec["kind"]=="structured" and not spec.get("circles") and not any(item["text"].startswith("R = ") for item in layout["measurements"])))
     layout_data = json.dumps(layout, ensure_ascii=True, allow_nan=False)
     from pathlib import Path
     layout_js = Path(__file__).with_name("geometry_label_layout_v61.js").read_text(encoding="utf-8")
@@ -554,6 +584,12 @@ function placeMeasurements(view){
  const marks=document.createElementNS("http://www.w3.org/2000/svg","svg");
  marks.setAttribute("width",String(w));marks.setAttribute("height",String(h));
  marks.style.position="absolute";marks.style.inset="0";overlay.appendChild(marks);
+ if(layoutData.annulus_rings.length){
+   const ring=document.createElementNS("http://www.w3.org/2000/svg","path");
+   ring.setAttribute("d",layoutData.annulus_rings.map(poly=>"M "+poly.map(p=>project(p).join(",")).join(" L ")+" Z").join(" "));
+   ring.setAttribute("fill","#397ab9");ring.setAttribute("fill-opacity","0.12");
+   ring.setAttribute("fill-rule","evenodd");marks.appendChild(ring);
+ }
  for(const sector of layoutData.sector_polygons){
    const poly=document.createElementNS("http://www.w3.org/2000/svg","polygon");
    poly.setAttribute("points",sector.map(p=>project(p).join(",")).join(" "));
@@ -675,6 +711,9 @@ appletOnLoad:function(api){
    }
    for(const cmd of cmds.filter(c=>c.includes('=Segment('))){
      if(api.getObjectType(cmd.split('=')[0])!=='segment') throw Error('segment mismatch');
+   }
+   for(const cmd of cmds.filter(c=>c.includes('=Line('))){
+     if(api.getObjectType(cmd.split('=')[0])!=='line') throw Error('line mismatch');
    }
  }
  api.setAxesVisible(false,false); api.setGridVisible(false);
