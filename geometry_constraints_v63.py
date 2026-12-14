@@ -146,6 +146,7 @@ def parse(problem):
                 if pair!="va":push("segment",pair,ev)
             continue
         fail()
+    novel=novel or (any(c.op=='angle' for c in rels) and any(c.op=='length' for c in rels))
     if not novel:return None
     if not radii or len(radii)>3 or len(rels)>60:fail()
     # No unnamed or inferred points can be introduced by a metric or goal.
@@ -167,6 +168,7 @@ def parse(problem):
     for c in rels:
         a=c.names
         if len(set(a))!=len(a) and c.op not in ("equal",):fail("inconsistent_measure")
+        if c.op=="equal" and (a[0]==a[1] or a[2]==a[3]):fail("inconsistent_measure")
         circles= a[1:2] if c.op in ("on","outside","tangent_cross") else a[2:3] if c.op in ("diameter","angle") else a[-1:] if c.op in ("second","parallel_cut","perp_cut","tangent_pair") else a[2:] if c.op=="circle_cross" else ()
         if not set(circles)<=set(radii):fail()
     if any(v is None for v in radii.values()) and any(c.op=="length" or c.op=="outside" and c.value is not None for c in rels):
@@ -236,7 +238,9 @@ def constraints_satisfied(rels,pts,radii,scale,partial=False):
 
 def solve(radii,rels,declared,members):
     rs={p:(r if r is not None else 4.) for p,r in radii.items()}
-    scale=max([*rs.values(),*(c.value for c in rels if c.op in ("length","outside") and c.value is not None)])
+    metrics=[*rs.values(),*(c.value for c in rels if c.op in ("length","outside") and c.value is not None)]
+    scale=max(metrics)
+    if min(metrics)<.001 or scale/min(metrics)>10000:fail("unsupported")
     first=next(iter(rs));count=0
     # Candidate proposals: exact finite constructions outrank free placements.
     # When several constraints apply to the same point, all are checked.
@@ -245,7 +249,7 @@ def solve(radii,rels,declared,members):
     def candidates(p,pts):
         def known(*names):return all(n in pts for n in names)
         def get(*names):return [pts[n] for n in names]
-        domains=[];rings=[]
+        domains=[];rings=[];supports=[]
         for o in members.get(p,set()):
             if known(o):rings.append((pts[o],rs[o]))
         for c in rels:
@@ -281,7 +285,8 @@ def solve(radii,rels,declared,members):
                 if d>r:rings.append((x,math.sqrt((d-r)*(d+r))))
                 else:domains.append((0,[]))
             elif k in ("on_segment","on_ray") and p==a[0] and known(*a[1:]):
-                x,y=get(*a[1:]);domains.append((3,[add(x,mul(sub(y,x),t)) for t in ((.35,.65,.2,.8) if k=="on_segment" else (1.5,2,.35,.65,3))]))
+                x,y=get(*a[1:]);supports.append((x,sub(y,x)))
+                domains.append((3,[add(x,mul(sub(y,x),t)) for t in ((.35,.65,.2,.8) if k=="on_segment" else (1.5,2,.35,.65,3))]))
             elif k=="circle_cross" and p in a[:2] and known(*a[2:]):
                 o,z=get(*a[2:]);domains.append((0,circle_circle(o,rs[a[2]],z,rs[a[3]])))
             elif k=="equal":
@@ -295,6 +300,8 @@ def solve(radii,rels,declared,members):
         for o,r in rings:
             if r<=EPS*scale:return (0,[])
             if not any(point_close(o,q,scale) and close(r,s,scale) for q,s in unique):unique.append((o,r))
+        for x,u in supports:
+            for o,r in unique:domains.append((0,line_circle(x,u,o,r)))
         if len(unique)>=2:
             for i,(o,r) in enumerate(unique):
                 for z,s in unique[i+1:]:
@@ -332,7 +339,7 @@ def solve(radii,rels,declared,members):
             if rank==0:break
         return None
     pts=search({first:(0.,0.)})
-    if pts is None or not constraints_satisfied(rels,pts,rs,scale):fail("inconsistent_measure")
+    if pts is None or not constraints_satisfied(rels,pts,rs,scale):fail("unsupported")
     return pts,rs
 
 def verified_constraint_geometry(problem):
@@ -347,6 +354,8 @@ def verified_constraint_geometry(problem):
     spec["constraint_engine"]="v63"
     def seg(a,b):
         if a!=b and not any(set(s)=={a,b} for s in spec["segments"]):spec["segments"].append((a,b))
+    from decimal import Decimal
+    fmt=lambda x:format(Decimal(str(x)).normalize(),"f")
     seen=set()
     for c in rels:
         a=c.names;k=c.op
@@ -356,10 +365,10 @@ def verified_constraint_geometry(problem):
         if k=="circle" and c.value is not None:
             o=pts[a[0]];target=add(o,(0.,rs[a[0]]))
             spec["display_segments"].append((o,target))
-            label(spec,f"{c.value:g} cm",mul(add(o,target),.5),f"Bán kính ({a[0]}) = {c.value:g} cm",(o,target))
+            label(spec,f"{fmt(c.value)} cm",mul(add(o,target),.5),f"Bán kính ({a[0]}) = {fmt(c.value)} cm",(o,target))
         if k in ("length","outside") and c.value is not None:
             seg(*a);u,v=(pts[p] for p in a)
-            label(spec,f"{c.value:g} cm",mul(add(u,v),.5),f"{a[0]}{a[1]} = {c.value:g} cm",(u,v))
+            label(spec,f"{fmt(c.value)} cm",mul(add(u,v),.5),f"{a[0]}{a[1]} = {fmt(c.value)} cm",(u,v))
         elif k=="segment":seg(*a)
         elif k=="diameter":seg(*a[:2])
         elif k=="mid":
@@ -392,7 +401,7 @@ def verified_constraint_geometry(problem):
             if cross(sub(pts[x],pts[o]),sub(pts[y],pts[o]))<0:x,y=y,x
             seg(o,x);seg(o,y);spec["central_angles"].append((x,o,y,c.value))
             t=math.atan2(*reversed(sub(pts[x],pts[o])))+math.radians(c.value)/2
-            label(spec,f"{c.value:g}°",add(pts[o],(.48*R*math.cos(t),.48*R*math.sin(t))),f"Góc {x}{o}{y} = {c.value:g}°")
+            label(spec,f"{fmt(c.value)}°",add(pts[o],(.48*R*math.cos(t),.48*R*math.sin(t))),f"Góc {x}{o}{y} = {fmt(c.value)}°")
     # Display goals only as unmarked segments if they are explicitly named
     # calculation targets. No derived measures or proof marks are emitted.
     for ev in goals:
