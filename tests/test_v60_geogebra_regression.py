@@ -869,6 +869,15 @@ for(const width of [300,344,360,400,600]){
             self.assertAlmostEqual(sum(x*y for x,y in zip(A,B))/R**2,math.cos(math.radians(deg)))
             geo=measurement_layout_geometry(spec)
             self.assertEqual(geo["angle_markers"],[])
+            self.assertEqual(len(geo["sweep_markers"]),1)
+            marker=geo["sweep_markers"][0]
+            self.assertEqual(len(marker),129)
+            for xy in marker:
+                self.assertAlmostEqual(math.hypot(*xy),.19*R)
+            for i in range(2):
+                self.assertAlmostEqual(marker[0][i],.19*A[i])
+                self.assertAlmostEqual(marker[-1][i],.19*B[i])
+            self.assertAlmostEqual(sum(math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]) for u,v in zip(marker,marker[1:])),math.radians(deg))
             self.assertEqual(len(geo["arc_highlights"]),1)
             arc=geo["arc_highlights"][0]
             self.assertEqual(len(arc),129)
@@ -896,7 +905,7 @@ for(const width of [300,344,360,400,600]){
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
-    def test_ggb0863_arc_label_stays_near_its_own_arc(self):
+    def test_ggb0864_arc_label_near_compact_sweep_without_minor_arc_regression(self):
         import math, json, re, shutil, subprocess
         from pathlib import Path
         from geometry_plan_v61 import verified_local_geometry
@@ -905,11 +914,12 @@ for(const width of [300,344,360,400,600]){
         q="Cho đường tròn (I; 6 cm). Cung nhỏ CD có số đo 135°. a) Tính độ dài cung nhỏ CD. b) Tính diện tích hình quạt tròn ICD."
         t="Cho đường tròn (K; 9 cm). Lấy hai điểm A và B thuộc đường tròn (K) sao cho góc AKB bằng 100°. a) Tính độ dài cung nhỏ AB. b) Tính diện tích hình quạt tròn KAB."
         cases=[]
-        for problem,deg,preferred in [(p,240,.88),(p.replace("240°","270°"),270,.88),(q,135,.76),(t,100,None)]:
+        for problem,deg,preferred in [(p,240,.30),(p.replace("240°","270°"),270,.30),(p.replace("240°","181°"),181,.30),(p.replace("240°","300°"),300,.30),(p.replace("240°","350°"),350,.30),(p.replace("240°","359°"),359,.30),(q,135,.76),(t,100,None)]:
             spec=verified_local_geometry(problem)
             geo=measurement_layout_geometry(spec)
             angle=next(m for m in geo["measurements"] if m["text"]==f"{deg}°")
             self.assertEqual(len(geo["angle_markers"]),int(deg<180))
+            self.assertEqual(len(geo["sweep_markers"]),int(deg>180))
             if preferred is None:
                 self.assertIsNone(angle["arc_attachment"])
                 self.assertAlmostEqual(math.hypot(*angle["anchor"])/spec["R"],.48)
@@ -917,6 +927,7 @@ for(const width of [300,344,360,400,600]){
                 attachment=angle["arc_attachment"]
                 self.assertAlmostEqual(attachment["sweep"],math.radians(deg))
                 self.assertEqual(attachment["preferred"],preferred)
+                self.assertEqual(attachment["marker_ratio"],.19 if deg>180 else None)
                 self.assertAlmostEqual(math.hypot(*angle["anchor"])/spec["R"],preferred)
                 self.assertIn("Cung ",angle["description"])
             html=render_geogebra(spec)
@@ -946,13 +957,23 @@ for(const {geo,bounds,degree} of cases) for(const width of [300,344,360,600]){
      const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
      assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
    }
+   for(const [j,other] of placed.entries())if(i!==j)
+     assert.ok(r.x+r.w<=other.x||other.x+other.w<=r.x||r.y+r.h<=other.y||other.y+other.h<=r.y);
    const attachment=items[i].arcAttachment;
    if(!attachment)continue;
    const {center,start,sweep,preferred}=attachment;
    const R=Math.hypot(start[0]-center[0],start[1]-center[1]);
    const x=r.x+r.w/2-center[0],y=r.y+r.h/2-center[1];
    const ratio=Math.hypot(x,y)/R;
-   assert.ok(ratio>=(degree>180?.78:.72)&&ratio<=.92,'arc label must remain near circumference');
+   if(degree>180){
+     assert.ok(ratio>.19&&ratio<=.48,'major arc label must remain near center sweep');
+     const marker=attachment.marker_ratio*R;
+     const ux=x/(ratio*R),uy=y/(ratio*R);
+     const edgeGap=ratio*R-marker-(Math.abs(ux)*r.w/2+Math.abs(uy)*r.h/2);
+     assert.ok(edgeGap>=3.99&&edgeGap<=12.01,'label edge must stay close to sweep marker');
+   } else {
+     assert.ok(ratio>=.72-1e-8&&ratio<=.92,'minor arc label must remain near circumference');
+   }
    const theta=Math.atan2(start[1]-center[1],start[0]-center[0]);
    const t=((theta-Math.atan2(y,x)+2*Math.PI)%(2*Math.PI))/sweep;
    assert.ok(t>=.299&&t<=.701,'label must remain on the selected arc');
