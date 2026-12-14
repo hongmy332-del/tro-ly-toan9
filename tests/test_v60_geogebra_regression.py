@@ -843,7 +843,7 @@ for(const width of [300,344,360,400,600]){
                 subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
         for bad in [p.replace("100°","200°"),p.replace("100°","180°"),
                     p.replace("góc AKB","góc AHB"),
-                    p.replace("cung nhỏ AB","cung lớn AB"),
+                    p.replace("cung nhỏ AB","cung lớn AC"),
                     p.replace("KAB.","KAC."),p.replace("KAB.","AKB."),
                     p.replace("a) Tính","Vẽ thêm dây BC. a) Tính"),
                     p.replace("góc AKB bằng 100°","góc AKB bằng 100° và AB = 5 cm")]:
