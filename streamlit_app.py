@@ -1088,6 +1088,7 @@ def circle_topic_tutor():
         diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
         # V6 research: opt-in external renderer; legacy drawing remains available.
         from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
+        from geometry_extended_v61 import select_geometry_view
         ggb_options = construction_options(ss.get("problem", ""), diagram)
         with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
             ggb_enabled = st.checkbox(
@@ -1099,10 +1100,9 @@ def circle_topic_tutor():
             if ggb_enabled:
                 manual = "Em tự dựng hình (GeoGebra)"
                 from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
-                import hashlib
                 problem_text = ss.get("problem", "")
                 digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
-                plan_key = f"ggb083_plan_{ss['id']}_{digest}"
+                plan_key = f"ggb083_plan_{ss['id']}_{digest}_v61"
                 auto_name = "Hình theo giả thiết"
                 if not ggb_options:
                     try:
@@ -1172,6 +1172,9 @@ def circle_topic_tutor():
                     components.html(render_manual_geogebra(), height=440, scrolling=True)
                 else:
                     spec = ggb_options[ggb_choice]
+                    view_state=ss.get("v61_geometry_view",{})
+                    active_view=view_state.get("part") if view_state.get("digest")==digest else None
+                    spec=select_geometry_view(spec,active_view)
                     components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
                     if spec["kind"] == "structured":
                         if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
@@ -1610,6 +1613,10 @@ def circle_topic_tutor():
                                    "geometry_observations":ss.get("geometry_observations", [])},
                     style=ss["style"], phase=ss["phase"]) 
             
+            from geometry_extended_v61 import requested_geometry_part
+            explicit_view=requested_geometry_part(user_step)
+            if explicit_view:
+                ss["v61_geometry_view"]={"digest":hashlib.sha256(ss["problem"].encode("utf-8")).hexdigest()[:20],"part":explicit_view}
             if meta.get("v60_focus_changed") and meta.get("v60_active_part") in ("a","b"):
                 ss["v60_pending_geometry_part"] = meta["v60_active_part"]
             ped = (meta.get("learning") or {}).get("pedagogy_state", {})
@@ -1811,7 +1818,7 @@ with st.sidebar:
         elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
             st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V5.9 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
+    st.caption("V6.1 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
