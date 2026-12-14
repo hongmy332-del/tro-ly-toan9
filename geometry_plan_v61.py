@@ -282,7 +282,9 @@ def compile_plan(problem, plan):
                 t+=math.radians(angle)/2
                 if major:
                     major_arcs.append((a,center,b,angle))
-                    mark(f"{angle:g}°",.88*R*math.cos(t),.88*R*math.sin(t),f"Cung lớn {a}{b} = {angle:g}°")
+                    # Keep the given major-arc measure distinct from a central angle.
+                    # Anchor the label near the compact sweep indicator (0.19R).
+                    mark(f"{angle:g}°",.30*R*math.cos(t),.30*R*math.sin(t),f"Cung lớn {a}{b} = {angle:g}°")
                     details.append(f"Cung lớn {a}{b} có số đo {angle:g}°")
                 else:
                     central_angles.append((a,center,b,angle))
