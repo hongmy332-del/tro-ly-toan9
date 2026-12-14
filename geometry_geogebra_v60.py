@@ -464,8 +464,9 @@ def measurement_layout_geometry(spec):
                 annulus_rings.append([(x+radius*math.cos(i*math.tau/128),y+radius*math.sin(i*math.tau/128)) for i in range(129)])
     right_markers=[]
     if k=="structured":
-        for p,h,q in spec.get("right_angles",[]):
-            P,H,Q=pts[p],pts[h],pts[q]
+        triples=[(pts[p],pts[h],pts[q]) for p,h,q in spec.get("right_angles",[])]
+        triples.extend(spec.get("given_right_angle_coords",[]))
+        for P,H,Q in triples:
             a,b=math.dist(P,H),math.dist(Q,H)
             if min(a,b)<=0: continue
             size=min(.13*R,.25*a,.25*b)

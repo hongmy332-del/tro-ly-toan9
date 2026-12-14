@@ -1319,6 +1319,20 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
     
+    # A verified geometry transition can start with one concrete question
+    # instead of an abstract AI question. No completion is inferred.
+    from geometry_extended_v61 import verified_tangent_transition_hint
+    transition_hint=verified_tangent_transition_hint(problem,student_step)
+    if transition_hint:
+        plan["pedagogy_state"]=analyze_pedagogical_state(student_step,[],previous_state=None)
+        plan["pedagogy_state"]["stage"]="exploring"
+        plan["pedagogy_state"]["stage_label"]="T1 – Tìm hướng giải"
+        plan["pedagogy_state"]["conclusion_verified"]=False
+        meta["lesson"]="b16"
+        meta["diagnostic"]="Gợi mở một bước từ tính chất hai tiếp tuyến"
+        meta["fallback_reason"]="v611_verified_tangent_transition"
+        return transition_hint,"Gợi mở theo hình đã kiểm chứng · Bài 16",meta
+
     # B14: resolve an explicit arithmetic error before any generic hints
     # or Gemini response. Keep the tutor in exploratory mode after errors.
     if lesson_id == "b14":

@@ -195,6 +195,50 @@ class TestGeometryExtendedV61(unittest.TestCase):
                     self.assertEqual(requested_geometry_part("Em chuyển sang câu b."),"b")
                     self.assertIsNone(requested_geometry_part("Em nghĩ câu b đúng rồi."))
 
+    def test_v611_distance_marker_and_requested_segment(self):
+        for R in [3,4,5,6,8]:
+            for d in [0,R/2,R,R+2]:
+                with self.subTest(R=R,d=d):
+                    problem=f"Cho đường tròn (K; {R} cm). Đường thẳng a cách K {d} cm. Xác định vị trí tương đối của đường thẳng a và đường tròn (K)."
+                    spec=verified_local_geometry(problem)
+                    geo=self.check_spec(spec)
+                    self.assertEqual(set(spec["points"]),{"K"})
+                    self.assertEqual(len(geo["right_markers"]),int(d>0))
+                    if d>0:
+                        a,b,c=geo["right_markers"][0]
+                        self.assertAlmostEqual(a[0],0)
+                        self.assertAlmostEqual(c[1],d)
+                        self.assertAlmostEqual(math.dist(a,b),math.dist(b,c))
+                        self.assertAlmostEqual((a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1]),0)
+        for R,r in RADII:
+            p=circles("K","I",R,r,R)+" Hai đường tròn cắt nhau tại A và B. Tính độ dài KA."
+            spec=verified_local_geometry(p)
+            geo=self.check_spec(spec)
+            self.assertIn(("K","A"),spec["segments"])
+            self.assertTrue(any("=Segment(K,A)" in c for c in commands(spec)))
+            self.assertEqual(len(geo["measurements"]),3)
+            self.assertFalse(any("KA =" in m["description"] for m in geo["measurements"]))
+
+    def test_v611_concrete_tangent_transition_without_completion(self):
+        from unittest.mock import patch
+        from circle_tutor import ask_tutor
+        from geometry_extended_v61 import verified_tangent_transition_hint
+        p="Cho đường tròn (N; 6 cm). Lấy điểm M nằm ngoài đường tròn (N) sao cho NM = 12 cm. Từ M kẻ hai tiếp tuyến MC, MD với đường tròn (N), C và D là các tiếp điểm. a) Tính độ dài MC và MD. b) Gọi H là giao điểm của NM và CD. Chứng minh NM vuông góc với CD tại H."
+        step="Em chuyển sang câu b."
+        self.assertIn("so sánh MC và MD",verified_tangent_transition_hint(p,step))
+        for s in ["Em chuyển sang câu a.","Em nghĩ câu b đúng rồi.","Em chuyển sang câu b. MC = MD.","Em chuyển sang câu c."]:
+            self.assertIsNone(verified_tangent_transition_hint(p,s))
+        with patch("circle_tutor.generate_with_legacy_replacement",side_effect=AssertionError("No AI request for this verified transition")) as ai:
+            reply,source,meta=ask_tutor(p,step,"b16",[{"role":"student","text":step}],1,True)
+            ai.assert_not_called()
+        self.assertIn("so sánh MC và MD",reply)
+        self.assertEqual(reply.count("?"),1)
+        self.assertNotIn("MC = MD",reply)
+        self.assertFalse(meta["lesson_completed"])
+        self.assertFalse(meta["session_closed"])
+        self.assertFalse(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+        self.assertFalse(meta["ai_used"])
+
     def test_render_and_browser_syntax(self):
         cases=[
             circles("K","I",6,3,7)+" Xác định vị trí tương đối của hai đường tròn.",

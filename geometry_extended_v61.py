@@ -113,9 +113,12 @@ def named_two_circles(given,goals):
             fail()
     for goal in goals:
         if goal=="xac dinh vi tri tuong doi cua hai duong tron": continue
-        # Only known named segments can be requested; no answer labels.
+        # Draw the requested named segment, but never label its computed length.
         q=re.fullmatch(r"tinh(?:\s+do dai)?\s+([a-z]{2})",goal)
         if not q or len(set(q[1]))!=2 or not set(q[1].upper())<=set(spec["points"]): fail()
+        a,b=q[1].upper()
+        if not any({a,b}==set(s) for s in spec["segments"]):
+            spec["segments"].append((a,b))
     return spec
 
 def named_annulus(given,goals):
@@ -158,7 +161,11 @@ def point_or_line(given,goals):
         extent=max(R,d)*1.3
         spec["display_lines"].append(((-extent,d),(extent,d)))
         dim(spec,R,(0.,0.),(R,0.) if d>0 else (0.,R),f"R = {R:g} cm")
-        if d>0: dim(spec,d,(0.,0.),(0.,d),f"Khoảng cách từ {o} đến {name} = {d:g} cm")
+        if d>0:
+            dim(spec,d,(0.,0.),(0.,d),f"Khoảng cách từ {o} đến {name} = {d:g} cm")
+            # Perpendicularity is the definition of the supplied distance,
+            # not the answer to the relative-position question.
+            spec["given_right_angle_coords"]=[((0.,0.),(0.,d),(extent,d))]
         else: label(spec,"0 cm",(.3*R,-.3*R),f"Khoảng cách từ {o} đến {name} = 0 cm")
         label(spec,name,(.8*extent,d-.12*max(R,d)),f"Đường thẳng {name}")
         # The given distance is shown, not the number of intersections.
@@ -276,3 +283,37 @@ def geometry_for_part(problem,spec,part=None):
     for key in ("right_angles","equal_segments"):
         stage[key]=[v for v in stage[key] if v in spec[key]]
     return select_geometry_view(stage,part)
+
+
+def verified_tangent_transition_hint(problem,student_step):
+    """One concrete question on an explicit move to a two-tangent proof.
+    Does not certify prior work or inject a proof conclusion.
+    """
+    n=_diagram_text(student_step).strip(" .!?")
+    if not re.fullmatch(r"(?:em\s+)?(?:chuyen sang|lam|tiep tuc)\s+cau\s+([a-f])",n):
+        return None
+    part=requested_geometry_part(student_step)
+    markers=list(re.finditer(r"(?<!\S)([a-f])\)\s*",problem))
+    found=next((i for i,m in enumerate(markers) if m[1]==part),None)
+    if found is None:return None
+    fragment=problem[markers[found].end():markers[found+1].start() if found+1<len(markers) else len(problem)]
+    from geometry_plan_v61 import explicit_circle_plan, verified_local_geometry, GeometryPlanError
+    try:
+        spec=verified_local_geometry(problem)
+        ops=explicit_circle_plan(problem)["ops"]
+    except GeometryPlanError:
+        return None
+    if spec.get("review_required",True):return None
+    pairs=[i for i in ops if i["op"]=="tangent_pair"]
+    if len(pairs)!=1:return None
+    op=pairs[0]
+    o,m,a,b=(op[key] for key in ("center","point","a","b"))
+    _,goals=clauses(fragment)
+    if len(goals)!=1:return None
+    goal=re.fullmatch(r"chung minh\s+([a-z]{2})\s+vuong goc voi\s+([a-z]{2})\s+tai\s+([a-z])",goals[0])
+    if not goal:return None
+    if {frozenset(goal[1].upper()),frozenset(goal[2].upper())}!={frozenset(o+m),frozenset(a+b)}:return None
+    h=goal[3].upper()
+    if h not in spec["points"]:return None
+    if not any(i["op"]=="intersection" and i["point"]==h for i in ops):return None
+    return f"Ở câu {part}, theo tính chất hai tiếp tuyến cắt nhau tại {m}, em hãy so sánh {m}{a} và {m}{b}?"
