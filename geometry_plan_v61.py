@@ -282,12 +282,18 @@ def compile_plan(problem, plan):
                 t+=math.radians(angle)/2
                 if major:
                     major_arcs.append((a,center,b,angle))
-                    mark(f"{angle:g}°",.76*R*math.cos(t),.76*R*math.sin(t),f"Cung lớn {a}{b} = {angle:g}°")
+                    mark(f"{angle:g}°",.88*R*math.cos(t),.88*R*math.sin(t),f"Cung lớn {a}{b} = {angle:g}°")
                     details.append(f"Cung lớn {a}{b} có số đo {angle:g}°")
                 else:
                     central_angles.append((a,center,b,angle))
-                    mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t),f"{a}{center}{b} = {angle:g}°")
-                    details.append(f"Góc {a}{center}{b} = {angle:g}°")
+                    # A given arc measure belongs to its circumference,
+                    # whereas a given central angle belongs to the vertex.
+                    if norm.startswith("cung nho "):
+                        mark(f"{angle:g}°",.76*R*math.cos(t),.76*R*math.sin(t),f"Cung nhỏ {a}{b} = {angle:g}°")
+                        details.append(f"Cung nhỏ {a}{b} có số đo {angle:g}°")
+                    else:
+                        mark(f"{angle:g}°",.48*R*math.cos(t),.48*R*math.sin(t),f"{a}{center}{b} = {angle:g}°")
+                        details.append(f"Góc {a}{center}{b} = {angle:g}°")
             elif op=="outside":
                 if "nam ngoai" not in norm: _fail()
                 d=_number(item["distance_cm"],ev,r"cm\b")
