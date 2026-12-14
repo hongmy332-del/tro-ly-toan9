@@ -73,6 +73,29 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
       results.push(best);
       continue;
     }
+    // An explicitly given arc measure must stay near its own arc, not
+    // drift into a different sector. The projection reverses the y-axis.
+    if(item.arcAttachment){
+      const {center,start,sweep,preferred}=item.arcAttachment;
+      const R=Math.hypot(start[0]-center[0],start[1]-center[1]);
+      const theta=Math.atan2(start[1]-center[1],start[0]-center[0]);
+      const fractions=[.5,.475,.525,.45,.55,.425,.575,.4,.6,.35,.65,.3,.7];
+      const radii=preferred>.8?[.88,.90,.86,.92,.84,.82,.80,.78]:[.76,.78,.74,.80,.82,.72,.84,.86];
+      for(const t of fractions)for(const ratio of radii){
+        const a=theta-t*sweep;
+        const cx=center[0]+R*ratio*Math.cos(a),cy=center[1]+R*ratio*Math.sin(a);
+        const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
+        // Require the whole text box to be inside the circle with clearance.
+        if([[rect.x,rect.y],[rect.x+rect.w,rect.y],[rect.x,rect.y+rect.h],[rect.x+rect.w,rect.y+rect.h]]
+          .some(([x,y])=>Math.hypot(x-center[0],y-center[1])>R-3))continue;
+        if(!clear(rect))continue;
+        const score=R*Math.abs(ratio-preferred)+R*sweep*Math.abs(t-.5)*.65;
+        if(score<bestScore){best=rect;bestScore=score;}
+      }
+      if(best)boxes.push({x:best.x-pad,y:best.y-pad,w:best.w+2*pad,h:best.h+2*pad});
+      results.push(best);
+      continue;
+    }
     // Candidate center positions near the intended label anchor, not near
     // arbitrary points. Use both sides and multiple distances.
     const maxDist=Math.min(90,Math.max(42,Math.min(width,height)*.32));
