@@ -73,6 +73,30 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
       results.push(best);
       continue;
     }
+    // Major-arc sweep labels belong immediately outside the compact inner
+    // marker, not at the circumference. Account for the actual text box.
+    // Never place them in the excluded (minor) sector.
+    if(item.arcAttachment && item.arcAttachment.marker_ratio){
+      const {center,start,sweep,marker_ratio,preferred}=item.arcAttachment;
+      const R=Math.hypot(start[0]-center[0],start[1]-center[1]);
+      const theta=Math.atan2(start[1]-center[1],start[0]-center[0]);
+      for(const t of [.5,.475,.525,.45,.55,.425,.575,.4,.6,.35,.65,.3,.7]){
+        const a=theta-t*sweep,ux=Math.cos(a),uy=Math.sin(a);
+        const support=Math.abs(ux)*item.w/2+Math.abs(uy)*item.h/2;
+        for(const gap of [4,5,6,7,8,10,12]){
+          const distance=marker_ratio*R+support+gap;
+          if(distance>.48*R)continue;
+          const cx=center[0]+distance*ux,cy=center[1]+distance*uy;
+          const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
+          if(!clear(rect))continue;
+          const score=gap+Math.abs(t-.5)*sweep*marker_ratio*R*2+Math.abs(distance/R-preferred)*R*.15;
+          if(score<bestScore){best=rect;bestScore=score;}
+        }
+      }
+      if(best)boxes.push({x:best.x-pad,y:best.y-pad,w:best.w+2*pad,h:best.h+2*pad});
+      results.push(best);
+      continue;
+    }
     // An explicitly given arc measure must stay near its own arc, not
     // drift into a different sector. The projection reverses the y-axis.
     if(item.arcAttachment){
