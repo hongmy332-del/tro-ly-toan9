@@ -616,13 +616,22 @@ def _verified_local_geometry_legacy(problem):
 def verified_local_geometry(problem):
     """Keep established constructions; extend only independently parsed cases."""
     from geometry_extended_v61 import parse_extended_geometry
-    extension=parse_extended_geometry(problem,include_arcs=False)
-    if extension is not None:
-        return extension
+    # Preserve all previously verified renderers; only use the new engine
+    # when a complete independently parsed constraint graph is available.
     try:
-        return _verified_local_geometry_legacy(problem)
+        extension=parse_extended_geometry(problem,include_arcs=False)
+        if extension is not None:
+            return extension
+        try:
+            return _verified_local_geometry_legacy(problem)
+        except GeometryPlanError as original:
+            extension=parse_extended_geometry(problem)
+            if extension is not None:
+                return extension
+            raise original
     except GeometryPlanError as original:
-        extension=parse_extended_geometry(problem)
+        from geometry_constraints_v63 import verified_constraint_geometry
+        extension=verified_constraint_geometry(problem)
         if extension is not None:
             return extension
         raise original
