@@ -143,8 +143,8 @@ def point_or_line(given,goals):
     if not (p or l): return None
     if len(given)!=2 or not goals: fail()
     spec=spec_base(o,R)
-    dim(spec,R,(0.,0.),(0.,R),f"R = {R:g} cm")
     if p:
+        dim(spec,R,(0.,0.),(0.,R),f"R = {R:g} cm")
         a=p[1].upper()
         d=number(p[3],zero=True)
         if a==o or set(p[2].upper())!={o,a} or d==0: fail()
@@ -157,6 +157,7 @@ def point_or_line(given,goals):
         # Infinite horizontal line, clipped by the graphics viewport.
         extent=max(R,d)*1.3
         spec["display_lines"].append(((-extent,d),(extent,d)))
+        dim(spec,R,(0.,0.),(R,0.) if d>0 else (0.,R),f"R = {R:g} cm")
         if d>0: dim(spec,d,(0.,0.),(0.,d),f"Khoảng cách từ {o} đến {name} = {d:g} cm")
         else: label(spec,"0 cm",(.3*R,-.3*R),f"Khoảng cách từ {o} đến {name} = 0 cm")
         label(spec,name,(.8*extent,d-.12*max(R,d)),f"Đường thẳng {name}")
@@ -237,3 +238,41 @@ def select_geometry_view(spec,part):
     copy=deepcopy(spec)
     copy["sector_highlights"]=views[part]
     return copy
+
+
+def geometry_for_part(problem,spec,part=None):
+    """Stage explicit later constructions only if the earlier independent
+    construction has exactly the same coordinates as the full figure.
+    Never use the student's claimed proof as a new geometric given.
+    """
+    chosen=select_geometry_view(spec,part)
+    if spec.get("kind")!="structured" or spec.get("review_required",True):
+        return chosen
+    markers=list(re.finditer(r"(?<!\S)([a-f])\)\s*",problem))
+    if len(markers)<2 or [m[1] for m in markers]!=list("abcdef"[:len(markers)]):
+        return chosen
+    part=part or "a"
+    index=next((i for i,m in enumerate(markers) if m[1]==part),None)
+    if index is None or index==len(markers)-1:return chosen
+    prefix=problem[:markers[index+1].start()].strip()
+    from geometry_plan_v61 import verified_local_geometry, GeometryPlanError
+    try:
+        stage=verified_local_geometry(prefix)
+    except GeometryPlanError:
+        return chosen
+    if stage.get("kind")!="structured" or stage.get("review_required",True):
+        return chosen
+    if stage.get("circles",[(stage["center"],stage["R"])])!=spec.get("circles",[(spec["center"],spec["R"])]):
+        return chosen
+    old,new=stage["points"],spec["points"]
+    if not set(old)<=set(new) or any(math.dist(x,new[k])>1e-8*max(1.,spec["R"]) for k,x in old.items()):
+        return chosen
+    if not {frozenset(s) for s in stage["segments"]}<={frozenset(s) for s in spec["segments"]}:
+        return chosen
+    if len(old)==len(new) and len(stage["segments"])==len(spec["segments"]):
+        return chosen
+    # Do not introduce inferred proof marks merely because later proof goals
+    # have been hidden. Restrict to marks permitted by the full problem.
+    for key in ("right_angles","equal_segments"):
+        stage[key]=[v for v in stage[key] if v in spec[key]]
+    return select_geometry_view(stage,part)
