@@ -390,7 +390,7 @@ def explicit_circle_plan(problem):
     solver for arbitrary geometry, and never treats goals as hypotheses.
     """
     givens,_=split_geometry_clauses(problem)
-    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; feet=[]; measures=[]; declared_chords=[]; outer=[]; tangents=[]; angles=[]; center=None
+    ops=[]; on=[]; diam=[]; mid=[]; chords=[]; segs=[]; feet=[]; measures=[]; declared_chords=[]; outer=[]; tangents=[]; angles=[]; intersections=[]; center=None
     # Separate only the explicit "biết" clause; preserve exact evidence spans.
     pieces=[]
     for raw in givens:
@@ -439,6 +439,9 @@ def explicit_circle_plan(problem):
         m=re.fullmatch(r"(?:ve|ke)\s+"+o+r"([a-z])\s+(?:vuong goc voi|⊥)\s*([a-z])([a-z])\s+tai\s+\1",n)
         if m:
             feet.append(dict(op="perpendicular_foot",center=center,foot=m[1].upper(),a=m[2].upper(),b=m[3].upper(),evidence=ev));continue
+        m=re.fullmatch(r"goi\s+([a-z])\s+la giao diem cua\s+(?:hai doan thang\s+)?([a-z])([a-z])\s+va\s+([a-z])([a-z])",n)
+        if m:
+            intersections.append(dict(op="intersection",point=m[1].upper(),a=m[2].upper(),b=m[3].upper(),c=m[4].upper(),d=m[5].upper(),evidence=ev));continue
         m=re.fullmatch(r"goi\s+([a-z])\s+la trung diem cua\s+(?:day\s+|doan thang\s+)?([a-z])([a-z])",n)
         if m:
             mid.append(dict(op="midpoint",point=m[1].upper(),a=m[2].upper(),b=m[3].upper(),evidence=ev));continue
@@ -516,11 +519,16 @@ def explicit_circle_plan(problem):
         ready=next((d for d in pending if d["a"] in made and d["b"] in made),None)
         if ready is None or ready["point"] in made: _fail("unsupported")
         pending.remove(ready);ops.append(ready);made.add(ready["point"])
+    pending=list(intersections)
+    while pending:
+        ready=next((d for d in pending if {d["a"],d["b"],d["c"],d["d"]}<=made),None)
+        if ready is None or ready["point"] in made: _fail("unsupported")
+        pending.remove(ready);ops.append(ready);made.add(ready["point"])
     ops.extend(segs)
     return {"status":"ok","ops":ops}
 
 
-def verified_local_geometry(problem):
+def _verified_local_geometry_legacy(problem):
     """Auto-display only a complete, independently parsed local construction.
 
     The explicit grammar must consume all retained givens and the compiler
@@ -605,6 +613,21 @@ def verified_local_geometry(problem):
     return spec
 
 
+def verified_local_geometry(problem):
+    """Keep established constructions; extend only independently parsed cases."""
+    from geometry_extended_v61 import parse_extended_geometry
+    extension=parse_extended_geometry(problem,include_arcs=False)
+    if extension is not None:
+        return extension
+    try:
+        return _verified_local_geometry_legacy(problem)
+    except GeometryPlanError as original:
+        extension=parse_extended_geometry(problem)
+        if extension is not None:
+            return extension
+        raise original
+
+
 def analyze_problem(problem, api_key, model):
     """Use the existing model replacement policy; caller handles consent."""
     if not isinstance(problem,str) or not 1<=len(problem)<=6000 or not api_key:
@@ -662,13 +685,20 @@ def structured_commands(spec):
     pts=spec["points"]
     center=_label(spec["center"])
     cmds=[f"{_label(p)}=({f(x)},{f(y)})" for p,(x,y) in pts.items()]
-    cmds.append(f"c=Circle({center},{f(spec['R'])})")
+    circles=spec.get("circles",[(center,spec["R"])])
+    for i,(o,radius) in enumerate(circles):
+        if o not in pts or not 0<float(radius)<=10000: _fail()
+        cmds.append(f"{'c' if i==0 else 'c'+str(i+1)}=Circle({_label(o)},{f(radius)})")
+    for i,(a,b) in enumerate(spec.get("display_segments",[])):
+        cmds.append(f"q{i+1}=Segment(({f(a[0])},{f(a[1])}),({f(b[0])},{f(b[1])}))")
+    for i,(a,b) in enumerate(spec.get("display_lines",[])):
+        cmds.append(f"l{i+1}=Line(({f(a[0])},{f(a[1])}),({f(b[0])},{f(b[1])}))")
     cmds += [f"s{i+1}=Segment({_label(a)},{_label(b)})" for i,(a,b) in enumerate(spec["segments"])]
     return cmds
 
 def structured_annotations(spec):
     result=[]
     for i,(label,x,y) in enumerate(spec["annotations"]):
-        if not re.fullmatch(r"(?:R = )?\d+(?:\.\d+)?(?: cm|°)",label): _fail()
+        if not re.fullmatch(r"(?:(?:R = )?\d+(?:\.\d+)?(?: cm|°)|[a-z])",label): _fail()
         result.append(f't{i+1}=Text("{label}",({x:.12g},{y:.12g}))')
     return result
