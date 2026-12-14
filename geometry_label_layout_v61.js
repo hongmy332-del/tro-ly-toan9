@@ -97,6 +97,31 @@ function layoutMeasurementLabels(items, obstacles, width, height) {
       results.push(best);
       continue;
     }
+    // A central-angle label belongs inside the marked angle. In a
+    // composite figure, its bisector may itself be an obstacle; search
+    // both halves of the wedge without allowing a label outside it.
+    if(item.arcAttachment && item.arcAttachment.central_angle){
+      const {center,start,sweep,preferred}=item.arcAttachment;
+      const R=Math.hypot(start[0]-center[0],start[1]-center[1]);
+      const theta=Math.atan2(start[1]-center[1],start[0]-center[0]);
+      const corners=r=>[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]];
+      for(const t of [.5,.3,.7,.25,.75,.2,.8,.4,.6,.15,.85])for(const ratio of [.48,.54,.60,.66,.72,.78,.84,.42,.36]){
+        const a=theta-t*sweep;
+        const cx=center[0]+R*ratio*Math.cos(a),cy=center[1]+R*ratio*Math.sin(a);
+        const rect={x:cx-item.w/2,y:cy-item.h/2,w:item.w,h:item.h};
+        if(corners(rect).some(([x,y])=>{
+          const dx=x-center[0],dy=y-center[1];
+          const d=(theta-Math.atan2(dy,dx)+4*Math.PI)%(2*Math.PI);
+          return d>sweep+1e-9||Math.hypot(dx,dy)>R-3;
+        }))continue;
+        if(!clear(rect))continue;
+        const score=R*Math.abs(ratio-preferred)+R*sweep*Math.abs(t-.5)*.25;
+        if(score<bestScore){best=rect;bestScore=score;}
+      }
+      if(best)boxes.push({x:best.x-pad,y:best.y-pad,w:best.w+2*pad,h:best.h+2*pad});
+      results.push(best);
+      continue;
+    }
     // An explicitly given arc measure must stay near its own arc, not
     // drift into a different sector. The projection reverses the y-axis.
     if(item.arcAttachment){

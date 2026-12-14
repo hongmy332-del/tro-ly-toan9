@@ -200,6 +200,57 @@ class ConstraintEngineTests(unittest.TestCase):
                     self.assertEqual(actual["constraint_engine"],"v63")
                     self.assertEqual(actual["points"],s["points"])
 
+    def test_v631_composite_angle_and_two_circle_layout(self):
+        import json
+        from pathlib import Path
+        from geometry_geogebra_v60 import drawing_bounds
+        cases=[
+            head(6)+" "+on()+" Góc ở tâm AKB bằng 60°. Hai tiếp tuyến của đường tròn (K) tại A và B cắt nhau tại M. Gọi H là giao điểm của hai đoạn thẳng KM và AB. Chứng minh KM vuông góc với AB tại H.",
+            "Cho đường tròn (K). "+on()+" Góc ở tâm AKB bằng 60°. Hai tiếp tuyến của đường tròn (K) tại A và B cắt nhau tại M. Gọi H là giao điểm của hai đoạn thẳng KM và AB. Chứng minh KM vuông góc với AB tại H.",
+            "Cho hai đường tròn (K; 6 cm) và (I; 6 cm). Biết KI = 6 cm. Hai đường tròn (K) và (I) cắt nhau tại A và B. Gọi H là giao điểm của hai đoạn thẳng KI và AB. Chứng minh KI vuông góc với AB tại H."
+        ]
+        data=[]
+        for i,p in enumerate(cases):
+            s=self.checked(p);geo=measurement_layout_geometry(s)
+            if i<2:
+                angle=next(m for m in geo["measurements"] if m["text"]=="60°")
+                self.assertTrue(angle["arc_attachment"]["central_angle"])
+            else:
+                self.assertAlmostEqual(s["points"]["I"][1],s["points"]["K"][1])
+                self.assertEqual(len(geo["measurements"]),3)
+                self.assertEqual(len(s["display_segments"]),2)
+                self.assertGreater(s["display_segments"][0][1][1],0)
+                self.assertLess(s["display_segments"][1][1][1],0)
+            data.append(dict(bounds=drawing_bounds(s),geo=geo))
+        if not shutil.which("node"):self.skipTest("node required for label simulation")
+        js=Path(__file__).resolve().parents[1].joinpath("geometry_label_layout_v61.js").read_text()
+        script=js+"\nconst data="+json.dumps(data)+r""";
+const assert=require('assert');
+for(const {bounds,geo} of data)for(const w of [344,360,600]){
+ const h=300,[xmin,xmax,ymin,ymax]=bounds;
+ const scale=Math.max((xmax-xmin)/w,(ymax-ymin)/h)*1.28;
+ const project=([x,y])=>[w/2+(x-(xmin+xmax)/2)/scale,h/2-(y-(ymin+ymax)/2)/scale];
+ const obs={points:geo.points.map(project),lines:geo.lines.map(l=>l.map(project))};
+ obs.nameBoxes=layoutPointNames(obs.points.map(point=>({point,w:13,h:20})),obs,w,h);
+ assert.ok(obs.nameBoxes.every(Boolean));
+ const items=geo.measurements.map(m=>({anchor:project(m.anchor),attachment:m.attachment?m.attachment.map(project):null,arcAttachment:m.arc_attachment?{...m.arc_attachment,center:project(m.arc_attachment.center),start:project(m.arc_attachment.start)}:null,w:m.text.endsWith('°')?26:35,h:20}));
+ const compact=items.map(m=>({...m,w:m.w-5,h:15}));
+ const retry=layoutCompactMeasurements(items,compact,obs,w,h);
+ const placed=retry.positions;
+ assert.ok(placed.every(Boolean),JSON.stringify({w,placed,geo:geo.measurements}));
+ for(let i=0;i<items.length;i++){
+   const a=items[i].arcAttachment,r=placed[i];
+   if(!a||!a.central_angle)continue;
+   const theta=Math.atan2(a.start[1]-a.center[1],a.start[0]-a.center[0]);
+   for(const [x,y] of [[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]]){
+     const d=(theta-Math.atan2(y-a.center[1],x-a.center[0])+4*Math.PI)%(2*Math.PI);
+     assert.ok(d<=a.sweep+1e-9,'angle label outside wedge');
+   }
+ }
+}
+"""
+        subprocess.run(["node","-"],input=script,text=True,check=True,capture_output=True)
+
     def test_browser_script_syntax(self):
         p=head(6)+" "+on()+" Góc ở tâm AKB bằng 60°. Hai tiếp tuyến của đường tròn (K) tại A và B cắt nhau tại M."
         html=render_geogebra(self.checked(p))

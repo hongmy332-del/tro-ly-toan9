@@ -335,7 +335,9 @@ def solve(radii,rels,declared,members):
         if not options:return None
         # A sampled domain is not complete. Try other available dependency
         # orders too; cap the search rather than pretending completeness.
-        options.sort(key=lambda x:x[:3])
+        # At equal constraint rank, orient known circle centers first.
+        # The first exact center distance can then lie on the horizontal axis.
+        options.sort(key=lambda x:(x[0],x[2] not in rs,x[1],x[2]))
         for rank,_,p,values in options:
             for q in values:
                 solution=search({**pts,p:q})
@@ -367,7 +369,10 @@ def verified_constraint_geometry(problem):
         seen.add((k,a,c.value))
         spec["evidence"].append({"relation":c.evidence,"evidence":c.evidence})
         if k=="circle" and c.value is not None:
-            o=pts[a[0]];target=add(o,(0.,rs[a[0]]))
+            o=pts[a[0]]
+            # Opposite radius directions keep the two center/radius labels distinct.
+            sign=-1 if len(rs)>1 and list(rs).index(a[0])%2 else 1
+            target=add(o,(0.,sign*rs[a[0]]))
             spec["display_segments"].append((o,target))
             label(spec,f"{fmt(c.value)} cm",mul(add(o,target),.5),f"Bán kính ({a[0]}) = {fmt(c.value)} cm",(o,target))
         if k in ("length","outside") and c.value is not None:

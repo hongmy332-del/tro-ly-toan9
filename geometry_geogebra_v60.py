@@ -564,6 +564,15 @@ def measurement_layout_geometry(spec):
                                 "sweep":math.radians(deg),"preferred":.30 if is_major else .76,
                                 "marker_ratio":.19 if is_major else None}
                             break
+            if k=="structured" and spec.get("constraint_engine")=="v63" and arc_attachment is None:
+                match=re.fullmatch(r"Góc ([A-Z])([A-Z])([A-Z]) = .+°",description)
+                if match:
+                    for a,o,b,deg in spec.get("central_angles",[]):
+                        if (a,o,b)==tuple(match.groups()):
+                            arc_attachment={"center":pts[o],"start":pts[a],
+                                "sweep":math.radians(deg),"preferred":.48,
+                                "central_angle":True}
+                            break
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
     return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
@@ -658,7 +667,7 @@ function placeMeasurements(view){
    }
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
- const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred,marker_ratio:item.arc_attachment.marker_ratio}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+ const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred,marker_ratio:item.arc_attachment.marker_ratio,central_angle:item.arc_attachment.central_angle}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
  let positions=layoutMeasurementLabels(items,obstacles,w,h);
  if(kind==='structured' && positions.some(p=>!p)){
    for(const el of elements){el.style.fontSize="12px";el.style.lineHeight="15px";}
