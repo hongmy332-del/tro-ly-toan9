@@ -896,5 +896,73 @@ for(const width of [300,344,360,400,600]){
             with self.subTest(problem=bad),self.assertRaises(GeometryPlanError):
                 verified_local_geometry(bad)
 
+    def test_ggb0863_arc_label_stays_near_its_own_arc(self):
+        import math, json, re, shutil, subprocess
+        from pathlib import Path
+        from geometry_plan_v61 import verified_local_geometry
+        from geometry_geogebra_v60 import measurement_layout_geometry, drawing_bounds
+        p="Cho đường tròn (H; 8 cm). Cung lớn MN có số đo 240°. a) Tính độ dài cung lớn MN. b) Tính diện tích hình quạt tròn ứng với cung lớn MN."
+        q="Cho đường tròn (I; 6 cm). Cung nhỏ CD có số đo 135°. a) Tính độ dài cung nhỏ CD. b) Tính diện tích hình quạt tròn ICD."
+        t="Cho đường tròn (K; 9 cm). Lấy hai điểm A và B thuộc đường tròn (K) sao cho góc AKB bằng 100°. a) Tính độ dài cung nhỏ AB. b) Tính diện tích hình quạt tròn KAB."
+        cases=[]
+        for problem,deg,preferred in [(p,240,.88),(p.replace("240°","270°"),270,.88),(q,135,.76),(t,100,None)]:
+            spec=verified_local_geometry(problem)
+            geo=measurement_layout_geometry(spec)
+            angle=next(m for m in geo["measurements"] if m["text"]==f"{deg}°")
+            self.assertEqual(len(geo["angle_markers"]),int(deg<180))
+            if preferred is None:
+                self.assertIsNone(angle["arc_attachment"])
+                self.assertAlmostEqual(math.hypot(*angle["anchor"])/spec["R"],.48)
+            else:
+                attachment=angle["arc_attachment"]
+                self.assertAlmostEqual(attachment["sweep"],math.radians(deg))
+                self.assertEqual(attachment["preferred"],preferred)
+                self.assertAlmostEqual(math.hypot(*angle["anchor"])/spec["R"],preferred)
+                self.assertIn("Cung ",angle["description"])
+            html=render_geogebra(spec)
+            self.assertIn("arcAttachment:item.arc_attachment?",html)
+            cases.append({"geo":geo,"bounds":drawing_bounds(spec),"degree":deg})
+        node=shutil.which("node")
+        if not node:
+            self.skipTest("Node.js not available")
+        js=r"""
+const assert=require('node:assert/strict');
+const {layoutMeasurementLabels,layoutPointNames}=require(process.argv[1]);
+const cases=JSON.parse(require('fs').readFileSync(0,'utf8'));
+for(const {geo,bounds,degree} of cases) for(const width of [300,344,360,600]){
+ const height=300,[xmin,xmax,ymin,ymax]=bounds,scale=Math.max((xmax-xmin)/width,(ymax-ymin)/height)*1.28;
+ const project=([x,y])=>[width/2+(x-(xmin+xmax)/2)/scale,height/2-(y-(ymin+ymax)/2)/scale];
+ const obstacles={points:geo.points.map(project),lines:geo.lines.map(l=>l.map(project))};
+ obstacles.nameBoxes=layoutPointNames(obstacles.points.map(point=>({point,w:14,h:20})),obstacles,width,height);
+ assert.ok(obstacles.nameBoxes.every(Boolean));
+ const items=geo.measurements.map(m=>({anchor:project(m.anchor),attachment:m.attachment?m.attachment.map(project):null,
+ arcAttachment:m.arc_attachment?{...m.arc_attachment,center:project(m.arc_attachment.center),start:project(m.arc_attachment.start)}:null,
+ w:m.text.startsWith('R = ')?65:degree>180?30:36,h:degree>180&&!m.text.startsWith('R = ')?15:20}));
+ const placed=layoutMeasurementLabels(items,obstacles,width,height);
+ assert.ok(placed.every(Boolean),'all arc and radius labels must fit');
+ for(const [i,r] of placed.entries()){
+   for(const n of obstacles.nameBoxes)assert.ok(r.x+r.w<=n.x||n.x+n.w<=r.x||r.y+r.h<=n.y||n.y+n.h<=r.y);
+   for(const [a,b] of obstacles.lines)for(let j=0;j<=80;j++){
+     const x=a[0]+(b[0]-a[0])*j/80,y=a[1]+(b[1]-a[1])*j/80;
+     assert.ok(!(x>r.x-2&&x<r.x+r.w+2&&y>r.y-2&&y<r.y+r.h+2));
+   }
+   const attachment=items[i].arcAttachment;
+   if(!attachment)continue;
+   const {center,start,sweep,preferred}=attachment;
+   const R=Math.hypot(start[0]-center[0],start[1]-center[1]);
+   const x=r.x+r.w/2-center[0],y=r.y+r.h/2-center[1];
+   const ratio=Math.hypot(x,y)/R;
+   assert.ok(ratio>=(degree>180?.78:.72)&&ratio<=.92,'arc label must remain near circumference');
+   const theta=Math.atan2(start[1]-center[1],start[0]-center[0]);
+   const t=((theta-Math.atan2(y,x)+2*Math.PI)%(2*Math.PI))/sweep;
+   assert.ok(t>=.299&&t<=.701,'label must remain on the selected arc');
+ }
+}
+"""
+        path=Path(__file__).resolve().parents[1]/"geometry_label_layout_v61.js"
+        subprocess.run([node,"-e",js,str(path)],input=json.dumps(cases),text=True,check=True,capture_output=True)
+        inline=re.findall(r"<script>(.*?)</script>",html,re.S)[-1]
+        subprocess.run([node,"--check"],input=inline,text=True,check=True,capture_output=True)
+
 if __name__=="__main__":
     unittest.main()
