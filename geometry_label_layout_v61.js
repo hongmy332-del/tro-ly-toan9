@@ -160,7 +160,8 @@ function layoutPointNames(items, obstacles, width, height) {
   for(const item of items){
     const [x,y]=item.point;
     let best=null,bestScore=Infinity;
-    for(const gap of [4,7,10,13,16,20]){
+    // Extra search distances are used only after all prior positions fail.
+    for(const gap of [4,7,10,13,16,20,24,28,32,36]){
       for(let i=0;i<16;i++){
         const theta=-Math.PI/4+i*Math.PI/8;
         const ux=Math.cos(theta),uy=Math.sin(theta);
