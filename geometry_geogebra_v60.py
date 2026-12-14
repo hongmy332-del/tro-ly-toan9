@@ -594,6 +594,11 @@ function placeMeasurements(view){
  }
  const elements=layoutData.measurements.map(item=>{
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
+   // A compact line box leaves enough radial clearance for major arc labels.
+   // Keep the usual size for central angles and all segment measurements.
+   if(item.arc_attachment && item.arc_attachment.preferred>.8){
+     span.style.fontSize="12px";span.style.lineHeight="13px";
+   }
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
  const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
@@ -603,7 +608,11 @@ function placeMeasurements(view){
    const compactItems=items.map((item,i)=>({...item,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
    const retry=layoutCompactMeasurements(items,compactItems,obstacles,w,h);
    positions=retry.positions;
-   if(!retry.compact)for(const el of elements){el.style.fontSize="14px";el.style.lineHeight="18px";}
+   if(!retry.compact)elements.forEach((el,i)=>{
+     const arc=layoutData.measurements[i].arc_attachment;
+     el.style.fontSize=arc&&arc.preferred>.8?"12px":"14px";
+     el.style.lineHeight=arc&&arc.preferred>.8?"13px":"18px";
+   });
  }
  if(kind==='structured' && positions.some(p=>!p)){
    const tightItems=items.map((item,i)=>{
