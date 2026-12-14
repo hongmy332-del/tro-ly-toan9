@@ -1088,7 +1088,7 @@ def circle_topic_tutor():
         diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
         # V6 research: opt-in external renderer; legacy drawing remains available.
         from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
-        from geometry_extended_v61 import select_geometry_view
+        from geometry_extended_v61 import geometry_for_part
         ggb_options = construction_options(ss.get("problem", ""), diagram)
         with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
             ggb_enabled = st.checkbox(
@@ -1174,7 +1174,7 @@ def circle_topic_tutor():
                     spec = ggb_options[ggb_choice]
                     view_state=ss.get("v61_geometry_view",{})
                     active_view=view_state.get("part") if view_state.get("digest")==digest else None
-                    spec=select_geometry_view(spec,active_view)
+                    spec=geometry_for_part(problem_text,spec,active_view)
                     components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
                     if spec["kind"] == "structured":
                         if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
