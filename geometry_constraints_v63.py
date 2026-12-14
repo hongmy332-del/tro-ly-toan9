@@ -167,7 +167,11 @@ def parse(problem):
     if len(declared)>20 or any(not set(c.names)<=declared for c in rels):fail()
     for c in rels:
         a=c.names
-        if len(set(a))!=len(a) and c.op not in ("equal",):fail("inconsistent_measure")
+        if c.op=="second":
+            if len(set(a[:3]))!=3 or a[0]==a[3]:fail("inconsistent_measure")
+        elif c.op in ("parallel_cut","perp_cut"):
+            if a[0]==a[1] or a[2]==a[3] or a[0] in a[2:] or a[0]==a[4]:fail("inconsistent_measure")
+        elif len(set(a))!=len(a) and c.op!="equal":fail("inconsistent_measure")
         if c.op=="equal" and (a[0]==a[1] or a[2]==a[3]):fail("inconsistent_measure")
         circles= a[1:2] if c.op in ("on","outside","tangent_cross") else a[2:3] if c.op in ("diameter","angle") else a[-1:] if c.op in ("second","parallel_cut","perp_cut","tangent_pair") else a[2:] if c.op=="circle_cross" else ()
         if not set(circles)<=set(radii):fail()
@@ -250,7 +254,7 @@ def solve(radii,rels,declared,members):
         def known(*names):return all(n in pts for n in names)
         def get(*names):return [pts[n] for n in names]
         domains=[];rings=[];supports=[]
-        for o in members.get(p,set()):
+        for o in sorted(members.get(p,set())):
             if known(o):rings.append((pts[o],rs[o]))
         for c in rels:
             a=c.names;k=c.op

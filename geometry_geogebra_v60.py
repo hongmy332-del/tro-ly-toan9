@@ -153,12 +153,27 @@ def construction_options(problem, existing=None):
     """Conservative matching for validated numeric and symbolic families."""
     from geometry_extended_v61 import parse_extended_geometry
     from geometry_plan_v61 import GeometryPlanError
+    from geometry_constraints_v63 import verified_constraint_geometry
     try:
         extended=parse_extended_geometry(problem,include_arcs=False)
         if extended is not None:
             return {"Hình theo giả thiết":extended}
     except GeometryPlanError:
+        try:
+            general=verified_constraint_geometry(problem)
+            if general is not None:
+                return {"Hình theo giả thiết":general}
+        except GeometryPlanError:
+            pass
         return {}
+    # A complete new constraint graph must take precedence over partial
+    # legacy illustration matching, but never replace exact V6.1 families.
+    try:
+        general=verified_constraint_geometry(problem)
+        if general is not None:
+            return {"Hình theo giả thiết":general}
+    except GeometryPlanError:
+        pass
     complex_spec = parse_double_tangent_problem(problem)
     if complex_spec:
         return {"Hình chung hai tiếp tuyến (các câu a–d)" if complex_spec["diameter"] else "Hình chung hai tiếp tuyến (các câu a–c)": complex_spec}

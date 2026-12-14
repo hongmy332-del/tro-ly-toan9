@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from geometry_constraints_v63 import verified_constraint_geometry,parse,solve
 from geometry_plan_v61 import verified_local_geometry,GeometryPlanError
-from geometry_geogebra_v60 import measurement_layout_geometry,commands,render_geogebra
+from geometry_geogebra_v60 import measurement_layout_geometry,commands,render_geogebra,construction_options
 from geometry_extended_v61 import geometry_for_part
 
 def d(a,b):return math.dist(a,b)
@@ -104,9 +104,6 @@ class ConstraintEngineTests(unittest.TestCase):
                     elif typ==2:
                         p=head(R)+" "+on()+" Góc ở tâm AKB bằng 60°. Vẽ đường kính AC của đường tròn (K). Qua B kẻ đường thẳng song song với AC, cắt đường tròn (K) tại D. Chứng minh BD song song với AC."
                     elif typ==3:
-                        p=head(R)+" "+on()+" Góc ở tâm AKB bằng 60°. Gọi H là trung điểm của AB. Gọi D là giao điểm thứ hai của đường thẳng KH với đường tròn (K)."
-                        # Both K and H are interior; the phrase "second" is ambiguous.
-                        # Use a secant with a named first intersection instead.
                         p=head(R)+" "+on()+" Góc ở tâm AKB bằng 60°. Gọi H là trung điểm của AB. Gọi D là giao điểm thứ hai của đường thẳng AK với đường tròn (K). Nối DH."
                     else:
                         p=f"Cho hai đường tròn (K; {R} cm) và (I; {R} cm). Biết KI = {R} cm. Hai đường tròn (K) và (I) cắt nhau tại A và B. Gọi H là giao điểm của hai đoạn thẳng KI và AB. Chứng minh KI vuông góc với AB tại H."
@@ -184,6 +181,24 @@ class ConstraintEngineTests(unittest.TestCase):
                         self.assertEqual(len(geo["sweep_markers"]),1)
                         self.assertAlmostEqual(d(geo["sweep_markers"][0][0],s["points"]["K"]),.19*R)
                         self.assertEqual([x["text"] for x in geo["measurements"] if x["text"].endswith("°")],["240°"])
+
+    def test_10_symbolic_and_mixed_exact_constraints(self):
+        for radius in [3,4,5,6,8]:
+            for symbolic in [False,True]:
+                with self.subTest(radius=radius,symbolic=symbolic):
+                    h="Cho đường tròn (K)." if symbolic else head(radius)
+                    p=h+" "+on()+" Góc ở tâm AKB bằng 60°."
+                    if not symbolic:p+=f" Biết AB = {radius} cm."
+                    p+=" Hai tiếp tuyến của đường tròn (K) tại A và B cắt nhau tại M. Gọi H là giao điểm của hai đoạn thẳng KM và AB. Chứng minh KM vuông góc với AB tại H."
+                    s=self.checked(p)
+                    x=s["points"]
+                    self.mid(s,"H","A","B")
+                    self.assertAlmostEqual(d(x["A"],x["B"]),s["R"],places=6)
+                    self.assertFalse(s["right_angles"])
+                    if symbolic:self.assertFalse(any("cm" in m[0] for m in s["annotations"]))
+                    actual=next(iter(construction_options(p).values()))
+                    self.assertEqual(actual["constraint_engine"],"v63")
+                    self.assertEqual(actual["points"],s["points"])
 
     def test_browser_script_syntax(self):
         p=head(6)+" "+on()+" Góc ở tâm AKB bằng 60°. Hai tiếp tuyến của đường tròn (K) tại A và B cắt nhau tại M."
