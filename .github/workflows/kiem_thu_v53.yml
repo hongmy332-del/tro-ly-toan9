@@ -14,6 +14,7 @@ on:
       - feature/v59-research-metadata-rubrics-20261206
       - research/v6-geogebra
       - research/v61-integrated
+      - research/v62-tutor-quality
   pull_request:
     branches:
       - khkt-v5.3-supham
@@ -232,6 +233,10 @@ jobs:
           python -m py_compile geometry_geogebra_v60.py streamlit_app.py circle_tutor.py
           python -m unittest discover -s tests -p 'test_v60_geogebra_regression.py' -v
           python -m unittest discover -s tests -p 'test_geometry_extended_v61.py' -v
+          python -m unittest discover -s tests -p 'test_tutor_quality_v62.py' -v
+          python -m unittest discover -s tests -p 'test_v591_chapter_v_15_intents.py' -v
+          python -m unittest discover -s tests -p 'test_v591_chapter_v_math_safety.py' -v
+          python -m unittest discover -s tests -p 'test_v591_b17_multiturn.py' -v
 
       - name: Cai dat thu vien de kiem tra khoi dong Streamlit
         run: |

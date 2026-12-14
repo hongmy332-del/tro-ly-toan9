@@ -618,9 +618,9 @@ def _ai_reply_validation_reason(value: Any, stage: str = "exploring") -> str | N
         return "reply_too_short"
     if len(v) > 500:
         return "reply_too_long"
-    if v.count("?") > 2:
+    if v.count("?") > 1:
         return "too_many_questions"
-    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", v):
+    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", value):
         return "solution_format"
     if any(term in v.lower() for term in (
         "lời giải hoàn chỉnh", "đáp án đúng là", "đáp án cuối cùng", "do đó đáp số",
@@ -1760,6 +1760,21 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             pedagogy_state["conclusion_verified"] = checked.startswith(
                 ("Kết luận của em chính xác.", "Lập luận về vị trí tương đối"))
             return checked, "Kiểm chứng theo dữ kiện đề bài", meta
+
+    # V6.2: verified named geometry shares the same givens as the figure.
+    # Existing arithmetic, misconception and completion gates run first.
+    from tutor_quality_v62 import verified_geometry_hint
+    v62=verified_geometry_hint(problem,student_step,messages,pedagogy_state,learner_model)
+    if v62 is not None:
+        meta["lesson"]=v62["lesson"]
+        meta["diagnostic"]=v62["diagnostic"]
+        meta["support_level"]="V6.2 · gợi mở theo dữ kiện hình"
+        meta["fallback_reason"]="v62_verified_geometry"
+        plan["pedagogy_state"].update(v62["state"])
+        plan["v62_result_verified"]=v62["result_verified"]
+        if v62.get("part"):
+            plan["v62_active_part"]=v62["part"]
+        return v62["reply"],"Kiểm chứng và gợi mở theo dữ kiện · V6.2",meta
 
     # If Gemini is unavailable or produces a rejected response, the B14
     # fallback must remain about the student's CURRENT mathematical step.
