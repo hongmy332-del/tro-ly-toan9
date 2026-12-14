@@ -502,8 +502,19 @@ def measurement_layout_geometry(spec):
                 if match and match[1] in pts and match[2] in pts and any(
                     {a,b}=={match[1],match[2]} for a,b in spec["segments"]):
                     attachment=[pts[match[1]],pts[match[2]]]
+            arc_attachment=None
+            if k=="structured":
+                match=re.fullmatch(r"Cung (lớn|nhỏ) ([A-Z])([A-Z]) = .+°",description)
+                if match:
+                    is_major=match[1]=="lớn"
+                    source=spec.get("major_arcs" if is_major else "central_angles",[])
+                    for a,o,b,deg in source:
+                        if (a,b)==(match[2],match[3]):
+                            arc_attachment={"center":pts[o],"start":pts[a],
+                                "sweep":math.radians(deg),"preferred":.88 if is_major else .76}
+                            break
             measurements.append({"text":m[1],"anchor":anchor,
-                "description":description,"attachment":attachment})
+                "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
     return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
 
 
@@ -585,7 +596,7 @@ function placeMeasurements(view){
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
- const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+ const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
  let positions=layoutMeasurementLabels(items,obstacles,w,h);
  if(kind==='structured' && positions.some(p=>!p)){
    for(const el of elements){el.style.fontSize="12px";el.style.lineHeight="15px";}
