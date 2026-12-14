@@ -56,7 +56,7 @@ def task_from_geometry(problem,step,model):
         (a,R),(b,r)=spec["circles"]
         if a==b:return None
         d=math.dist(pts[a],pts[b])
-        task.update(lesson="b17",kind="circles",R=R,r=r,d=d,quantity=a+b,subject="hai đường tròn",
+        task.update(lesson="b17",kind="circles",R=R,r=r,d=d,quantity=a+b,centers={a.lower(),b.lower()},subject="hai đường tròn",
             expected=circle_relation(R,r,d))
     elif spec.get("annulus") and goal.startswith("tinh dien tich hinh vanh khuyen"):
         R,r=spec["annulus"]
@@ -67,9 +67,9 @@ def task_from_geometry(problem,step,model):
         a,_,b,deg=entries[0]
         # Keep established O-centered single-goal lesson policies unless
         # the task is a complementary/semicircle extension.
-        target=deg
+        target=fnum(deg)
         req="lon" if "cung lon" in goal else "nho" if "cung nho" in goal else None
-        if (req=="lon" and deg<180) or (req=="nho" and deg>180):target=360-deg
+        if (req=="lon" and deg<180) or (req=="nho" and deg>180):target=360-fnum(deg)
         if o=="O" and target==deg and deg!=180 and len(goals)==1:return None
         if goal.startswith("tinh so do cung"):
             task.update(lesson="b14",kind="arc_degree",expected=fnum(target),unit="degree",quantity="số đo cung cần tìm")
@@ -96,16 +96,32 @@ def read_claim(task,step):
     if kind=="line":
         prefix=r"(?:duong thang\s+"+task["subject"][-1]+r"\s+)"
         m=re.fullmatch(prefix+r"(cat(?: nhau)?|tiep xuc|khong giao nhau)(?:\s+voi)?(?:\s+duong tron(?:\s*\("+task["center"].lower()+r"\))?)?(?:\s+tai\s+(?:hai|2|mot|1)\s+diem(?: phan biet)?)?",n)
-        return ("cat" if m[1].startswith("cat") else "tiep" if m[1]=="tiep xuc" else "khong") if m else None
+        if not m:return None
+        count=re.search(r"tai\s+(hai|2|mot|1)\s+diem",n)
+        if count and ((m[1].startswith("cat") and count[1] not in ("hai","2")) or (m[1]=="tiep xuc" and count[1] not in ("mot","1")) or m[1]=="khong giao nhau"):return None
+        return "cat" if m[1].startswith("cat") else "tiep" if m[1]=="tiep xuc" else "khong"
     if kind=="circles":
         m=re.fullmatch(r"hai duong tron(?:\s*\([a-z]\)\s+va\s+\([a-z]\))?\s+(cat nhau(?: tai (?:hai|2) diem(?: phan biet)?)?|tiep xuc ngoai|tiep xuc trong|ngoai nhau|nam ngoai nhau|dung nhau|nam trong nhau|khong giao nhau)",n)
         if not m:return None
+        labels=re.findall(r"\(([a-z])\)",n)
+        if labels and set(labels)!=task["centers"]:return None
         return {"tiep xuc ngoai":"external","tiep xuc trong":"internal","ngoai nhau":"separate","nam ngoai nhau":"separate","dung nhau":"contained","nam trong nhau":"contained","khong giao nhau":"disjoint"}.get(m[1],"intersect")
     # Require explicit final scalar, not an expression fragment. Do not
     # compute arbitrary expressions or silently interpret approximate decimals.
     # "S = 9π cm²", "l = 4π cm", "số đo cung lớn AB = 260°".
     raw=n.replace("²","2").replace("^2","2").replace("π","pi")
-    head=r"(?:(?:s|l|so do cung(?: nho| lon)?(?: [a-z]{2})?|do dai cung(?: nho| lon)?(?: [a-z]{2})?|dien tich hinh quat(?: tron)?|dien tich hinh vanh khuyen)\s*(?:=|la|bang)\s*)?"
+    if kind=="arc_degree":
+        head=r"(?:(?:so do cung(?: nho| lon)?(?: [a-z]{2})?)\s*(?:=|la|bang)\s*)?"
+    elif kind=="arc_length":
+        head=r"(?:(?:l|do dai cung(?: nho| lon)?(?: [a-z]{2})?)\s*(?:=|la|bang)\s*)?"
+    elif kind=="sector":
+        head=r"(?:(?:s|dien tich hinh quat(?: tron)?)\s*(?:=|la|bang)\s*)?"
+    else:
+        head=r"(?:(?:s|dien tich hinh vanh khuyen)\s*(?:=|la|bang)\s*)?"
+    named=re.search(r"(?:so do|do dai)\s+cung(?:\s+(nho|lon))?(?:\s+([a-z]{2}))?\s*(?:=|la|bang)",raw)
+    if named:
+        if named[2] and set(named[2].upper())!=set(task.get("pair","")):return None
+        if named[1] and (task["target"]==180 or (named[1]=="lon")!=(task["target"]>180)):return None
     m=re.fullmatch(head+r"(\d+(?:[.,]\d+)?)(?:\s*/\s*(\d+))?\s*(pi)?\s*(cm2|cm|°|do)?",raw)
     if not m:return None
     try:
@@ -137,9 +153,9 @@ def prompts(task):
     if k=="arc_degree":
         return (f"Em hãy xác định số đo cung đã cho trên hình?", "Hai cung chung hai đầu mút có tổng số đo bằng bao nhiêu?", "Em sẽ viết phép tính số đo cung cần tìm như thế nào?")
     if k=="annulus":
-        return ("Em hãy xác định bán kính ngoài và bán kính trong?", "Em thử viết hiệu diện tích hai hình tròn?", "Em sẽ trình bày công thức diện tích hình vành khuyên như thế nào?")
+        return ("Để tính diện tích hình vành khuyên, em hãy xác định bán kính ngoài và bán kính trong?", "Em thử viết hiệu diện tích hai hình tròn?", "Em sẽ trình bày công thức diện tích hình vành khuyên như thế nào?")
     if k in ("arc_length","sector"):
-        start="Em hãy xác định số đo của cung ứng với đại lượng cần tính?"
+        start=("Em hãy xác định số đo cung ứng với hình quạt cần tính diện tích?" if k=="sector" else "Em hãy xác định số đo của cung cần tính độ dài?")
         if task["target"]!=task["deg"]:
             reason="Em cần tính số đo cung còn lại từ số đo cung đã cho bằng quan hệ nào?"
         else:

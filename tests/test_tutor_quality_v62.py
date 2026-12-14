@@ -77,6 +77,25 @@ class TestTutorQualityV62(unittest.TestCase):
             self.assertEqual(s["stage"],"exploring")
             self.assertFalse(s["student_claims_conclusion"])
             self.assertFalse(s["conclusion_verified"])
+    def test_ambiguous_or_wrong_object_not_certified(self):
+        checks=[
+            (0,"Điểm P nằm trong đường tròn (K)."),
+            (1,"Số đo cung nhỏ AB = 260°."),
+            (1,"Số đo cung lớn AC = 260°."),
+            (2,"l = 9π cm²."),
+            (3,"S = 3π cm."),
+            (5,"Đường thẳng a cắt đường tròn (K) tại một điểm."),
+            (6,"Hai đường tròn (A) và (B) cắt nhau tại hai điểm."),
+        ]
+        for i,claim in checks:
+            lid,p,*_=CASES[i]
+            with self.subTest(claim=claim):
+                task=task_from_geometry(p,claim,{})
+                self.assertIsNone(compare_claim(task,read_claim(task,claim)))
+        p="Cho đường tròn (K; 6 cm). Cung nhỏ AB có số đo 100,1°. Tính số đo cung lớn AB."
+        task=task_from_geometry(p,"Số đo cung lớn AB = 259,9°.",{})
+        self.assertTrue(compare_claim(task,read_claim(task,"Số đo cung lớn AB = 259,9°.")))
+
     def test_deterministic_named_claim_does_not_call_model(self):
         for lid,p,right,_,_ in CASES:
             with self.subTest(lid=lid),patch("circle_tutor.generate_with_legacy_replacement",side_effect=AssertionError("Verified rule must not call Gemini")) as ai:
