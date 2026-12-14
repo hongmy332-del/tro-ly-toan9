@@ -404,7 +404,7 @@ def measurement_layout_geometry(spec):
         m=re.fullmatch(r"[a-z]\w*=Segment\(("+endpoint+r"),("+endpoint+r")\)",cmd)
         if m:
             lines.append((point(m[1]),point(m[2])))
-    angle_markers=[]; sector_polygons=[]; arc_highlights=[]
+    angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]
     if k=="structured":
         sectors=spec.get("sector_highlights",[])
         for a,o,b,deg in spec.get("central_angles",[]):
@@ -420,13 +420,17 @@ def measurement_layout_geometry(spec):
             arc_highlights.append(outer)
             if (a,o,b,deg) in sectors:
                 sector_polygons.append([pts[o],*outer])
-        # A major arc is not a reflex central-angle symbol. Draw the long
-        # circumference and the corresponding non-convex sector only.
+        # A major arc measure is not an ordinary central angle. The compact
+        # concentric sweep indicator illustrates the given major arc only.
+        # Keep its geometry and semantics separate from angle_markers.
         for a,o,b,deg in spec.get("major_arcs",[]):
             x,y=pts[o]
             start=math.atan2(pts[a][1]-y,pts[a][0]-x)
             sweep=math.radians(deg)
             outer=[(x+R*math.cos(start+sweep*i/128),y+R*math.sin(start+sweep*i/128)) for i in range(129)]
+            inner=[(x+.19*R*math.cos(start+sweep*i/128),y+.19*R*math.sin(start+sweep*i/128)) for i in range(129)]
+            sweep_markers.append(inner)
+            lines.extend(zip(inner,inner[1:]))
             arc_highlights.append(outer)
             if (a,o,b,deg) in sectors:
                 sector_polygons.append([pts[o],*outer])
@@ -511,11 +515,12 @@ def measurement_layout_geometry(spec):
                     for a,o,b,deg in source:
                         if (a,b)==(match[2],match[3]):
                             arc_attachment={"center":pts[o],"start":pts[a],
-                                "sweep":math.radians(deg),"preferred":.88 if is_major else .76}
+                                "sweep":math.radians(deg),"preferred":.30 if is_major else .76,
+                                "marker_ratio":.19 if is_major else None}
                             break
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
 
 
 def render_geogebra(spec):
@@ -555,7 +560,7 @@ function placeMeasurements(view){
    poly.setAttribute("fill","#397ab9");poly.setAttribute("fill-opacity","0.12");
    poly.setAttribute("stroke","none");marks.appendChild(poly);
  }
- for(const [arcs,color,thickness] of [[layoutData.arc_highlights,"#1e69aa","2.5"],[layoutData.angle_markers,"#173a59","1.4"]]){
+ for(const [arcs,color,thickness] of [[layoutData.arc_highlights,"#1e69aa","2.5"],[layoutData.angle_markers,"#173a59","1.4"],[layoutData.sweep_markers,"#2866a0","1.4"]]){
    for(const arc of arcs){
      const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
      line.setAttribute("points",arc.map(p=>project(p).join(",")).join(" "));
@@ -594,14 +599,14 @@ function placeMeasurements(view){
  }
  const elements=layoutData.measurements.map(item=>{
    const span=document.createElement("span");span.className="measurement";span.textContent=item.text;span.setAttribute("aria-label",item.description);
-   // A compact line box leaves enough radial clearance for major arc labels.
-   // Keep the usual size for central angles and all segment measurements.
-   if(item.arc_attachment && item.arc_attachment.preferred>.8){
+   // Keep the given major-arc label compact beside its center sweep.
+   // Keep the usual size for central angles and segment measurements.
+   if(item.arc_attachment && item.arc_attachment.marker_ratio){
      span.style.fontSize="12px";span.style.lineHeight="13px";
    }
    span.style.visibility="hidden";overlay.appendChild(span);return span;
  });
- const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
+ const items=layoutData.measurements.map((item,i)=>({anchor:project(item.anchor),attachment:item.attachment?item.attachment.map(project):null,arcAttachment:item.arc_attachment?{center:project(item.arc_attachment.center),start:project(item.arc_attachment.start),sweep:item.arc_attachment.sweep,preferred:item.arc_attachment.preferred,marker_ratio:item.arc_attachment.marker_ratio}:null,w:Math.ceil(elements[i].getBoundingClientRect().width)+2,h:Math.ceil(elements[i].getBoundingClientRect().height)+2}));
  let positions=layoutMeasurementLabels(items,obstacles,w,h);
  if(kind==='structured' && positions.some(p=>!p)){
    for(const el of elements){el.style.fontSize="12px";el.style.lineHeight="15px";}
@@ -610,8 +615,8 @@ function placeMeasurements(view){
    positions=retry.positions;
    if(!retry.compact)elements.forEach((el,i)=>{
      const arc=layoutData.measurements[i].arc_attachment;
-     el.style.fontSize=arc&&arc.preferred>.8?"12px":"14px";
-     el.style.lineHeight=arc&&arc.preferred>.8?"13px":"18px";
+     el.style.fontSize=arc&&arc.marker_ratio?"12px":"14px";
+     el.style.lineHeight=arc&&arc.marker_ratio?"13px":"18px";
    });
  }
  if(kind==='structured' && positions.some(p=>!p)){
