@@ -15,7 +15,9 @@ import re
 from collections import defaultdict
 from statistics import mean
 
-EVENT_SCHEMA = "khkt_events_v1"
+LEGACY_EVENT_SCHEMA = "khkt_events_v1"
+EVENT_SCHEMA = "khkt_events_v2"
+REVISION_PATTERN = re.compile(r"(?:[0-9a-f]{7,40}|unknown)\Z")
 RUBRIC_SCHEMA = "khkt_rubric_v1"
 STUDY_CODE_PATTERN = re.compile(r"HS[0-9]{2,3}\Z")
 SESSION_PATTERN = re.compile(r"[0-9a-f]{12}\Z")
@@ -41,8 +43,9 @@ RUBRIC_LABELS = {
 EVENT_COLUMNS = (
     "schema", "study_code", "session_key", "lesson", "turn", "stage",
     "channel", "gemini_requested", "guard_applied", "hint_level",
-    "completed", "closed",
+    "completed", "closed", "revision",
 )
+LEGACY_EVENT_COLUMNS = EVENT_COLUMNS[:-1]
 RUBRIC_COLUMNS = (
     "schema", "study_code", "phase", "form", *RUBRIC_KEYS,
 )
@@ -78,10 +81,15 @@ def _bounded_integer(value, minimum: int, maximum: int) -> int:
 
 
 def _event_dict(row: dict) -> dict:
+    # Migrate legacy files without inventing their deployment version.
+    if isinstance(row, dict) and set(row) == set(LEGACY_EVENT_COLUMNS) and row.get("schema") == LEGACY_EVENT_SCHEMA:
+        row = {**row, "schema": EVENT_SCHEMA, "revision": "unknown"}
     if not isinstance(row, dict) or set(row) != set(EVENT_COLUMNS):
         raise ValueError("Sai định dạng bảng nhật ký ẩn danh.")
     if row["schema"] != EVENT_SCHEMA:
         raise ValueError("Sai phiên bản nhật ký.")
+    if not isinstance(row["revision"], str) or not REVISION_PATTERN.fullmatch(row["revision"]):
+        raise ValueError("Mã bản triển khai không hợp lệ.")
     if not valid_study_code(row["study_code"]):
         raise ValueError("Mã nghiên cứu phải có dạng HS01 hoặc HS001.")
     if not SESSION_PATTERN.fullmatch(str(row["session_key"])):
@@ -95,11 +103,13 @@ def _event_dict(row: dict) -> dict:
     result["hint_level"] = str(_bounded_integer(row["hint_level"], 0, 3))
     for k in ("gemini_requested", "guard_applied", "completed", "closed"):
         result[k] = _as_bool(row[k])
+    if result["completed"] == "1" and result["closed"] != "1":
+        raise ValueError("Trạng thái hoàn thành mâu thuẫn.")
     return {k: result[k] for k in EVENT_COLUMNS}
 
 
 def make_event(*, study_code, session_key, lesson, turn, stage, source,
-               meta, gemini_requested) -> dict:
+               meta, gemini_requested, revision="unknown") -> dict:
     """Build a closed-schema row: arbitrary text is never stored."""
     meta = meta if isinstance(meta, dict) else {}
     src = str(source).lower()
@@ -117,6 +127,7 @@ def make_event(*, study_code, session_key, lesson, turn, stage, source,
     )
     raw = {
         "schema": EVENT_SCHEMA,
+        "revision": revision,
         "study_code": study_code,
         "session_key": session_key,
         "lesson": lesson,
@@ -136,13 +147,13 @@ def append_event(rows: list[dict], event: dict) -> list[dict]:
     """Copy-on-write, deduplicate reruns. No mutation of Streamlit history."""
     checked = _event_dict(event)
     old = [_event_dict(x) for x in rows]
-    if any(
-        x["session_key"] == checked["session_key"]
-        and x["turn"] == checked["turn"] for x in old
-    ):
-        return old
+    for x in old:
+        if x["session_key"] == checked["session_key"] and x["turn"] == checked["turn"]:
+            if x != checked:
+                raise ValueError("Bản ghi trùng lượt nhưng khác nội dung.")
+            return old
     if len(old) >= MAX_EVENTS_SESSION:
-        return old
+        raise ValueError("Đã đạt giới hạn ghi nhật ký; hãy tải dữ liệu hiện có.")
     return old + [checked]
 
 
@@ -159,7 +170,7 @@ def events_csv(rows: list[dict]) -> bytes:
     return _export_csv(rows, EVENT_COLUMNS, _event_dict)
 
 
-def _read_csv_bytes(data: bytes, columns: tuple[str, ...], validator) -> list[dict]:
+def _read_csv_bytes(data: bytes, columns: tuple[str, ...], validator, alternate_columns=None) -> list[dict]:
     if not isinstance(data, bytes) or len(data) > CSV_FILE_LIMIT:
         raise ValueError("Tệp CSV không hợp lệ hoặc vượt 1 MB.")
     try:
@@ -168,7 +179,7 @@ def _read_csv_bytes(data: bytes, columns: tuple[str, ...], validator) -> list[di
         raise ValueError("CSV cần dùng UTF-8.") from exc
     inp = io.StringIO(text, newline="")
     reader = csv.DictReader(inp)
-    if reader.fieldnames is None or tuple(reader.fieldnames) != columns:
+    if reader.fieldnames is None or tuple(reader.fieldnames) not in (columns, alternate_columns):
         raise ValueError("Tiêu đề CSV không đúng mẫu nghiên cứu.")
     rows = []
     for row in reader:
@@ -179,7 +190,7 @@ def _read_csv_bytes(data: bytes, columns: tuple[str, ...], validator) -> list[di
 
 
 def parse_events_csv(data: bytes) -> list[dict]:
-    return _read_csv_bytes(data, EVENT_COLUMNS, _event_dict)
+    return _read_csv_bytes(data, EVENT_COLUMNS, _event_dict, LEGACY_EVENT_COLUMNS)
 
 
 def summarize_events(rows: list[dict]) -> dict:
@@ -208,6 +219,8 @@ def summarize_events(rows: list[dict]) -> dict:
         "guard_turns": guards,
         "stage_counts": stages,
         "codes": len({k[0] for k in sessions}),
+        "revision_counts": {rev: sum(r["revision"] == rev for r in unique.values()) for rev in sorted({r["revision"] for r in unique.values()})},
+        "mixed_revision_sessions": sum(len({r["revision"] for r in values}) > 1 for values in sessions.values()),
     }
 
 
@@ -279,6 +292,9 @@ def paired_rubric_summary(rows: list[dict]) -> dict:
         "matched_count": len(pairs),
         "unpaired_count": len(by_code) - len(pairs),
         "metrics": stats,
+        "total_before": mean(sum(int(a[k]) for k in RUBRIC_KEYS) for a,b in pairs) if pairs else None,
+        "total_after": mean(sum(int(b[k]) for k in RUBRIC_KEYS) for a,b in pairs) if pairs else None,
+        "same_form_pairs": sum(a["form"] == b["form"] for a,b in pairs),
     }
 
 

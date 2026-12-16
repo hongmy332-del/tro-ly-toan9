@@ -979,7 +979,7 @@ def circle_topic_tutor():
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
                     "started_at":now(), "answered_practice_id":None, "learner_model":{}, "style":"Gợi mở vừa sức", "last_source":"Khởi động S0", "support_log":[],
                     "lesson_completed":False, "session_closed":False,
-                    "test_sync": bool(test_consent and report_configured),
+                    "test_sync": bool(test_consent and report_configured and not research_opt_in),
                     "test_last_event": None, "test_last_upload": None,
                     "research_enabled": bool(research_opt_in),
                     "research_session_key": uuid.uuid4().hex[:12],
@@ -1663,8 +1663,9 @@ def circle_topic_tutor():
                 # Audit must never prevent the learner from continuing.
                 audit_result = {"status": "not_evaluated", "flags": [],
                                 "scope": "limited_rules"}
+            revision_now = deployed_revision()
             report = event_from_turn(
-                revision=deployed_revision(), lesson=lid, phase=ss["phase"],
+                revision=revision_now, lesson=lid, phase=ss["phase"],
                 turn=ss["turns"], source=source, meta=meta,
                 use_ai=ss.get("use_ai", False), audit=audit_result,
             )
@@ -1674,7 +1675,8 @@ def circle_topic_tutor():
                     event = make_event(
                         study_code=ss["student_code"],
                         session_key=ss["research_session_key"],
-                        lesson=lid, turn=ss["turns"],
+                        lesson=meta.get("lesson") if meta.get("lesson") in LESSONS else lid, turn=ss["turns"],
+                        revision=revision_now if re.fullmatch(r"[0-9a-f]{7,40}",revision_now) else "unknown",
                         stage=ped.get("stage", "unknown") if isinstance(ped, dict) else "unknown",
                         source=source, meta=meta,
                         gemini_requested=ss.get("use_ai", False),
@@ -1684,7 +1686,7 @@ def circle_topic_tutor():
                     )
                 except (ValueError, TypeError, KeyError):
                     ss["research_error"] = True
-            if ss.get("test_sync"):
+            if ss.get("test_sync") and not ss.get("research_enabled"):
                 ss["test_last_upload"] = upload_event(
                     report, secret_value("GITHUB_TEST_REPORT_TOKEN")
                 )
@@ -1739,11 +1741,13 @@ def circle_topic_tutor():
             f"nhat_ky_{ss['student_code']}_{ss['id'][:8]}.json", mime="application/json")
         # Legacy server-side SQLite contains raw text; disabled by default.
         if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true":
+            if ss.get("research_enabled"):
+                st.info("Phiên nghiên cứu chỉ xuất CSV chỉ số; không lưu lời chat vào SQLite.")
             with st.container(border=True):
                 st.markdown("**Lưu lên nhật ký thử nghiệm của Góc giáo viên (tùy chọn)**")
                 st.caption("Lưu vào SQLite trên máy chủ thử nghiệm và CÓ THỂ MẤT khi ứng dụng khởi động lại. Chưa dùng cho hồ sơ chính thức hoặc dữ liệu cá nhân học sinh.")
                 consent = st.checkbox("Tôi chỉ dùng mã giả và nội dung thử nghiệm, đồng ý lưu lượt học lên máy chủ thử", key=f"topic_store_ok_{ss['id']}")
-                if st.button("Lưu nhật ký thử nghiệm", disabled=not consent, key=f"topic_store_{ss['id']}"):
+                if st.button("Lưu nhật ký thử nghiệm", disabled=not consent or ss.get("research_enabled", False), key=f"topic_store_{ss['id']}") and not ss.get("research_enabled"):
                     saved = {
                         "session_id":ss["id"], "student_code":ss["student_code"],
                         "task_id":ss.get("selected_lesson") or "b17", "started_at":ss["started_at"],
@@ -1818,7 +1822,7 @@ with st.sidebar:
         elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
             st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V6.4 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
+    st.caption("V7.0 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":

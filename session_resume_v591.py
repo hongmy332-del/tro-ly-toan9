@@ -43,7 +43,10 @@ def save_session(active: dict) -> bytes:
     }
     # Never export API credentials, telemetry tokens, opt-ins, raw images, or
     # automated research status in this portable student-facing backup.
-    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    try:
+        raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ResumeError("Dữ liệu phiên học không hợp lệ.") from exc
     if len(raw) > MAX_BYTES:
         raise ResumeError("Lượt học quá dài để lưu bằng tệp này.")
     return raw
@@ -52,9 +55,18 @@ def save_session(active: dict) -> bytes:
 def load_session(raw: bytes) -> dict:
     if not isinstance(raw, bytes) or len(raw) > MAX_BYTES:
         raise ResumeError("Tệp phiên học không hợp lệ hoặc vượt quá 250 KB.")
+    def reject_constant(value):
+        raise ValueError("Non-finite JSON")
+    def unique_keys(pairs):
+        out = {}
+        for k,v in pairs:
+            if k in out:
+                raise ValueError("Duplicate JSON key")
+            out[k] = v
+        return out
     try:
-        payload = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeError):
+        payload = json.loads(raw.decode("utf-8"), parse_constant=reject_constant, object_pairs_hook=unique_keys)
+    except (ValueError, UnicodeError, RecursionError):
         raise ResumeError("Không đọc được tệp JSON phiên học.") from None
     if not isinstance(payload, dict) or payload.get("format") != FORMAT or payload.get("version") != VERSION:
         raise ResumeError("Đây không phải tệp lưu phiên học đúng định dạng.")
@@ -68,17 +80,17 @@ def load_session(raw: bytes) -> dict:
     if not isinstance(problem, str) or not (15 <= len(problem) <= 2500):
         raise ResumeError("Đề toán trong tệp không hợp lệ.")
     lesson = data.get("selected_lesson")
-    if lesson not in LESSONS and lesson is not None:
+    if lesson is not None and (not isinstance(lesson,str) or lesson not in LESSONS):
         raise ResumeError("Bài học trong tệp không hợp lệ.")
     messages = data.get("messages")
     if not isinstance(messages, list) or not 1 <= len(messages) <= MAX_MESSAGES:
         raise ResumeError("Lịch sử hội thoại không hợp lệ.")
     for m in messages:
-        if not isinstance(m, dict) or m.get("role") not in {"assistant", "student"}:
+        if not isinstance(m, dict) or m.get("role") not in ("assistant", "student"):
             raise ResumeError("Tin nhắn trong tệp không hợp lệ.")
         if not isinstance(m.get("text"), str) or len(m["text"]) > MAX_TEXT:
             raise ResumeError("Nội dung tin nhắn không hợp lệ.")
-    if data.get("phase") not in PHASES:
+    if not isinstance(data.get("phase"),str) or data["phase"] not in PHASES:
         raise ResumeError("Giai đoạn học không hợp lệ.")
     turns = data.get("turns")
     if type(turns) is not int or turns < 0 or turns > MAX_MESSAGES:
@@ -91,11 +103,11 @@ def load_session(raw: bytes) -> dict:
     if not isinstance(model, dict):
         raise ResumeError("Dữ liệu tiến trình học không hợp lệ.")
     stage = (model.get("pedagogy_state") or {})
-    if not isinstance(stage, dict) or stage.get("stage", "exploring") not in {"exploring", "concluded", "writing"}:
+    if not isinstance(stage, dict) or stage.get("stage", "exploring") not in ("exploring", "concluded", "writing"):
         raise ResumeError("Trạng thái T1–T3 không hợp lệ.")
     if not isinstance(data.get("support_log", []), list) or not isinstance(data.get("geometry_observations", []), list):
         raise ResumeError("Nhật ký hỗ trợ không hợp lệ.")
-    if not isinstance(data.get("related_lessons", []), list) or any(x not in LESSONS for x in data.get("related_lessons", [])):
+    if not isinstance(data.get("related_lessons", []), list) or any(not isinstance(x,str) or x not in LESSONS for x in data.get("related_lessons", [])):
         raise ResumeError("Danh sách bài học không hợp lệ.")
     cleaned = {k: _json_safe(data[k]) for k in FIELDS if k in data}
     # Never reactivate opt-ins or previous uploads after importing untrusted

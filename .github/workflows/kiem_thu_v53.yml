@@ -17,6 +17,7 @@ on:
       - research/v62-tutor-quality
       - research/v63-constraint-engine
       - research/v64-stability
+      - research/v70-pilot
   pull_request:
     branches:
       - khkt-v5.3-supham
@@ -229,6 +230,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_research_data_v59.py' -v
           python -m unittest discover -s tests -p 'test_research_ui_wiring_v59.py' -v
           python -m unittest discover -s tests -p 'test_v59_prepost_display.py' -v
+          python -m unittest discover -s tests -p 'test_v591_session_resume.py' -v
+          python -m unittest discover -s tests -p 'test_v70_pilot.py' -v
 
       - name: Kiem thu V6 GeoGebra va hoi quy KT05
         run: |
