@@ -297,4 +297,26 @@ function layoutTightMeasurements(items, positions, obstacles, width, height){
   }
   return out;
 }
-if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements,layoutTightMeasurements};}
+// Try a modest viewport expansion only when the original layout cannot
+// place every measurement. Preserve the first successful full layout.
+// A failed candidate must not replace a previous valid drawing.
+function chooseFitLayout(attempt,adaptive=true){
+  const factors=adaptive?[1.28,1.20,1.14,1.08]:[1.28];
+  let best=null,last=null;
+  for(const factor of factors){
+    last=factor;
+    try{
+      const missing=attempt(factor);
+      if(!Number.isInteger(missing)||missing<0)throw Error("invalid layout result");
+      if(!best||missing<best.missing)best={factor,missing};
+      if(missing===0)return best;
+    }catch(e){if(!adaptive)throw e;}
+  }
+  if(!best)throw Error("no valid label layout");
+  if(last!==best.factor){
+    const missing=attempt(best.factor);
+    if(missing!==best.missing)throw Error("unstable layout");
+  }
+  return best;
+}
+if(typeof module!=="undefined" && module.exports){module.exports={layoutMeasurementLabels,layoutPointNames,layoutCompactMeasurements,layoutLeaderMeasurements,layoutTightMeasurements,chooseFitLayout};}

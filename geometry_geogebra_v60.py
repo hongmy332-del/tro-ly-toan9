@@ -585,7 +585,7 @@ def render_geogebra(spec):
     bounds = json.dumps(drawing_bounds(spec), allow_nan=False)
     annotations = json.dumps([cmd for cmd in given_annotations(spec) if "=Text(" not in cmd], ensure_ascii=True)
     layout=measurement_layout_geometry(spec)
-    layout["illustrative_dimensions"]=(spec["kind"]=="double_tangent" or
+    layout["illustrative_dimensions"]=(bool(spec.get("illustrative_dimensions",False)) or spec["kind"]=="double_tangent" or
         (spec["kind"]=="double_tangent_param" and not spec["distance_given"]) or
         (spec["kind"]=="structured" and not spec.get("circles") and not any(item["text"].startswith("R = ") for item in layout["measurements"])))
     layout_data = json.dumps(layout, ensure_ascii=True, allow_nan=False)
@@ -651,7 +651,12 @@ function placeMeasurements(view){
      point:project(p),w:Math.ceil(nameElements[i].getBoundingClientRect().width)+2,
      h:Math.ceil(nameElements[i].getBoundingClientRect().height)+2
    }));
-   const namePositions=layoutPointNames(nameItems,obstacles,w,h);
+   let namePositions=layoutPointNames(nameItems,obstacles,w,h);
+   if(namePositions.some(p=>!p)){
+     for(const el of nameElements){el.style.fontSize="12px";el.style.lineHeight="15px";}
+     const smaller=nameItems.map((item,i)=>({...item,w:Math.ceil(nameElements[i].getBoundingClientRect().width)+2,h:Math.ceil(nameElements[i].getBoundingClientRect().height)+2}));
+     namePositions=layoutPointNames(smaller,obstacles,w,h);
+   }
    if(namePositions.some(p=>!p))throw Error("point label placement");
    namePositions.forEach((p,i)=>{
      const el=nameElements[i];el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
@@ -696,18 +701,19 @@ function placeMeasurements(view){
    el.style.left=p.x+"px";el.style.top=p.y+"px";el.style.visibility="visible";
  });
  if(missing.length){overflow.textContent=missing.join(" · ");overflow.hidden=false;}
+ return missing.length;
 }
 const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
 function viewport(api){
  const raw=api.getViewProperties(1);
  return typeof raw==='string'?JSON.parse(raw):raw;
 }
-function fitDrawing(api){
+function fitDrawing(api,padding=1.28){
  const v=viewport(api), w=Number(v.width), h=Number(v.height);
  if(!(w>40&&h>40)) throw Error('graphics view not ready');
  const [xmin,xmax,ymin,ymax]=bounds;
  const cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;
- const unitsPerPixel=Math.max((xmax-xmin)/w,(ymax-ymin)/h)*1.28;
+ const unitsPerPixel=Math.max((xmax-xmin)/w,(ymax-ymin)/h)*padding;
  api.setCoordSystem(cx-w*unitsPerPixel/2,cx+w*unitsPerPixel/2,
                     cy-h*unitsPerPixel/2,cy+h*unitsPerPixel/2);
  const actual=viewport(api);
@@ -775,14 +781,14 @@ appletOnLoad:function(api){
  }
  function tryFit(attempt){
    try{
-    const view=fitDrawing(api);
-    placeMeasurements(view);
+    document.getElementById('stage').style.visibility='visible';
+    chooseFitLayout(padding=>placeMeasurements(fitDrawing(api,padding)),kind==='structured');
     clearTimeout(timer);fit.disabled=false;
     status.hidden=annotationsOK&&!layoutData.illustrative_dimensions;
     status.textContent=annotationsOK?"Hình minh họa (kích thước chưa cho không phải số đo thực).":"Một số nét hỗ trợ chưa hiển thị."
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
-    else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();status.textContent='Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Không dùng hình này để suy luận.';fit.disabled=false;}
+    else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();overflow.replaceChildren();overflow.hidden=true;document.getElementById('stage').style.visibility='hidden';status.textContent='Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Em có thể đưa hình về đúng tỉ lệ hoặc tự dựng hình.';fit.disabled=false;}
    }
  }
  fit.onclick=()=>tryFit(0);

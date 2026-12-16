@@ -1102,7 +1102,7 @@ def circle_topic_tutor():
                 from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
                 problem_text = ss.get("problem", "")
                 digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
-                plan_key = f"ggb083_plan_{ss['id']}_{digest}_v631"
+                plan_key = f"ggb083_plan_{ss['id']}_{digest}_v64"
                 auto_name = "Hình theo giả thiết"
                 if not ggb_options:
                     try:
@@ -1818,7 +1818,7 @@ with st.sidebar:
         elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
             st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V6.3.1 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
+    st.caption("V6.4 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":

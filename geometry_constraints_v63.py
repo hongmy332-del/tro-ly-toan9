@@ -356,6 +356,7 @@ def verified_constraint_geometry(problem):
     first=next(iter(rs));R=rs[first]
     spec=spec_base(first,R,pts,list(rs.items()))
     spec["illustrative"]=True
+    spec["illustrative_dimensions"]=any(v is None for v in radii.values())
     spec["analysis_source"]="Geometry Constraint Engine V6.3"
     spec["constraint_engine"]="v63"
     def seg(a,b):
