@@ -36,14 +36,14 @@ def _json_safe(value):
 def save_session(active: dict) -> bytes:
     if not isinstance(active, dict):
         raise ResumeError("Chưa có lượt học hợp lệ để lưu.")
-    payload = {
-        "format": FORMAT,
-        "version": VERSION,
-        "session": {k: _json_safe(active[k]) for k in FIELDS if k in active},
-    }
-    # Never export API credentials, telemetry tokens, opt-ins, raw images, or
-    # automated research status in this portable student-facing backup.
+    # Never export top-level API credentials, telemetry tokens, opt-ins,
+    # raw images, or automated research status in this portable backup.
     try:
+        payload = {
+            "format": FORMAT,
+            "version": VERSION,
+            "session": {k: _json_safe(active[k]) for k in FIELDS if k in active},
+        }
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
     except (TypeError, ValueError, RecursionError) as exc:
         raise ResumeError("Dữ liệu phiên học không hợp lệ.") from exc
@@ -109,7 +109,10 @@ def load_session(raw: bytes) -> dict:
         raise ResumeError("Nhật ký hỗ trợ không hợp lệ.")
     if not isinstance(data.get("related_lessons", []), list) or any(not isinstance(x,str) or x not in LESSONS for x in data.get("related_lessons", [])):
         raise ResumeError("Danh sách bài học không hợp lệ.")
-    cleaned = {k: _json_safe(data[k]) for k in FIELDS if k in data}
+    try:
+        cleaned = {k: _json_safe(data[k]) for k in FIELDS if k in data}
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ResumeError("Dữ liệu phiên học không hợp lệ.") from exc
     # Never reactivate opt-ins or previous uploads after importing untrusted
     # local JSON. Gemini remains off until the pupil opts in again.
     cleaned.update({

@@ -74,6 +74,11 @@ class PilotTests(unittest.TestCase):
             with self.assertRaises(ResumeError):load_session(b)
         restored=load_session(save_session(session()))
         for flag in ("research_enabled","test_sync","use_ai"):self.assertFalse(restored[flag])
+    def test_resume_nonfinite_and_bad_export(self):
+        a=session();a["learner_model"]["number"]=float("inf")
+        with self.assertRaises(ResumeError):save_session(a)
+        b=save_session(session()).decode().replace('"turns":1','"turns":1,"highest_hint":1e999')
+        with self.assertRaises(ResumeError):load_session(b.encode())
     def test_production_wiring(self):
         app=ROOT.joinpath("streamlit_app.py").read_text()
         self.assertIn('revision=revision_now if re.fullmatch',app)

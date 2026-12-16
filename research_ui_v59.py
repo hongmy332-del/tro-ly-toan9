@@ -46,6 +46,9 @@ def student_research_download(session: dict) -> None:
     if not session.get("research_enabled"):
         st.caption("Nhật ký nghiên cứu ẩn danh chưa được bật cho lượt học này.")
         return
+    if session.get("research_error"):
+        st.warning("Nhật ký bị gián đoạn hoặc không hợp lệ; không xuất làm minh chứng. Hãy bắt đầu phiên thử mới.")
+        return
     rows = session.get("research_events", [])
     if not rows:
         st.info("Nhật ký nghiên cứu chưa có lượt phản hồi để xuất.")

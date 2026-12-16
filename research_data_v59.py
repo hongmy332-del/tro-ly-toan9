@@ -88,6 +88,8 @@ def _event_dict(row: dict) -> dict:
         raise ValueError("Sai định dạng bảng nhật ký ẩn danh.")
     if row["schema"] != EVENT_SCHEMA:
         raise ValueError("Sai phiên bản nhật ký.")
+    if any(row[k] is None for k in EVENT_COLUMNS):
+        raise ValueError("Thiếu dữ liệu nhật ký.")
     if not isinstance(row["revision"], str) or not REVISION_PATTERN.fullmatch(row["revision"]):
         raise ValueError("Mã bản triển khai không hợp lệ.")
     if not valid_study_code(row["study_code"]):
