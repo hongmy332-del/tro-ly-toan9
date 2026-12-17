@@ -18,6 +18,7 @@ on:
       - research/v63-constraint-engine
       - research/v64-stability
       - research/v70-pilot
+      - research/v71-cohort
   pull_request:
     branches:
       - khkt-v5.3-supham
@@ -232,6 +233,8 @@ jobs:
           python -m unittest discover -s tests -p 'test_v59_prepost_display.py' -v
           python -m unittest discover -s tests -p 'test_v591_session_resume.py' -v
           python -m unittest discover -s tests -p 'test_v70_pilot.py' -v
+          python -m py_compile research_protocol_v71.py research_protocol_ui_v71.py
+          python -m unittest discover -s tests -p 'test_research_protocol_v71.py' -v
 
       - name: Kiem thu V6 GeoGebra va hoi quy KT05
         run: |
@@ -275,3 +278,4 @@ jobs:
           curl --fail --silent --show-error -o /tmp/streamlit-homepage.html http://127.0.0.1:8501/
           test -s /tmp/streamlit-homepage.html
           echo "Streamlit server health and homepage: OK"
+

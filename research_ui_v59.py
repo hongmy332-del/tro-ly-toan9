@@ -71,6 +71,14 @@ def student_research_download(session: dict) -> None:
 
 
 def teacher_research_panel() -> None:
+    mode = st.radio("Khu vực minh chứng", ["V7.1 – Đợt thực nghiệm", "V7.0 – Kiểm tra tệp cũ"],
+                    key="v71_teacher_panel_mode")
+    if mode == "V7.1 – Đợt thực nghiệm":
+        from research_protocol_ui_v71 import cohort_panel
+        from release_info import deployed_revision
+        cohort_panel(deployed_revision())
+        return
+    st.warning("Khu vực V7.0 dùng đối chiếu tệp cũ; không trộn dữ liệu giả lập với dữ liệu thực.")
     st.subheader("📊 Nghiên cứu KHKT – minh chứng T1–T3 (ẩn danh)")
     st.info(
         "Chỉ nhập các tệp CSV chỉ số ẩn danh. Không nhập tên, lớp, "
@@ -244,3 +252,4 @@ def teacher_research_panel() -> None:
         "Chênh lệch quan sát được không chứng minh chatbot gây ra tiến bộ; "
         "cần đề trước/sau tương đương, đối chiếu bài làm và thiết kế nghiên cứu phù hợp."
     )
+
