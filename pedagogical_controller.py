@@ -173,8 +173,17 @@ def analyze_pedagogical_state(
     claimed_any = any(_has(t, _CONCLUSION) and not _has(t, _UNCERTAIN) for t in history)
     started_draft = bool(re.search(r"\b(ta co|theo de bai|vi |suy ra|vay )\b", current))
     restarted = _has(current, _RESTART)
+    # A request to revisit the solution approach is not a writing request.
+    # Do not let a historical conclusion keep the new turn in T2/T3.
+    restart_focus = bool(re.fullmatch(
+        r"(?:em\s+)?(?:muon\s+)?(?:tim lai huong giai|quay lai buoc tim huong giai|"
+        r"quay lai tim huong giai|chua biet bat dau lai tu dau)[.!? ]*",current
+    ))
+    if restarted or restart_focus:
+        claimed_any = claimed_now = False
+        writing_now = False
 
-    if restarted:
+    if restarted or restart_focus:
         stage = STAGE_EXPLORING
     elif writing_now or previous_stage == STAGE_WRITING:
         stage = STAGE_WRITING

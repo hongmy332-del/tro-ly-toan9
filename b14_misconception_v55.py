@@ -20,7 +20,16 @@ def _is_midpoint_task(problem: str, lesson: str | None) -> bool:
     # Perpendicularity stated in the *problem* is a given, not an assumption.
     if re.search(r"\b(?:oh|ho)\s*[⊥⟂]\s*(?:ab|ba)\b", problem, re.I):
         return False
-    if re.search(r"\b(?:oh|ho)\s+vuong goc(?: voi)?\s+(?:ab|ba)\b", p):
+    perpendicular_in_words = re.search(
+        r"\b(?:oh|ho)\s+vuong goc(?: voi)?\s+(?:ab|ba)\b", p
+    )
+    # "Chứng minh OH vuông góc AB" describes the TARGET, not a given.
+    # Do not treat a proof request as if perpendicularity were supplied.
+    target_to_prove = re.search(
+        r"\b(?:chung minh|hay chung minh)\s+(?:rang\s+)?"
+        r"(?:oh|ho)\s+vuong goc(?: voi)?\s+(?:ab|ba)\b", p
+    )
+    if perpendicular_in_words and not target_to_prove:
         return False
     return True
 
