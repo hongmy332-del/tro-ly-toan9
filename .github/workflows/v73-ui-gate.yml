@@ -1,0 +1,42 @@
+name: V7.3 UI navigation and responsive release gate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, design/v73-sample1-20261220]
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install application and browser test dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Test native navigation and preservation of learning state
+        run: python -m unittest discover -s tests -p 'test_v73_ui_app.py' -v
+      - name: Test rendered desktop and mobile UI
+        run: |
+          set -eu
+          streamlit run streamlit_app.py --server.headless true --server.port 8507 --server.address 127.0.0.1 --browser.gatherUsageStats false > /tmp/v73-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8507/_stcore/health; then break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8507/_stcore/health
+          python tests/v73_browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v73-ui-screenshots
+          path: /tmp/v73-ui-screenshots/
+          if-no-files-found: ignore
