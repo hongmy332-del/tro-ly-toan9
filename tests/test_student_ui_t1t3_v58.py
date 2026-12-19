@@ -4,25 +4,37 @@ Source-level assertions supplement Streamlit smoke testing; not a browser E2E.
 """
 from pathlib import Path
 import unittest
+import ast
 
 
 APP = (Path(__file__).resolve().parents[1] / "streamlit_app.py").read_text(encoding="utf-8")
+UI = (Path(__file__).resolve().parents[1] / "ui_v73.py").read_text(encoding="utf-8")
+
+
+CONSTANTS = {
+    n.targets[0].id: ast.literal_eval(n.value)
+    for n in ast.parse(UI).body
+    if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+    and n.targets[0].id in {"NAV_ITEMS", "PHASES"}
+}
+NAV_ITEMS, PHASES = CONSTANTS["NAV_ITEMS"], CONSTANTS["PHASES"]
 
 
 class StudentUiT1T3Tests(unittest.TestCase):
     def test_home_shows_three_adaptive_stages_only(self):
         home = APP.split("def home():", 1)[1].split("def start_or_continue():", 1)[0]
-        self.assertIn('("T1", "🧭 Tìm hướng giải"', home)
-        self.assertIn('("T2", "🔎 Kiểm chứng lập luận"', home)
-        self.assertIn('("T3", "✍️ Tự trình bày"', home)
-        self.assertNotIn('("S0", "🧠 Tự tư duy"', home)
+        self.assertIn("render_home(LESSONS, EXERCISES)", home)
+        self.assertEqual([(tag, title) for tag, title, *_ in PHASES], [
+            ("T1", "Tìm hướng giải"), ("T2", "Kiểm chứng lập luận"), ("T3", "Tự trình bày")
+        ])
         self.assertNotIn("CHẾ ĐỘ CŨ · LUYỆN", home)
-        self.assertIn("HỎI GIA SƯ CHỦ ĐỀ ĐƯỜNG TRÒN", home)
+        self.assertIn("Bắt đầu học ngay", UI)
 
     def test_legacy_nav_is_hidden_but_tutor_and_teacher_preserved(self):
-        self.assertIn('sections = ["Trang chủ", "Gia sư Đường tròn", "Nhật ký cá nhân", "Góc giáo viên", "Hướng dẫn"]', APP)
+        self.assertEqual([title for title, *_ in NAV_ITEMS],
+            ["Trang chủ", "Gia sư Đường tròn", "Học liệu", "Nhật ký cá nhân", "Góc giáo viên", "Hướng dẫn"])
         self.assertNotIn('elif selected == "Luyện bài mẫu S0–S3"', APP)
-        self.assertIn('if st.session_state.screen not in sections:', APP)
+        self.assertIn('if st.session_state.screen not in SECTIONS:', UI)
         self.assertIn('elif selected == "Gia sư Đường tròn": circle_topic_tutor()', APP)
         self.assertIn('elif selected == "Góc giáo viên": teacher_dashboard()', APP)
         self.assertIn('def show_assessment_form():', APP)

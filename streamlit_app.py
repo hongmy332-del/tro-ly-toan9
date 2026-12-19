@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
 
+from ui_v73 import apply_visual_theme, sidebar_navigation, render_home, render_library
+
 from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from interlesson_router_v56 import detect_linked_lessons
@@ -71,7 +73,6 @@ st.set_page_config(
 )
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
 :root{--ink:#19345c;--muted:#67819c;--blue:#1558c0;--cyan:#12a5b5;--purple:#7561cd;--soft:#f6f9ff}
 html,body,[class*="css"],.stApp{font-family:'Be Vietnam Pro',system-ui,-apple-system,sans-serif!important}
 .stApp{background:linear-gradient(135deg,#f8fbff 0%,#fff 54%,#f7fcfc 100%);color:#21344e}
@@ -158,6 +159,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
+apply_visual_theme()
+
 def append_math_symbol(key: str, symbol: str):
     """Callback chạy trước khi widget tạo nên có thể sửa nội dung ô nháp an toàn."""
     st.session_state[key] = (str(st.session_state.get(key, "")) + symbol)[:1400]
@@ -218,28 +221,11 @@ def stage_navigation(status):
 
 
 def home():
-    st.markdown("""<div class="hero"><span class="eyebrow">✦ HỌC TOÁN THEO CÁCH CỦA EM</span>
-        <h1>📘 TRỢ LÝ GỢI MỞ TOÁN 9</h1>
-        <p>Em tự tìm hướng giải · Trợ lý hỏi đúng chỗ vướng · Em kiểm chứng và tự giải bài mới.</p></div>""", unsafe_allow_html=True)
-    # Giao diện chính chỉ trình bày ba trạng thái của gia sư thích ứng.
-    # Luồng luyện S0–S3 được giữ như mã lưu trữ cũ, không còn là màn hình học sinh.
-    tiles = [
-        ("T1", "🧭 Tìm hướng giải", "Gợi ý khi em chưa biết bắt đầu"),
-        ("T2", "🔎 Kiểm chứng lập luận", "Đối chiếu từng suy luận và sửa sai"),
-        ("T3", "✍️ Tự trình bày", "Em viết lời giải, gia sư góp ý từng bước"),
-    ]
-    st.markdown('<div class="phase-grid">' + ''.join(
-        f'<div class="phase-card"><span class="tag">{tag}</span><div class="title">{title}</div><div class="desc">{desc}</div></div>'
-        for tag, title, desc in tiles) + '</div>', unsafe_allow_html=True)
-    st.markdown('<div class="topic-intro"><div class="topic-eyebrow">🌟 KHÁM PHÁ NGÂN HÀNG HỌC LIỆU CHƯƠNG V</div><h3>Đường tròn · 5 bài học · 40 bài luyện · gia sư gợi mở thích ứng</h3><p>Em gửi bài toán và nói bước mình đã thử. Gia sư theo dõi tiến trình, hỏi đúng chỗ vướng, giúp em tự giải chứ không làm thay.</p></div>', unsafe_allow_html=True)
-    if st.button('💬 HỎI GIA SƯ CHỦ ĐỀ ĐƯỜNG TRÒN →', key='goto_circle_tutor', type='primary', use_container_width=True):
-        st.session_state.screen = 'Gia sư Đường tròn'
-        st.rerun()
-    with st.expander('📚 Khám phá 5 bài học trong chủ đề Đường tròn'):
-        for lid, lesson in LESSONS.items():
-            st.write(f"**{lesson['title']}** · {len(lesson_exercises(lid))} bài luyện — {lesson['summary']}")
-    st.caption('Ứng dụng chuyên biệt Chương V – Toán 9 KNTT. Khi bật Gemini, lời gợi ý AI có thể sai và cần được kiểm chứng; không nhập thông tin cá nhân.')
+    render_home(LESSONS, EXERCISES)
 
+
+def library_page():
+    render_library(LESSONS, lesson_exercises)
 
 
 def start_or_continue():
@@ -762,7 +748,7 @@ def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
     st.markdown('''<div class="v5-topbar">
         <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V5.9.2 (bản kiểm thử) · Gợi mở và minh chứng ẩn danh</div>
+        <div class="v5-subbrand">Gia sư Chương V · V7.3 · Gợi mở và minh chứng ẩn danh</div>
         </div>''', unsafe_allow_html=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
@@ -1794,14 +1780,7 @@ def guide():
 
 init_state()
 with st.sidebar:
-    st.markdown("## 📘 TRỢ LÝ GỢI MỞ TOÁN 9")
-    st.caption("Ứng dụng thử nghiệm · Chương trình KNTT")
-    sections = ["Trang chủ", "Gia sư Đường tròn", "Nhật ký cá nhân", "Góc giáo viên", "Hướng dẫn"]
-    if st.session_state.screen not in sections:
-        st.session_state.screen = "Trang chủ"
-    selected = st.radio("Điều hướng", sections, index=sections.index(st.session_state.screen),
-                        label_visibility="collapsed")
-    st.session_state.screen = selected
+    selected = sidebar_navigation()
     st.divider()
     s = st.session_state.session
     if s:
@@ -1814,15 +1793,17 @@ with st.sidebar:
         label = "Gemini sẵn sàng · chưa bật cho lượt học"
     else:
         label = "Học liệu dự phòng · chưa dùng Gemini"
-    st.caption("🟢 Chế độ: " + label)
-    # Chẩn đoán cấu hình mà không hiển thị hoặc ghi log API key.
-    if not ai_is_enabled():
-        if not secret_value("GEMINI_API_KEY"):
-            st.caption("⚙️ V5.5 chưa có GEMINI_API_KEY trong Secrets của ứng dụng này. Cấu hình từ ứng dụng V5.4 không tự chuyển sang.")
-        elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
-            st.caption("⚙️ Đã nhận diện khóa Gemini, nhưng cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets của V5.5.")
+    with st.expander("Thông tin hệ thống", expanded=False):
+        st.caption("Chế độ: " + label)
+        # Chẩn đoán cấu hình mà không hiển thị hoặc ghi log API key.
+        if not ai_is_enabled():
+            if not secret_value("GEMINI_API_KEY"):
+                st.caption("Chưa có GEMINI_API_KEY trong Secrets của ứng dụng này.")
+            elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
+                st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
+        st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.1 · Gia sư Chương V KNTT · Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
+    st.caption("V7.3 · Giao diện Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
@@ -1843,6 +1824,7 @@ with st.sidebar:
 
 if selected == "Trang chủ": home()
 elif selected == "Gia sư Đường tròn": circle_topic_tutor()
+elif selected == "Học liệu": library_page()
 elif selected == "Nhật ký cá nhân": personal_log()
 elif selected == "Góc giáo viên": teacher_dashboard()
 else: guide()
