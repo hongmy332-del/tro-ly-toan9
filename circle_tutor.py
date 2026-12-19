@@ -204,7 +204,7 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
     """Kiểm chứng kết luận tiếp xúc ngoài chỉ khi đọc được R, r, d từ đề."""
     n = normalize(student_step)
     if "tiep xuc ngoai" not in n or not any(
-        x in n for x in ("kiem tra", "chinh xac", "dung khong", "nhan xet")
+        x in n for x in ("kiem tra", "chinh xac", "dung khong", "dung chua", "nhan xet")
     ):
         return None
 
@@ -254,6 +254,13 @@ def _t2_check_b17(problem: str, student_step: str) -> str | None:
             f"trong khi OO' = {d:g} cm nên d = R + r không thỏa mãn. "
             "Em hãy tự so sánh thêm d với |R−r| rồi xét lại số điểm chung được không?"
         )
+    if relationship == "Tiếp xúc trong":
+        return (
+            "Kết luận tiếp xúc ngoài chưa phù hợp với dữ kiện. "
+            f"OO' = {d:g} cm, còn R + r = {R+r:g} cm. "
+            "Em hãy so sánh OO' với hiệu hai bán kính và đối chiếu điều kiện "
+            "tiếp xúc trong, tiếp xúc ngoài để tự sửa kết luận nhé."
+        )
     return (
         f"Kết luận tiếp xúc ngoài chưa đúng với dữ kiện đề: OO' = {d:g} cm, "
         f"còn R + r = {R+r:g} cm. Vị trí tương đối theo dữ kiện là: {relationship}."
@@ -267,6 +274,15 @@ def _t2_check_intersection_b17(problem: str, student_step: str) -> str | None:
     not a certificate that the student's complete written solution is correct.
     """
     n = normalize(student_step)
+    # A corrected pupil may explicitly reject an OLD mistake:
+    # "tiếp xúc ngoài..., không phải cắt nhau tại hai điểm".
+    # Never reinterpret this negated former claim as the latest conclusion.
+    if any(phrase in n for phrase in (
+        "khong phai cat nhau", "khong con cat nhau",
+        "khong the cat nhau", "khong cat nhau tai hai diem",
+        "khong phai hai diem chung", "khong co hai diem chung",
+    )):
+        return None
     claimed = (
         "cat nhau tai hai diem" in n
         or "hai duong tron cat nhau" in n
@@ -450,14 +466,59 @@ def _complete_intersecting_b17(problem: str, student_step: str, messages: list[d
             "Mình kết thúc hướng dẫn tại đây.", True)
 
 
+def _b17_full_review_requested(student_step: str) -> bool:
+    """Recognize a request to assess an existing full solution, not a new hint."""
+    text = normalize(student_step)
+    return (
+        ("kiem tra" in text or "doi chieu" in text or "nhan xet" in text)
+        and ("loi giai" in text or "bai giai" in text)
+        and any(term in text for term in (
+            "toan bo", "hoan chinh", "day du", "da viet", "da trinh bay"
+        ))
+    )
+
+
+def _b17_written_evidence(student_step: str, messages: list[dict]) -> str:
+    """Use literal learner work from this conversation, not a claim of completion.
+
+    Retain earlier written computations and inequalities so a final conclusion
+    or a request for review need not repeat them all in one message.
+    """
+    turns = [
+        m.get("text", "") for m in messages
+        if isinstance(m, dict) and m.get("role") == "student"
+        and isinstance(m.get("text"), str)
+    ]
+    if not turns or turns[-1].strip() != student_step.strip():
+        turns.append(student_step)
+    return "\n".join(turns[-16:])
+
+
 def _completion_b17(problem: str, student_step: str, messages: list[dict]) -> tuple[str, bool]:
     """Complete a B17 writing task only when the student's evidence can be checked."""
     current = normalize(student_step)
+    # A full-review request should examine the pupil's actual earlier writing.
+    # A claim that the answer is complete is never itself a proof.
+    if _b17_full_review_requested(student_step):
+        evidence = _b17_written_evidence(student_step, messages)
+        if any(term in normalize(evidence) for term in (
+            "cat nhau tai hai diem", "hai diem phan biet",
+            "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
+        )):
+            return _complete_intersecting_b17(problem, evidence, messages)
+        return (
+            "Mình đã xem các lượt em gửi nhưng chưa thấy đủ câu kết luận "
+            "có thể đối chiếu với dữ kiện. Em hãy tự bổ sung câu kết luận "
+            "rồi gửi để mình kiểm tra toàn bộ bài giải.",
+            False,
+        )
     if any(t in current for t in (
         "cat nhau tai hai diem", "hai diem phan biet",
         "hai duong tron cat nhau", "hai diem chung", "2 diem chung"
     )):
-        return _complete_intersecting_b17(problem, student_step, messages)
+        return _complete_intersecting_b17(
+            problem, _b17_written_evidence(student_step, messages), messages
+        )
     # Đánh giá nội dung toán học TRƯỚC kiểm tra hình thức lời giải.
     # Nếu kết luận sai, không được báo chung chung là "thiếu kết luận".
     checked = _t2_check_b17(problem, student_step + " Nhờ thầy cô kiểm tra.")
@@ -557,9 +618,9 @@ def _ai_reply_validation_reason(value: Any, stage: str = "exploring") -> str | N
         return "reply_too_short"
     if len(v) > 500:
         return "reply_too_long"
-    if v.count("?") > 2:
+    if v.count("?") > 1:
         return "too_many_questions"
-    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", v):
+    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", value):
         return "solution_format"
     if any(term in v.lower() for term in (
         "lời giải hoàn chỉnh", "đáp án đúng là", "đáp án cuối cùng", "do đó đáp số",
@@ -1021,6 +1082,108 @@ def _b14_t3_ai_oversteps(response: str, student_step: str) -> bool:
     )
 
 
+def v60_linked_parts(problem: str) -> dict:
+    """Recognize only explicit a/b B17 + B15 annulus tasks with given radii."""
+    from geometry_geogebra_v60 import construction_options
+    from geometry_diagram_v57 import match_diagram
+    match = re.search(r"(?:^|\s)a\)\s*(.*?)\s+b\)\s*(.+)$", problem, re.I | re.S)
+    if not match:
+        return {}
+    a, b = (normalize(match.group(i)) for i in (1,2))
+    if "vi tri tuong doi" not in a or "hai duong tron" not in a or "dien tich" not in b or "vanh khuyen" not in b or "dong tam" not in b:
+        return {}
+    if re.search(r"(?:^|\s)[c-z]\)", match.group(2), re.I):
+        return {}
+    options = construction_options(problem, match_diagram(problem, ["b15","b17"]))
+    specs = {v["kind"]: v for v in options.values()}
+    if not {"two_circles","annulus"}.issubset(specs):
+        return {}
+    return specs
+
+
+def v60_active_part(step: str, previous: str = "a") -> str:
+    """An explicit reference takes precedence; otherwise keep the active part."""
+    mentions = re.findall(r"\bcau\s+([ab])\b", normalize(step))
+    return mentions[-1] if mentions else (previous if previous in ("a","b") else "a")
+
+
+def v60_transition_step(step: str, target: str) -> str:
+    """Never forward a previous part's solution as evidence for a new part."""
+    return ("Em mới bắt đầu yêu cầu tính diện tích hình vành khuyên, "
+            "em cần gợi ý bước đầu tiên." if target == "b" else
+            "Em muốn tìm hướng xác định vị trí tương đối của hai đường tròn.")
+
+
+def v60_transition_hint(target: str) -> str:
+    return ("Sang câu b, em hãy thử viết hiệu diện tích hai hình tròn đồng tâm."
+            if target == "b" else
+            "Quay lại câu a, em hãy so sánh khoảng cách hai tâm với tổng và hiệu hai bán kính.")
+
+
+def v60_external_transition_review(step: str, spec: dict) -> str:
+    """Certify only an explicit, consistent external-tangency argument.
+    Do not treat a request to move on as proof of either part.
+    """
+    import math
+    n = normalize(step)
+    if "tiep xuc ngoai" not in n or any(t in n for t in (
+        "khong phai", "khong tiep xuc", "chua chac", "hay la", "doan", "sai"
+    )):
+        return "Câu a: chưa đủ căn cứ trong lượt này để xác nhận toàn bộ lập luận."
+    compact = re.sub(r"\s+", "", step.lower()).replace("′", "'").replace("’", "'").replace(",", ".")
+    num = r"(\d+(?:\.\d+)?)"
+    equal = lambda a,b: math.isclose(float(a),float(b),rel_tol=1e-10,abs_tol=1e-10)
+    R,r,d = (spec[k] for k in ("R","r","d"))
+    if not equal(d,R+r):
+        return "Câu a: kết luận tiếp xúc ngoài chưa phù hợp với dữ kiện. Em cần kiểm tra lại phép so sánh."
+    raw = step.replace(",", ".")
+    for m in re.finditer(r"\b([Rr])\s*=\s*"+num+r"\s*cm\b",raw):
+        if raw[:m.start()].rstrip().endswith(("+","-","−")):
+            continue  # R+r=... is a sum, not an assignment to r.
+        if not equal(m.group(2), R if m.group(1)=="R" else r):
+            return "Câu a: em cần kiểm tra lại bán kính đã ghi."
+    for v in re.findall(r"oo'="+num+r"cm",compact):
+        if not equal(v,d):
+            return "Câu a: em cần kiểm tra lại khoảng cách hai tâm đã ghi."
+    sums = re.findall(r"r\+r="+num+r"(?:\+"+num+r"="+num+r")?cm",compact)
+    if not sums or "oo'=r+r" not in compact:
+        return "Câu a: chưa đủ căn cứ trong lượt này để xác nhận toàn bộ lập luận."
+    for x,y,z in sums:
+        if y:
+            if not (all(equal(a,b) for a,b in zip(sorted((float(x),float(y))),sorted((R,r)))) and equal(z,R+r)):
+                return "Câu a: em cần kiểm tra lại phép tính tổng hai bán kính."
+        elif not equal(x,R+r):
+            return "Câu a: em cần kiểm tra lại phép tính tổng hai bán kính."
+    return "Câu a: lập luận của em đúng vì em đã đối chiếu OO' = R + r theo dữ kiện đề bài."
+
+
+def v60_annulus_review(step: str, spec: dict) -> str | None:
+    """Check a narrow, explicit numeric pi*R²-pi*r²=coefficient*pi chain.
+    No arbitrary expression evaluation and no certification of unseen steps.
+    """
+    import math
+    s = step.lower().replace("−","-").replace("²","^2").replace("·","*").replace("×","*")
+    s = re.sub(r"\s+","",s).replace(",",".")
+    num = r"(\d+(?:\.\d+)?)"
+    pattern = r"(?:^|[^a-z0-9])s=π\*?" + num + r"\^2-π\*?" + num + r"\^2=" + num + r"\*?π(cm\^2|cm)(?![\w^])"
+    m = re.search(pattern,s)
+    if not m:
+        # whitespace-stripped Vietnamese prose may immediately follow the unit;
+        # accept punctuation or end only, not a different unit/exponent.
+        m = re.search(r"s=π\*?" + num + r"\^2-π\*?" + num + r"\^2=" + num + r"\*?π(cm\^2|cm)(?=[.!?;]|$)",s)
+    if not m:
+        return None
+    R,r,k = map(float,m.group(1,2,3))
+    same = lambda a,b: math.isclose(a,b,rel_tol=1e-10,abs_tol=1e-10)
+    if not same(R,spec["R"]) or not same(r,spec["r"]):
+        return "Em hãy đối chiếu lại hai bán kính đã thay vào công thức với dữ kiện của đề."
+    if not same(k,R*R-r*r):
+        return "Công thức hiệu diện tích của em đúng, nhưng phép tính hệ số của π chưa đúng. Em hãy kiểm tra lại bình phương và phép trừ."
+    if m.group(4) != "cm^2":
+        return "Biểu thức và phép tính của em đúng. Em hãy sửa đơn vị diện tích cho phù hợp."
+    return "Câu b: công thức, phép thay số, kết quả và đơn vị diện tích em viết đều đúng. Em có thể giữ nguyên phần tính toán này; nếu cần trình bày tự luận, hãy bổ sung câu nêu hai bán kính theo đề."
+
+
 def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
               messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
               learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
@@ -1030,6 +1193,69 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     """
     if len(problem.strip()) < 15:
         return 'Em bổ sung dữ kiện và yêu cầu của đề được không?', 'Đề chưa đủ rõ', {'ai_used': False, 'learning':{}}
+    mixed = v60_linked_parts(problem)
+    if mixed:
+        previous = (learner_model or {}).get("v60_active_part", "a")
+        active = v60_active_part(student_step, previous)
+        spec = mixed["two_circles"] if active == "a" else mixed["annulus"]
+        if active == "a":
+            scoped = f"Cho hai đường tròn (O; {spec['R']:g} cm) và (O'; {spec['r']:g} cm), biết OO' = {spec['d']:g} cm. Xác định vị trí tương đối của hai đường tròn."
+            target = "b17"
+        else:
+            scoped = f"Cho hai đường tròn đồng tâm O có bán kính lần lượt là {spec['R']:g} cm và {spec['r']:g} cm. Tính diện tích hình vành khuyên tạo bởi hai đường tròn đó."
+            target = "b15"
+        # Do not transfer completion or stale evidence from a different part.
+        switched = active != previous
+        local_model = {} if switched else dict(learner_model or {})
+        local_messages = []
+        history_part = "a"
+        transition_turn = False
+        for item in messages:
+            if item.get("role") in ("student","user"):
+                next_part = v60_active_part(item.get("text",""), history_part)
+                transition_turn = next_part != history_part
+                history_part = next_part
+                if history_part == active:
+                    local_messages.append({**item, "text": v60_transition_step(item.get("text",""), active)} if transition_turn else item)
+            elif history_part == active:
+                # The bridge reply includes the previous part's review.
+                # Only its new-part hint belongs in this part's history.
+                local_messages.append({**item, "text": v60_transition_hint(active)} if transition_turn else item)
+                transition_turn = False
+        local_step = v60_transition_step(student_step, active) if switched else student_step
+        review = v60_annulus_review(local_step,spec) if active == "b" else None
+        reply, source, meta = ask_tutor(
+            scoped, local_step, target, local_messages, max(1, len([m for m in local_messages if m.get("role") in ("student","user")])),
+            use_ai and review is None and not switched, chosen_exercise=None,
+            learner_model=local_model, style=style, phase=phase)
+        if switched:
+            # A subpart transition is a deterministic, evidence-gated bridge,
+            # not an AI inference of completion. Keep the target at T1.
+            reply = v60_transition_hint(active)
+            if previous == "a" and active == "b":
+                reply = v60_external_transition_review(student_step,mixed["two_circles"]) + " " + reply
+            source = "Điều phối liên bài · kiểm chứng và gợi mở theo dữ kiện"
+            meta["ai_used"] = False
+            meta["fallback_reason"] = "v60_part_transition"
+            meta["diagnostic"] = "Chuyển câu; không mang kết luận của câu trước sang câu mới"
+            meta.setdefault("learning", {})["pedagogy_state"] = analyze_pedagogical_state(local_step, [], previous_state=None)
+        meta["linked_lessons"] = ["b15","b17"]
+        meta["v60_active_part"] = active
+        meta["v60_focus_changed"] = switched or not (learner_model or {}).get("v60_active_part")
+        meta["lesson_completed"] = False
+        meta["session_closed"] = False
+        learning = meta.setdefault("learning", {})
+        learning.update({"v60_active_part":active,"lesson_completed":False,"session_closed":False})
+        if review is not None:
+            reply, source = review, "Kiểm chứng phép tính câu b · dữ kiện đề bài"
+            meta["ai_used"] = False
+            meta["diagnostic"] = "Đối chiếu biểu thức diện tích vành khuyên đã nhập"
+            state = learning.setdefault("pedagogy_state",{})
+            verified = review.startswith("Câu b:")
+            state["stage"] = "concluded" if verified else "exploring"
+            state["stage_label"] = "T2 – Kiểm chứng kết luận" if verified else "T1 – Tìm hướng giải"
+            state["conclusion_verified"] = verified
+        return reply, source, meta
     link_route = detect_linked_lessons(
         problem, lesson_id if lesson_id in LESSONS else "auto")
     if lesson_id not in LESSONS:
@@ -1093,6 +1319,20 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
     
+    # A verified geometry transition can start with one concrete question
+    # instead of an abstract AI question. No completion is inferred.
+    from geometry_extended_v61 import verified_tangent_transition_hint
+    transition_hint=verified_tangent_transition_hint(problem,student_step)
+    if transition_hint:
+        plan["pedagogy_state"]=analyze_pedagogical_state(student_step,[],previous_state=None)
+        plan["pedagogy_state"]["stage"]="exploring"
+        plan["pedagogy_state"]["stage_label"]="T1 – Tìm hướng giải"
+        plan["pedagogy_state"]["conclusion_verified"]=False
+        meta["lesson"]="b16"
+        meta["diagnostic"]="Gợi mở một bước từ tính chất hai tiếp tuyến"
+        meta["fallback_reason"]="v611_verified_tangent_transition"
+        return transition_hint,"Gợi mở theo hình đã kiểm chứng · Bài 16",meta
+
     # B14: resolve an explicit arithmetic error before any generic hints
     # or Gemini response. Keep the tutor in exploratory mode after errors.
     if lesson_id == "b14":
@@ -1225,6 +1465,66 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             plan["session_closed"] = True
             pedagogy_state["conclusion_verified"] = True
             return checked_b13[0], "Xác nhận hoàn thành B13 · kiểm chứng toán học", meta
+
+    # V5.9.1: a B17 T3 learner may write their proof over several turns.
+    # First check actual learner evidence (not self-reported completion).
+    # On an explicit full-review request, answer that request instead of
+    # falling through to an unrelated adaptive-fallback question.
+    if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
+        review_requested = _b17_full_review_requested(student_step)
+        n_current = normalize(student_step)
+        final_conclusion = any(term in n_current for term in (
+            "cat nhau tai hai diem", "hai diem phan biet",
+            "hai duong tron cat nhau"
+        ))
+        previous_work = any(
+            isinstance(m, dict) and m.get("role") == "student"
+            and isinstance(m.get("text"), str)
+            and ("ta co" in normalize(m["text"])
+                 or "r + r" in m["text"].lower()
+                 or "r - r" in m["text"].lower())
+            for m in messages
+        )
+        writing_request = (
+            ("chua biet" in n_current or "huong dan" in n_current)
+            and ("trinh bay" in n_current or "viet loi giai" in n_current)
+        )
+        # Explicit stop/conditional-finish must retain the original semantics.
+        # A standalone T2 conclusion must retain T2 verification, even when
+        # a stale learner state is "writing". Only an established writing
+        # practice thread should trigger automatic T3 final assessment.
+        prior_writing_practice = any(
+            isinstance(m, dict) and m.get("role") == "student"
+            and isinstance(m.get("text"), str)
+            and ("huong dan" in normalize(m["text"])
+                 or "em chua biet" in normalize(m["text"]))
+            and ("trinh bay" in normalize(m["text"])
+                 or "viet loi giai" in normalize(m["text"]))
+            for m in messages
+        )
+        if (not finish_requested(student_step) and (
+            review_requested or (
+                final_conclusion and previous_work
+                and prior_writing_practice and not writing_request
+            )
+        )):
+            checked_reply, checked_complete = _completion_b17(
+                problem, student_step, messages
+            )
+            meta["lesson_completed"] = checked_complete
+            meta["session_closed"] = checked_complete
+            meta["fallback_reason"] = "v591_b17_multiturn_review"
+            meta["diagnostic"] = (
+                "B17: kiểm chứng toàn bộ lời giải từ các lượt học sinh"
+            )
+            plan["lesson_completed"] = checked_complete
+            plan["session_closed"] = checked_complete
+            if checked_complete:
+                pedagogy_state["conclusion_verified"] = True
+                meta["support_level"] = "Hoàn thành B17 · đối chiếu nhiều lượt"
+            else:
+                meta["support_level"] = "B17 · kiểm tra phần chứng cứ còn thiếu"
+            return checked_reply, "Kiểm tra lời giải T3 · B17", meta
 
     # Explicit lesson-end intent is separate from the T1–T3 tutoring stages.
     # Never turn a student's claim of success into an unverified grade.
@@ -1438,13 +1738,19 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["support_level"] = "V5.5 · kiểm chứng lập luận"
         return task_mismatch, "Kiểm chứng lập luận · dùng chung Chương V", meta
 
-    # T2: kiểm chứng bằng dữ kiện trong đề trước khi dùng câu hỏi gợi mở.
-    # Chỉ áp dụng cho trường hợp B17 có đủ R, r, d rõ ràng.
+    # T2: verify the CURRENT pupil conclusion; corrected external tangency
+    # takes priority over a negated, historical "cắt nhau" claim.
+    # Never infer the current stance from prior student turns.
     if lesson_id == "b17":
-        # Verification intent is explicit inside each checker. Run it even if
-        # an earlier state classifier mislabels this turn as T1 or T3.
-        checked = (_t2_check_b17(problem, student_step)
-                   or _t2_check_intersection_b17(problem, student_step))
+        corrected_tangency = (
+            "tiep xuc ngoai" in normalize(student_step)
+            and any(term in normalize(student_step) for term in (
+                "sua", "nhan ra sai", "khong phai cat nhau", "ket luan"
+            ))
+        )
+        checked = _t2_check_b17(problem, student_step)
+        if checked is None and not corrected_tangency:
+            checked = _t2_check_intersection_b17(problem, student_step)
         if checked is not None:
             meta["diagnostic"] = "Kiểm chứng T2 theo dữ kiện đề bài"
             meta["support_level"] = "Kiểm chứng toán học T2"
@@ -1454,6 +1760,21 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             pedagogy_state["conclusion_verified"] = checked.startswith(
                 ("Kết luận của em chính xác.", "Lập luận về vị trí tương đối"))
             return checked, "Kiểm chứng theo dữ kiện đề bài", meta
+
+    # V6.2: verified named geometry shares the same givens as the figure.
+    # Existing arithmetic, misconception and completion gates run first.
+    from tutor_quality_v62 import verified_geometry_hint
+    v62=verified_geometry_hint(problem,student_step,messages,pedagogy_state,learner_model)
+    if v62 is not None:
+        meta["lesson"]=v62["lesson"]
+        meta["diagnostic"]=v62["diagnostic"]
+        meta["support_level"]="V6.2 · gợi mở theo dữ kiện hình"
+        meta["fallback_reason"]="v62_verified_geometry"
+        plan["pedagogy_state"].update(v62["state"])
+        plan["v62_result_verified"]=v62["result_verified"]
+        if v62.get("part"):
+            plan["v62_active_part"]=v62["part"]
+        return v62["reply"],"Kiểm chứng và gợi mở theo dữ kiện · V6.2",meta
 
     # If Gemini is unavailable or produces a rejected response, the B14
     # fallback must remain about the student's CURRENT mathematical step.

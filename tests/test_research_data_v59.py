@@ -93,9 +93,9 @@ class AnonymizedEventTests(unittest.TestCase):
             parse_events_csv(data.replace(b"study_code", b"student_name"))
         with self.assertRaises(ValueError):
             parse_events_csv(data + b"\n" + b"z" * 1_100_000)
-        invalid_extra = data.decode("utf-8-sig").replace(
-            "closed\n", "closed,raw_chat\n"
-        )
+        # Inject an extra sensitive column independently of schema version.
+        header, body = data.decode("utf-8-sig").split("\n", 1)
+        invalid_extra = header + ",raw_chat\n" + body
         with self.assertRaises(ValueError):
             parse_events_csv(invalid_extra.encode())
         with self.assertRaises(ValueError):

@@ -22,7 +22,7 @@ def student_research_opt_in(code: str) -> bool:
     with st.expander("📊 Nhật ký nghiên cứu ẩn danh (không bắt buộc)", expanded=False):
         st.caption(
             "Nếu bật: chỉ ghi mã HS dạng HS01, mã phiên ngẫu nhiên, Bài 13–17, "
-            "trạng thái T1–T3, số lượt, mức hỗ trợ và trạng thái hoàn thành. "
+            "trạng thái T1–T3, số lượt, mức hỗ trợ, trạng thái hoàn thành và mã bản triển khai. "
             "KHÔNG ghi đề bài, lời hội thoại, tên thật, ảnh hay ghi âm. "
             "Không tự tải dữ liệu lên GitHub hoặc lưu vào SQLite."
         )
@@ -46,6 +46,9 @@ def student_research_download(session: dict) -> None:
     if not session.get("research_enabled"):
         st.caption("Nhật ký nghiên cứu ẩn danh chưa được bật cho lượt học này.")
         return
+    if session.get("research_error"):
+        st.warning("Nhật ký bị gián đoạn hoặc không hợp lệ; không xuất làm minh chứng. Hãy bắt đầu phiên thử mới.")
+        return
     rows = session.get("research_events", [])
     if not rows:
         st.info("Nhật ký nghiên cứu chưa có lượt phản hồi để xuất.")
@@ -59,7 +62,7 @@ def student_research_download(session: dict) -> None:
         "⬇️ Tải nhật ký chỉ số ẩn danh (CSV)",
         data=events_csv(rows),
         file_name=(
-            f"khkt_v59_{session['student_code']}_"
+            f"khkt_v70_{session['student_code']}_"
             f"{session['research_session_key']}.csv"
         ),
         mime="text/csv",
@@ -68,6 +71,14 @@ def student_research_download(session: dict) -> None:
 
 
 def teacher_research_panel() -> None:
+    mode = st.radio("Khu vực minh chứng", ["V7.1 – Đợt thực nghiệm", "V7.0 – Kiểm tra tệp cũ"],
+                    key="v71_teacher_panel_mode")
+    if mode == "V7.1 – Đợt thực nghiệm":
+        from research_protocol_ui_v71 import cohort_panel
+        from release_info import deployed_revision
+        cohort_panel(deployed_revision())
+        return
+    st.warning("Khu vực V7.0 dùng đối chiếu tệp cũ; không trộn dữ liệu giả lập với dữ liệu thực.")
     st.subheader("📊 Nghiên cứu KHKT – minh chứng T1–T3 (ẩn danh)")
     st.info(
         "Chỉ nhập các tệp CSV chỉ số ẩn danh. Không nhập tên, lớp, "
@@ -90,7 +101,7 @@ def teacher_research_panel() -> None:
             a, b, c, d = st.columns(4)
             a.metric("Mã học sinh", summary["codes"])
             b.metric("Lượt học", summary["sessions"])
-            c.metric("Tin nhắn đã kiểm thử", summary["turns"])
+            c.metric("Lượt phản hồi được ghi", summary["turns"])
             d.metric("Lượt can thiệp bảo vệ", summary["guard_turns"])
             st.caption(
                 f"Phiên có xác nhận hoàn thành: {summary['sessions_completed']}; "
@@ -98,6 +109,13 @@ def teacher_research_panel() -> None:
                 f"T2: {summary['stage_counts']['concluded']}, "
                 f"T3: {summary['stage_counts']['writing']}."
             )
+            st.caption("Phiên bản ghi nhận: " + " · ".join(
+                f"{rev}: {n} lượt" for rev,n in summary["revision_counts"].items()
+            ))
+            if "unknown" in summary["revision_counts"] or len(summary["revision_counts"]) > 1:
+                st.warning("Có dữ liệu thiếu mã phiên bản hoặc từ nhiều phiên bản. Không gộp để đánh giá một phiên bản cố định; hãy lọc tệp theo đợt nghiên cứu.")
+            if summary["mixed_revision_sessions"]:
+                st.warning("Có phiên học trải qua nhiều mã triển khai; cần loại khỏi phân tích theo phiên bản cố định hoặc ghi nhận riêng.")
             st.warning(
                 "Số lượt và số lần can thiệp chỉ mô tả quá trình sử dụng, "
                 "không phải độ chính xác toán học hay kết quả học tập."
@@ -215,8 +233,10 @@ def teacher_research_panel() -> None:
     )
     # Teacher-facing totals computed from means of matched pairs only.
     # Scores are descriptive, not causal estimates of intervention efficacy.
-    before = sum(paired["metrics"][key]["Trước"] for key in RUBRIC_KEYS)
-    after = sum(paired["metrics"][key]["Sau"] for key in RUBRIC_KEYS)
+    before = paired["total_before"]
+    after = paired["total_after"]
+    if paired["same_form_pairs"]:
+        st.warning(f"{paired['same_form_pairs']} cặp dùng cùng mẫu đề trước–sau; lưu ý hiệu ứng luyện tập khi diễn giải.")
     tot_pre, tot_post, tot_delta = st.columns(3)
     tot_pre.metric("Tổng điểm TB Trước /15", f"{before:.2f}")
     tot_post.metric("Tổng điểm TB Sau /15", f"{after:.2f}")
@@ -232,3 +252,4 @@ def teacher_research_panel() -> None:
         "Chênh lệch quan sát được không chứng minh chatbot gây ra tiến bộ; "
         "cần đề trước/sau tương đương, đối chiếu bài làm và thiết kế nghiên cứu phù hợp."
     )
+
