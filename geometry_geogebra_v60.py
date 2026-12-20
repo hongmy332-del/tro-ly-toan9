@@ -151,6 +151,10 @@ def _parametric_points(spec):
 
 def construction_options(problem, existing=None):
     """Conservative matching for validated numeric and symbolic families."""
+    from geometry_practice_v758 import practice_options
+    practice = practice_options(problem)
+    if practice:
+        return practice
     from geometry_extended_v61 import parse_extended_geometry
     from geometry_plan_v61 import GeometryPlanError
     from geometry_constraints_v63 import verified_constraint_geometry
