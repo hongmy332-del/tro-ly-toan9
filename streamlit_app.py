@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
 
-from ui_v73 import apply_visual_theme, sidebar_navigation, render_home, render_library
+from ui_v73 import apply_visual_theme, sidebar_navigation, render_home, render_library, navigate
+from ui_v74 import apply_inner_theme, page_header, panel_title, stage_strip, tutor_jump_links
 
 from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
@@ -160,6 +161,7 @@ st.markdown("""
 
 
 apply_visual_theme()
+apply_inner_theme()
 
 def append_math_symbol(key: str, symbol: str):
     """Callback chạy trước khi widget tạo nên có thể sửa nội dung ô nháp an toàn."""
@@ -525,14 +527,21 @@ def stage_complete(s, task):
 
 
 def personal_log():
-    st.title("🗂️ Nhật ký lượt học")
+    page_header("Nhật ký cá nhân", "Xem tiến trình và tải nhật ký của lượt học hiện tại.", "journal")
     active = st.session_state.get("circle_chat")
     if isinstance(active, dict):
         st.caption("Hồ sơ lượt học gia sư Đường tròn hiện tại; không phải chấm điểm tự động.")
-        st.write("**Mã học sinh:**", active.get("student_code", "Chưa rõ"))
-        st.write("**Đề đang học:**", active.get("problem", "Chưa có"))
-        st.metric("Lượt trao đổi", active.get("turns", 0))
-        st.write("**Đã kết thúc:**", "Có" if active.get("session_closed") else "Chưa")
+        with st.container(key="v74_journal_card"):
+            st.write("**Mã học sinh:**", active.get("student_code", "Chưa rõ"))
+            a, b, c = st.columns(3)
+            a.metric("Lượt trao đổi", active.get("turns", 0))
+            b.metric("Hướng dẫn", "Đã dừng" if active.get("session_closed") else "Đang học")
+            c.metric("Hoàn thành bài", "Có" if active.get("lesson_completed") else "Chưa")
+            panel_title("Đề đang học")
+            st.write(active.get("problem", "Chưa có"))
+            st.button("Quay lại gia sư", key="v74_journal_resume", type="primary", icon=":material/arrow_forward:",
+                      on_click=navigate, args=("Gia sư Đường tròn",))
+        panel_title("Tải nhật ký và minh chứng", tone="teal")
         report = {
             "student_code": active.get("student_code"),
             "problem": active.get("problem"),
@@ -553,7 +562,10 @@ def personal_log():
             student_research_download(active)
         return
     if not st.session_state.session:
-        st.info("Hãy chọn Gia sư Đường tròn để bắt đầu. Nhật ký tại đây thuộc phiên trình duyệt hiện tại.")
+        with st.container(key="v74_journal_card"):
+            st.info("Hãy chọn Gia sư Đường tròn để bắt đầu. Nhật ký tại đây thuộc phiên trình duyệt hiện tại.")
+            st.button("Bắt đầu lượt học", key="v74_journal_start", type="primary", icon=":material/arrow_forward:",
+                      on_click=navigate, args=("Gia sư Đường tròn",))
         return
     s = st.session_state.session
     st.write(f"**Học sinh:** {s['student_code']}   |   **Chủ đề:** {TASKS[s['task_id']]['title']}")
@@ -569,13 +581,14 @@ def personal_log():
 
 
 def access_teacher():
-    st.title("👩‍🏫 Góc giáo viên")
+    page_header("Góc giáo viên", "Quản lý học liệu, đánh giá độc lập và minh chứng KHKT.", "teacher")
     expected = secret_value("ADMIN_PASSWORD")
     if not expected or expected == "THAY_BANG_MAT_KHAU_MANH_CUA_GIAO_VIEN":
         st.error("Chưa cài mật khẩu giáo viên. Hãy cấu hình ADMIN_PASSWORD trong Secrets của ứng dụng để mở khu vực quản trị.")
         return False
     if not st.session_state.teacher_authorized:
         with st.form("teacher_signin"):
+            panel_title("Đăng nhập khu vực giáo viên")
             password = st.text_input("Mật khẩu giáo viên", type="password")
             ok = st.form_submit_button("Đăng nhập", type="primary")
         if ok:
@@ -695,6 +708,7 @@ def teacher_dashboard():
             else:
                 st.warning(message)
 
+    panel_title("Quản lý và đánh giá")
     tabs = st.tabs(["Dữ liệu luyện tập cũ", "Nhập kết quả thật", "Biểu đồ trước–sau", "Đáp án bài mẫu cũ", "📚 Kho học liệu Đường tròn", "📈 KHKT: minh chứng ẩn danh"])
     with tabs[0]: show_admin_sessions()
     with tabs[1]: show_assessment_form()
@@ -739,17 +753,13 @@ def teacher_dashboard():
 
 
 def circle_topic_tutor():
-  
+    """Gia sư hội thoại theo tiến trình, giữ mạch điều khiển ở nền."""
     if st.session_state.get("v53_debug"):
         st.warning(
             "V5.3 DEBUG | " + st.session_state["v53_debug"]
         )
 
-    """Gia sư hội thoại theo tiến trình; cho nhập đề bất kỳ trong toàn chương, giữ mạch S0–S3 ở nền."""
-    st.markdown('''<div class="v5-topbar">
-        <div class="v5-brand">📘 TRỢ LÝ GỢI MỞ TOÁN 9</div>
-        <div class="v5-subbrand">Gia sư Chương V · V7.3 · Gợi mở và minh chứng ẩn danh</div>
-        </div>''', unsafe_allow_html=True)
+    page_header("Gia sư Đường tròn", "Chương V · Tự tìm hướng giải, kiểm chứng và trình bày.", "tutor", navy=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
@@ -802,7 +812,7 @@ def circle_topic_tutor():
                     st.rerun()
         elif st.session_state.get("v592_clear_autosave_id"):
             st.info("Đang xóa bản tự lưu. Có thể tạo bài mới; nếu vẫn hiện bản cũ, tải lại trang để kiểm tra.")
-        with st.expander("📂 Tiếp tục lượt học đã lưu (JSON)", expanded=True):
+        with st.expander("📂 Tiếp tục lượt học đã lưu (JSON)", expanded=False):
             st.caption("Chọn tệp phiên học đã tải về trước đó. Tệp ở trên máy của em, không lưu lên GitHub. Không tải tệp có dữ liệu cá nhân lên ứng dụng thử nghiệm.")
             restore_file = st.file_uploader(
                 "Chọn tệp phiên học để khôi phục", type=["json"],
@@ -822,7 +832,7 @@ def circle_topic_tutor():
                     st.success("Đã khôi phục lượt học. Gemini và đồng bộ nghiên cứu mặc định tắt; chỉ bật lại khi có đồng ý mới.")
                     st.rerun()
         st.subheader("Chọn đề toán để bắt đầu")
-        st.caption("Học liệu mở Chương V (bản V5.9): nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
+        st.caption("Học liệu mở Chương V: nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
         with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
             mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
@@ -1022,529 +1032,539 @@ def circle_topic_tutor():
         "concluded": "T2 – Kiểm chứng kết luận",
         "writing": "T3 – Hỗ trợ trình bày",
     }.get(pedagogy_stage, "Gia sư gợi mở")
-    st.caption(f"🧭 Gia sư đang hỗ trợ: **{stage_label}**. Đây là trạng thái hỗ trợ, không phải điểm đánh giá.")
+    stage_strip(pedagogy_stage, independent=ss["phase"] in ("S3", "Done"), closed=bool(ss.get("session_closed")))
+    if ss["phase"] in ("S3", "Done"):
+        st.caption("Bài vận dụng độc lập · Gia sư không gợi ý trong giai đoạn này.")
+    elif ss.get("session_closed"):
+        st.caption("Lượt hướng dẫn đã kết thúc. Đây không phải điểm đánh giá.")
+    else:
+        st.caption(f"🧭 Gia sư đang hỗ trợ: **{stage_label}**. Đây là trạng thái hỗ trợ, không phải điểm đánh giá.")
+    tutor_jump_links()
 
     # Trên màn hình nhỏ, đề bài + hình cần xuất hiện trước hội thoại.
     support_col, chat_col = st.columns([1.25, 1.85], gap="medium")
     incoming_from_chat = None
     quick_message = None
     with chat_col:
-        st.markdown('<div class="v5-pane-label">💬 Hội thoại với gia sư</div>', unsafe_allow_html=True)
-        if ss["phase"] in ("S0", "S1", "S2"):
-            with st.container(height=555, border=True):
-                for m in ss["messages"]:
-                    with st.chat_message("assistant" if m["role"] == "assistant" else "user",
-                                         avatar="🤖" if m["role"] == "assistant" else "🧑‍🎓"):
-                        st.write(m["text"])
-                        if m.get("source") and m["role"] == "assistant":
-                            st.caption("Khởi động gia sư" if m["source"].startswith("Khởi động S0") else m["source"])
-            if ss.get("pending_image"):
-                st.info("Ảnh đã được đọc sơ bộ. Hãy kiểm tra nội dung ở **Góc hỗ trợ** trước khi tiếp tục.")
-            incoming_from_chat = st.chat_input(
-                "Hỏi gia sư hoặc đính kèm ảnh đề / ảnh bài làm…",
-                key=f"v5_chat_input_{ss['id']}",
-                accept_file=True, file_type=["jpg", "jpeg", "png", "webp"],
-                max_chars=1400, disabled=bool(ss.get("pending_image")) or bool(ss.get("session_closed")),
-            )
-            st.caption("Hướng dẫn đã kết thúc; chọn Đổi đề để bắt đầu lượt học mới." if ss.get("session_closed")
-                       else "Enter để gửi · Gia sư nhớ bước em đã làm · Ảnh đề hoặc bài giải phải được xác nhận · Không nhập thông tin cá nhân")
-        elif ss["phase"] == "S3":
-            st.info("**Bài vận dụng độc lập:** Gia sư tạm dừng để em tự làm.")
-            with st.container(border=True):
-                st.markdown("**Bài toán vận dụng**")
-                st.write(ss["s3_problem"])
-            answer = st.text_area("Trình bày cách giải của em", value=ss.get("s3_answer", ""),
-                                  key=f"tutor_s3_{ss['id']}", height=260)
-            if st.button("✅ Nộp bài vận dụng", type="primary", key=f"submit_s3_{ss['id']}"):
-                if len(answer.strip()) < 15:
-                    st.warning("Em cần viết thêm những bước lập luận trước khi nộp.")
-                else:
-                    ss["s3_answer"] = answer
-                    ss["phase"] = "Done"
-                    st.rerun()
-        else:
-            st.success("Em đã nộp bài tự làm. Giáo viên sẽ kiểm tra; ứng dụng không tự chấm điểm.")
+        with st.container(key="v74_chat_panel"):
+            panel_title("Hội thoại với gia sư", anchor="v74-chat", tone="teal")
+            if ss["phase"] in ("S0", "S1", "S2"):
+                with st.container(height=555, border=True, key="v74_chat_history"):
+                    for m in ss["messages"]:
+                        with st.chat_message("assistant" if m["role"] == "assistant" else "user",
+                                             avatar="🤖" if m["role"] == "assistant" else "🧑‍🎓"):
+                            st.write(m["text"])
+                            if m.get("source") and m["role"] == "assistant":
+                                st.caption("Khởi động gia sư" if m["source"].startswith("Khởi động S0") else m["source"])
+                if ss.get("pending_image"):
+                    st.info("Ảnh đã được đọc sơ bộ. Hãy kiểm tra nội dung ở **Góc hỗ trợ** trước khi tiếp tục.")
+                incoming_from_chat = st.chat_input(
+                    "Hỏi gia sư hoặc đính kèm ảnh đề / ảnh bài làm…",
+                    key=f"v5_chat_input_{ss['id']}",
+                    accept_file=True, file_type=["jpg", "jpeg", "png", "webp"],
+                    max_chars=1400, disabled=bool(ss.get("pending_image")) or bool(ss.get("session_closed")),
+                )
+                st.caption("Hướng dẫn đã kết thúc; chọn Đổi đề để bắt đầu lượt học mới." if ss.get("session_closed")
+                           else "Enter để gửi · Gia sư nhớ bước em đã làm · Ảnh đề hoặc bài giải phải được xác nhận · Không nhập thông tin cá nhân")
+            elif ss["phase"] == "S3":
+                st.info("**Bài vận dụng độc lập:** Gia sư tạm dừng để em tự làm.")
+                with st.container(border=True):
+                    st.markdown("**Bài toán vận dụng**")
+                    st.write(ss["s3_problem"])
+                answer = st.text_area("Trình bày cách giải của em", value=ss.get("s3_answer", ""),
+                                      key=f"tutor_s3_{ss['id']}", height=260)
+                if st.button("✅ Nộp bài vận dụng", type="primary", key=f"submit_s3_{ss['id']}"):
+                    if len(answer.strip()) < 15:
+                        st.warning("Em cần viết thêm những bước lập luận trước khi nộp.")
+                    else:
+                        ss["s3_answer"] = answer
+                        ss["phase"] = "Done"
+                        st.rerun()
+            else:
+                st.success("Em đã nộp bài tự làm. Giáo viên sẽ kiểm tra; ứng dụng không tự chấm điểm.")
 
     with support_col:
-        # V5.7: hiển thị đề NGAY TRÊN hình, không giấu trong expander.
-        st.markdown("### 📄 Đề bài đang học")
-        with st.container(border=True):
-            st.write(ss["problem"])
-        st.markdown("### 📐 Hình vẽ hỗ trợ")
-        diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
-        # V6 research: opt-in external renderer; legacy drawing remains available.
-        from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
-        from geometry_extended_v61 import geometry_for_part
-        ggb_options = construction_options(ss.get("problem", ""), diagram)
-        with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
-            ggb_enabled = st.checkbox(
-                "Bật GeoGebra (tải từ geogebra.org)",
-                value=bool(st.session_state.get("v61_ggb_opt_in", False)),
-                key=f"v60_ggb_{ss['id']}")
-            # Remember only the user's explicit choice during this browser session.
-            st.session_state["v61_ggb_opt_in"] = bool(ggb_enabled)
-            if ggb_enabled:
-                manual = "Em tự dựng hình (GeoGebra)"
-                from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
-                problem_text = ss.get("problem", "")
-                digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
-                plan_key = f"ggb083_plan_{ss['id']}_{digest}_v64"
-                auto_name = "Hình theo giả thiết"
-                if not ggb_options:
-                    try:
-                        local_spec = verified_local_geometry(problem_text)
-                        ggb_options[auto_name] = local_spec
-                    except GeometryPlanError:
-                        pass
-                # The local complete grammar requires no AI request or checkbox.
-                # Unrecognized problems retain an explicit AI request and review.
-                if not ggb_options and ss.get("use_ai") and ai_is_enabled():
-                    proposed = st.session_state.get(plan_key)
-                    if not proposed:
-                        if st.button("🤖 Thử dựng hình bằng AI", key=f"{plan_key}_run"):
-                            st.session_state.pop(f"{plan_key}_agree", None)
+        with st.container(key="v74_support_panel"):
+            # V5.7: hiển thị đề NGAY TRÊN hình, không giấu trong expander.
+            panel_title("📄 Đề bài đang học", anchor="v74-problem")
+            with st.container(key="v74_problem_panel"):
+                st.write(ss["problem"])
+            panel_title("Hình vẽ hỗ trợ", tone="purple")
+            with st.container(key="v74_geometry_panel"):
+                diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
+                # V6 research: opt-in external renderer; legacy drawing remains available.
+                from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
+                from geometry_extended_v61 import geometry_for_part
+                ggb_options = construction_options(ss.get("problem", ""), diagram)
+                with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
+                    ggb_enabled = st.checkbox(
+                        "Bật GeoGebra (tải từ geogebra.org)",
+                        value=bool(st.session_state.get("v61_ggb_opt_in", False)),
+                        key=f"v60_ggb_{ss['id']}")
+                    # Remember only the user's explicit choice during this browser session.
+                    st.session_state["v61_ggb_opt_in"] = bool(ggb_enabled)
+                    if ggb_enabled:
+                        manual = "Em tự dựng hình (GeoGebra)"
+                        from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
+                        problem_text = ss.get("problem", "")
+                        digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
+                        plan_key = f"ggb083_plan_{ss['id']}_{digest}_v64"
+                        auto_name = "Hình theo giả thiết"
+                        if not ggb_options:
                             try:
-                                with st.spinner("Đang phân tích hình học…"):
-                                    st.session_state[plan_key] = analyze_problem(
-                                        problem_text, secret_value("GEMINI_API_KEY"),
-                                        secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
-                            except GeometryPlanError as exc:
-                                reasons = {
-                                    "unsupported": "Đề có quan hệ hình học chưa được hỗ trợ.",
-                                    "missing_measure": "Chưa nhận đủ số đo đã cho.",
-                                    "inconsistent_measure": "Dữ kiện dựng hình chưa tương thích.",
-                                    "invalid_plan": "Kế hoạch AI chưa qua kiểm tra.",
-                                    "invalid_json": "Gemini chưa trả dữ liệu đúng định dạng.",
-                                    "gemini_request": "Chưa nhận được phản hồi Gemini."
-                                }
-                                st.warning(reasons.get(exc.code, reasons["invalid_plan"]))
-                            except Exception:
-                                st.warning("Chưa xử lý được yêu cầu dựng hình.")
-                    proposed = st.session_state.get(plan_key)
-                    if proposed:
-                        if proposed.get("review_required", True):
-                            st.caption("AI đã đề xuất hình; cần đối chiếu trước khi sử dụng.")
-                            for item in proposed["evidence"]:
-                                st.write(item["relation"])
-                            verified = st.checkbox(
-                                "Giả thiết và số đo đúng, đầy đủ theo đề.",
-                                key=f"{plan_key}_agree")
-                            if verified:
-                                ggb_options[auto_name] = proposed
+                                local_spec = verified_local_geometry(problem_text)
+                                ggb_options[auto_name] = local_spec
+                            except GeometryPlanError:
+                                pass
+                        # The local complete grammar requires no AI request or checkbox.
+                        # Unrecognized problems retain an explicit AI request and review.
+                        if not ggb_options and ss.get("use_ai") and ai_is_enabled():
+                            proposed = st.session_state.get(plan_key)
+                            if not proposed:
+                                if st.button("🤖 Thử dựng hình bằng AI", key=f"{plan_key}_run"):
+                                    st.session_state.pop(f"{plan_key}_agree", None)
+                                    try:
+                                        with st.spinner("Đang phân tích hình học…"):
+                                            st.session_state[plan_key] = analyze_problem(
+                                                problem_text, secret_value("GEMINI_API_KEY"),
+                                                secret_value("GEMINI_MODEL") or "gemini-3.5-flash-lite")
+                                    except GeometryPlanError as exc:
+                                        reasons = {
+                                            "unsupported": "Đề có quan hệ hình học chưa được hỗ trợ.",
+                                            "missing_measure": "Chưa nhận đủ số đo đã cho.",
+                                            "inconsistent_measure": "Dữ kiện dựng hình chưa tương thích.",
+                                            "invalid_plan": "Kế hoạch AI chưa qua kiểm tra.",
+                                            "invalid_json": "Gemini chưa trả dữ liệu đúng định dạng.",
+                                            "gemini_request": "Chưa nhận được phản hồi Gemini."
+                                        }
+                                        st.warning(reasons.get(exc.code, reasons["invalid_plan"]))
+                                    except Exception:
+                                        st.warning("Chưa xử lý được yêu cầu dựng hình.")
+                            proposed = st.session_state.get(plan_key)
+                            if proposed:
+                                if proposed.get("review_required", True):
+                                    st.caption("AI đã đề xuất hình; cần đối chiếu trước khi sử dụng.")
+                                    for item in proposed["evidence"]:
+                                        st.write(item["relation"])
+                                    verified = st.checkbox(
+                                        "Giả thiết và số đo đúng, đầy đủ theo đề.",
+                                        key=f"{plan_key}_agree")
+                                    if verified:
+                                        ggb_options[auto_name] = proposed
+                                else:
+                                    ggb_options[auto_name] = proposed
+                        if not ggb_options:
+                            st.info("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.")
+                        choice_key = f"v60_ggb_choice_{ss['id']}"
+                        focus = ss.pop("v60_pending_geometry_part", None)
+                        if focus in ("a","b"):
+                            kind = "two_circles" if focus == "a" else "annulus"
+                            target = next((name for name, spec in ggb_options.items() if spec["kind"] == kind), None)
+                            if target and st.session_state.get(choice_key) != manual:
+                                st.session_state[choice_key] = target
+                        if len(ggb_options) == 1:
+                            only_name = next(iter(ggb_options))
+                            # Keep manual drawing available without requiring a selection.
+                            manual_requested = st.checkbox("Tự dựng hình", key=f"{plan_key}_manual")
+                            ggb_choice = manual if manual_requested else only_name
+                        elif ggb_options:
+                            if st.session_state.get(choice_key) not in [*ggb_options, manual]:
+                                st.session_state.pop(choice_key, None)
+                            ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=choice_key)
                         else:
-                            ggb_options[auto_name] = proposed
-                if not ggb_options:
-                    st.info("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.")
-                choice_key = f"v60_ggb_choice_{ss['id']}"
-                focus = ss.pop("v60_pending_geometry_part", None)
-                if focus in ("a","b"):
-                    kind = "two_circles" if focus == "a" else "annulus"
-                    target = next((name for name, spec in ggb_options.items() if spec["kind"] == kind), None)
-                    if target and st.session_state.get(choice_key) != manual:
-                        st.session_state[choice_key] = target
-                if len(ggb_options) == 1:
-                    only_name = next(iter(ggb_options))
-                    # Keep manual drawing available without requiring a selection.
-                    manual_requested = st.checkbox("Tự dựng hình", key=f"{plan_key}_manual")
-                    ggb_choice = manual if manual_requested else only_name
-                elif ggb_options:
-                    if st.session_state.get(choice_key) not in [*ggb_options, manual]:
-                        st.session_state.pop(choice_key, None)
-                    ggb_choice = st.radio("Chọn hình theo yêu cầu", [*ggb_options, manual], key=choice_key)
-                else:
-                    ggb_choice = manual
-                if ggb_choice == manual:
-                    st.caption("Hình tự dựng chưa được kiểm chứng.")
-                    components.html(render_manual_geogebra(), height=440, scrolling=True)
-                else:
-                    spec = ggb_options[ggb_choice]
-                    view_state=ss.get("v61_geometry_view",{})
-                    active_view=view_state.get("part") if view_state.get("digest")==digest else None
-                    spec=geometry_for_part(problem_text,spec,active_view)
-                    components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
-                    if spec["kind"] == "structured":
-                        if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
-                            st.caption("Nguồn: " + spec.get("analysis_source", "Quy tắc hình học"))
-                            for item in spec.get("evidence", []):
-                                st.write(item["relation"])
-                                st.caption("Căn cứ: " + item["evidence"])
+                            ggb_choice = manual
+                        if ggb_choice == manual:
+                            st.caption("Hình tự dựng chưa được kiểm chứng.")
+                            components.html(render_manual_geogebra(), height=440, scrolling=True)
+                        else:
+                            spec = ggb_options[ggb_choice]
+                            view_state=ss.get("v61_geometry_view",{})
+                            active_view=view_state.get("part") if view_state.get("digest")==digest else None
+                            spec=geometry_for_part(problem_text,spec,active_view)
+                            components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
+                            if spec["kind"] == "structured":
+                                if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
+                                    st.caption("Nguồn: " + spec.get("analysis_source", "Quy tắc hình học"))
+                                    for item in spec.get("evidence", []):
+                                        st.write(item["relation"])
+                                        st.caption("Căn cứ: " + item["evidence"])
         
-        if diagram:
-            if not ggb_enabled:
-                st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
-                           "KHÔNG dùng hình thay cho chứng minh.")
-                if not diagram["exact_given"]:
-                    st.warning("Đây là hình minh họa dạng toán, chưa phải hình chuẩn "
-                               "chính xác của mọi đề. Em cần đối chiếu dữ kiện.")
-                mode_v57=st.radio(
-                    "Cách sử dụng hình",
-                    ["Xem hình theo đề","Tập tự vẽ từng bước"],
-                    horizontal=True, key=f"v57_mode_{ss['id']}")
-                if mode_v57=="Tập tự vẽ từng bước":
-                    stage_v57=st.slider(
-                        "Bước dựng hình",0,len(diagram["steps"])-1,0,
-                        key=f"v57_stage_{ss['id']}")
-                    st.info(f"Bước {stage_v57+1}: {diagram['steps'][stage_v57]}")
-                else:
-                    stage_v57=len(diagram["steps"])-1
-                    st.caption("Chỉ thể hiện điều đã cho; không vẽ sẵn các dấu hiệu cần chứng minh.")
-                auxiliary_v57=st.checkbox(
-                    "Hiện thêm OP, OQ (đường phụ)",
-                    value=False, key=f"v57_aux_{ss['id']}",
-                    disabled=diagram["kind"]!="pq")
-                components.html(render_diagram(
-                    diagram,stage_v57,auxiliary=auxiliary_v57),
-                    height=295,scrolling=False)
-                if diagram["kind"]=="pq":
-                    st.caption("Nét đứt MQ: đường đang cần chứng minh là tiếp tuyến. "
-                               "Chưa đánh dấu MQ vuông góc OQ.")
-            with st.expander("🪜 Hướng dẫn em tự dựng hình"):
-                for k,instruction in enumerate(diagram["steps"],1):
-                    st.write(str(k)+". "+instruction)
-            with st.expander("📷 Kiểm tra hình em tự vẽ"):
-                st.caption("Ảnh được Gemini mô tả và so sánh dữ kiện khi em chủ động đồng ý. "
-                           "Không tự chấm hình đúng hoặc xác nhận lời giải.")
-                pic=st.file_uploader(
-                    "Chọn ảnh hình vẽ (JPG/PNG/WebP)",
-                    type=["jpg","jpeg","png","webp"],
-                    accept_multiple_files=False,
-                    key=f"v57_pic_{ss['id']}")
-                # Clear stale commentary whenever a different drawing is
-                # uploaded; one AI observation must never attach to a new image.
-                if pic is None:
-                    ss.pop("v57_diagram_review",None)
-                    ss.pop("v57_diagram_image_hash",None)
-                else:
-                    new_hash=hashlib.sha256(pic.getvalue()).hexdigest()[:16]
-                    if ss.get("v57_diagram_image_hash")!=new_hash:
-                        ss["v57_diagram_image_hash"]=new_hash
-                        ss.pop("v57_diagram_review",None)
-                consent=st.checkbox(
-                    "Em đã che tên, lớp và đồng ý gửi ảnh cho Gemini",
-                    key=f"v57_pic_consent_{ss['id']}")
-                if st.button(
-                    "🔍 So sánh hình với dữ kiện đề",
-                    disabled=not (pic is not None and consent and ai_is_enabled()),
-                    key=f"v57_pic_check_{ss['id']}",
-                    use_container_width=True):
-                    with st.spinner("Đang kiểm tra nhãn và nét hình, chưa chấm đúng sai…"):
-                        try:
-                            diagnosis=read_student_diagram_image(
-                                pic.getvalue(),ss["problem"],
-                                secret_value("GEMINI_API_KEY"),
-                                secret_value("GEMINI_MODEL") or "gemini-2.5-flash")
-                        except ImageReadingError as error:
-                            st.error(str(error))
+                if diagram:
+                    if not ggb_enabled:
+                        st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
+                                   "KHÔNG dùng hình thay cho chứng minh.")
+                        if not diagram["exact_given"]:
+                            st.warning("Đây là hình minh họa dạng toán, chưa phải hình chuẩn "
+                                       "chính xác của mọi đề. Em cần đối chiếu dữ kiện.")
+                        mode_v57=st.radio(
+                            "Cách sử dụng hình",
+                            ["Xem hình theo đề","Tập tự vẽ từng bước"],
+                            horizontal=True, key=f"v57_mode_{ss['id']}")
+                        if mode_v57=="Tập tự vẽ từng bước":
+                            stage_v57=st.slider(
+                                "Bước dựng hình",0,len(diagram["steps"])-1,0,
+                                key=f"v57_stage_{ss['id']}")
+                            st.info(f"Bước {stage_v57+1}: {diagram['steps'][stage_v57]}")
                         else:
-                            ss["v57_diagram_review"]=diagnosis
-                            st.rerun()
-                review=ss.get("v57_diagram_review")
-                if isinstance(review,dict):
-                    st.warning("Kết quả quan sát AI còn cần em hoặc giáo viên xác nhận.")
-                    for caption,key in (
-                        ("Chi tiết nhìn thấy","observed"),
-                        ("Điểm có thể thiếu/sai","possible_mismatches"),
-                        ("Điểm chưa chắc chắn","uncertain"),
-                    ):
-                        if review.get(key):
-                            st.write("**"+caption+":**")
-                            for entry in review[key]:
-                                st.write("• "+entry)
-                    st.caption("Độ rõ ảnh: "+review.get("image_quality","cần kiểm tra"))
-                if not ai_is_enabled():
-                    st.caption("Gemini chưa sẵn sàng, em có thể tự đối chiếu từng bước dựng hình.")
-        elif not ggb_enabled:
-            st.info("Chưa có mẫu hình được kiểm chứng phù hợp hoàn toàn với đề này. "
-                    "Trợ lý không tự vẽ hình có thể sai giả thiết. "
-                    "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
-        st.divider()
-        st.markdown('<div class="v5-pane-label">💡 Góc hỗ trợ</div>', unsafe_allow_html=True)
-        # Đề đã đặt trên hình; không lặp lại phía dưới.
-        if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
-            draft = ss["pending_image"]
-            kind = draft.get("kind", "problem")
-            st.warning("**Bắt buộc kiểm tra ảnh:** AI có thể đọc nhầm ký hiệu, số liệu hoặc nét chữ viết tay.")
-            with st.container(border=True):
-                if kind == "work":
-                    st.markdown("**✍️ Xác nhận bài làm của em**")
-                    corrected = st.text_area(
-                        "Những bước em đã viết (em có thể sửa)",
-                        value=draft.get("work_text", ""),
-                        key=f"v52_work_review_{ss['id']}_{draft['token']}", height=200)
-                    question = st.text_input("Em muốn gia sư giúp ở đâu?",
-                        value=draft.get("note", "") or "Em muốn biết bước nào cần kiểm tra lại.",
-                        key=f"v52_work_question_{ss['id']}_{draft['token']}")
-                    if draft.get("uncertain_details"):
-                        st.caption("Chữ/ký hiệu cần kiểm tra: " + "; ".join(draft["uncertain_details"]))
-                    confirmed = st.checkbox("Em đã đối chiếu từng dòng với bài viết thật; em hiểu AI chưa chấm đúng/sai.",
-                        key=f"v52_work_confirm_{ss['id']}_{draft['token']}")
-                    if st.button("✅ Gửi bài làm đã kiểm tra để gia sư gợi mở", disabled=not confirmed,
-                                 key=f"v52_work_accept_{ss['id']}", type="primary", use_container_width=True):
-                        if len(corrected.strip()) < 2:
-                            st.warning("Em cần nhập các bước em đã viết.")
-                        else:
-                            ss["pending_work_message"] = (
-                                "Đây là bài làm của em được em đối chiếu từ ảnh (chưa được xác nhận đúng sai):\n"
-                                + corrected.strip()[:1100] + "\nĐiều em muốn hỏi: " + question.strip()[:180]
-                                + "\nHãy hỏi em một câu để tự kiểm tra bước cần xem lại, đừng giải thay.")
-                            ss.pop("pending_image", None)
-                            st.rerun()
-                else:
-                    corrected = st.text_area(
-                        "Đề trong ảnh (sửa nếu có chỗ sai)",
-                        value=draft.get("problem_text", ""),
-                        key=f"v52_image_review_text_{ss['id']}_{draft['token']}", height=155)
-                    sketch = st.text_area("Mô tả hình vẽ/nhãn điểm",
-                        value=draft.get("diagram_description", ""),
-                        key=f"v52_image_review_diagram_{ss['id']}_{draft['token']}", height=95)
-                    if draft.get("uncertain_details"):
-                        st.caption("Chỗ cần kiểm tra: " + "; ".join(draft["uncertain_details"]))
-                    how = st.radio("Dùng ảnh vào đâu?", ["Bổ sung vào đề đang học", "Bắt đầu đề mới"],
-                        key=f"v52_image_import_{ss['id']}_{draft['token']}")
-                    checked = st.checkbox("Em đã đối chiếu đề và hình với ảnh gốc.",
-                        key=f"v52_image_confirm_{ss['id']}_{draft['token']}")
-                    if st.button("✅ Dùng đề đã xác nhận", disabled=not checked,
-                        key=f"v52_image_accept_{ss['id']}", type="primary", use_container_width=True):
-                        verified_text = corrected.strip()
-                        if len(verified_text) < 12:
-                            st.warning("Em cần ghi rõ đề toán đã kiểm tra.")
-                        else:
-                            if sketch.strip():
-                                verified_text += "\n[Mô tả hình đã được đối chiếu: " + sketch.strip()[:900] + "]"
-                            if how == "Bắt đầu đề mới":
-                                ss.pop("v60_pending_geometry_part", None)
-                                ss["problem"] = verified_text[:2500]
-                                fresh_route=detect_linked_lessons(ss["problem"])
-                                ss["selected_lesson"] = fresh_route["primary_lesson"]
-                                ss["related_lessons"] = fresh_route["lessons"]
-                                ss.pop("v57_diagram_review",None)
-                                ss["chosen_exercise"] = None
-                                ss["messages"] = [{"role":"assistant", "text":
-                                    "Mình đã nhận đề mới sau khi em kiểm tra ảnh. Em hãy thử nêu một dữ kiện trước nhé?",
-                                    "source":"Khởi động S0 · ảnh đã xác nhận"}]
-                                ss.update({"phase":"S0", "turns":0,"highest_hint":None,"s0":"","s2":"",
-                                    "s3_problem":"","s3_answer":"","learner_model":{},"support_log":[],
-                                    "geometry_observations":[], "geometry_pending":False,
-                                    "lesson_completed":False, "session_closed":False})
-                            else:
-                                ss["problem"] = (ss["problem"] + "\n[Dữ kiện bổ sung từ ảnh đã xác nhận: "
-                                    + verified_text[:1100] + "]")[:3500]
-                                ss["messages"].append({"role":"assistant", "text":
-                                    "Mình đã bổ sung thông tin từ ảnh. Em muốn thử bước nào tiếp theo?",
-                                    "source":"Ảnh đã được đối chiếu"})
+                            stage_v57=len(diagram["steps"])-1
+                            st.caption("Chỉ thể hiện điều đã cho; không vẽ sẵn các dấu hiệu cần chứng minh.")
+                        auxiliary_v57=st.checkbox(
+                            "Hiện thêm OP, OQ (đường phụ)",
+                            value=False, key=f"v57_aux_{ss['id']}",
+                            disabled=diagram["kind"]!="pq")
+                        components.html(render_diagram(
+                            diagram,stage_v57,auxiliary=auxiliary_v57),
+                            height=295,scrolling=False)
+                        if diagram["kind"]=="pq":
+                            st.caption("Nét đứt MQ: đường đang cần chứng minh là tiếp tuyến. "
+                                       "Chưa đánh dấu MQ vuông góc OQ.")
+                    with st.expander("🪜 Hướng dẫn em tự dựng hình"):
+                        for k,instruction in enumerate(diagram["steps"],1):
+                            st.write(str(k)+". "+instruction)
+                    with st.expander("📷 Kiểm tra hình em tự vẽ"):
+                        st.caption("Ảnh được Gemini mô tả và so sánh dữ kiện khi em chủ động đồng ý. "
+                                   "Không tự chấm hình đúng hoặc xác nhận lời giải.")
+                        pic=st.file_uploader(
+                            "Chọn ảnh hình vẽ (JPG/PNG/WebP)",
+                            type=["jpg","jpeg","png","webp"],
+                            accept_multiple_files=False,
+                            key=f"v57_pic_{ss['id']}")
+                        # Clear stale commentary whenever a different drawing is
+                        # uploaded; one AI observation must never attach to a new image.
+                        if pic is None:
                             ss.pop("v57_diagram_review",None)
-                            ss["problem_from_image"] = True
-                            ss.pop("pending_image", None)
-                            st.rerun()
-                if st.button("✕ Hủy ảnh", key=f"v52_image_cancel_{ss['id']}", use_container_width=True):
-                    ss.pop("pending_image", None)
-                    st.rerun()
-        if ss["phase"] in ("S0", "S1", "S2"):
-            ready_ai = ai_is_enabled()
-            ss["use_ai"] = st.toggle("🤖 Gia sư Gemini", value=bool(ss.get("use_ai", False)),
-                                      disabled=not ready_ai, key=f"topic_use_ai_{ss['id']}",
-                                      help="Khi bật, đề và tin nhắn học tập có thể được gửi đến Gemini.")
-            if ss["use_ai"] and ready_ai:
-                st.caption("● Gemini được bật · xem nguồn ngay dưới câu trả lời.")
-            elif ready_ai:
-                st.caption("● Học liệu giáo viên · có thể bật Gemini.")
-            else:
-                st.caption("● Học liệu dự phòng · Gemini chưa sẵn sàng.")
-            ss["image_kind"] = st.radio("Ảnh gửi trong ô chat là:",
-                ["Đề toán", "Bài làm của em"], horizontal=True,
-                key=f"v52_image_kind_{ss['id']}",
-                help="Chọn trước khi đính kèm ảnh. Với bài làm, gia sư chỉ đọc các bước em viết, không tự chấm điểm.")
-            st.checkbox("Tôi đã che thông tin cá nhân và đồng ý gửi ảnh đính kèm đến Gemini",
-                        key=f"v5_image_consent_{ss['id']}",
-                        help="Chỉ áp dụng khi em đính kèm ảnh trong ô chat. Nội dung ảnh có thể gửi tới nhà cung cấp AI.")
-            # V5.1 – minh bạch mức gợi ý, chỉ là dấu hiệu tạm, không phải chấm điểm.
-            model = ss.get('learner_model') or {}
-            if model.get('hint_level'):
-                level = int(model['hint_level'])
-                st.caption(f"💡 Mức gợi mở hiện tại: **{level}/3** · "
-                           + {1:'Định hướng', 2:'Chia bước nhỏ', 3:'Ví dụ / hình dung'}.get(level,'Định hướng'))
-            with st.expander('🧭 Gia sư đang theo dõi điều gì?', expanded=False):
-                st.caption('Đây là ghi nhận tạm từ hội thoại, **không phải kết quả chấm đúng/sai**. Em có thể sửa nếu gia sư hiểu nhầm.')
-                if model.get('observed'):
-                    st.markdown('**Điều em đã trình bày**')
-                    st.caption(str(model['observed'][-1])[:195])
-                if model.get('needs_work'):
-                    st.markdown('**Điểm cần làm rõ**')
-                    st.write(str(model['needs_work'])[:160])
-                if model.get('misconception'):
-                    st.markdown('**Khả năng có nhầm lẫn cần kiểm tra**')
-                    st.write(str(model['misconception'])[:165])
-                if not model:
-                    st.caption('Sau lượt trả lời đầu tiên, gia sư sẽ ghi nhận lời em đã viết.')
-            st.markdown('**Khi cần gợi ý thêm**')
-            can_request = ss["phase"] != "S0" and not ss.get("pending_image") and not ss.get("session_closed")
-            if st.button("💡 Hỏi dễ hơn", key=f"easier_{ss['id']}",
-                         use_container_width=True, disabled=not can_request):
-                quick_message = "Em vẫn chưa hiểu. Hãy hỏi một bước nhỏ hơn, không lặp lại điều em đã làm đúng."
-            if st.button("🖍️ Gợi bằng hình dung", key=f"visual_{ss['id']}",
-                         use_container_width=True, disabled=not can_request):
-                quick_message = "Em muốn hình dung bằng hình vẽ hoặc ví dụ trực quan, chưa cần lời giải."
-            if st.button("📘 Nhắc một kiến thức nền", key=f"foundation_{ss['id']}",
-                         use_container_width=True, disabled=not can_request):
-                quick_message = "Em đang quên một kiến thức nền. Hãy nhắc một ý ngắn rồi hỏi em tự vận dụng."
-            if st.button('✅ Em nghĩ mình đã hiểu', key=f"ready_{ss['id']}",
-                         use_container_width=True, disabled=not can_request):
-                quick_message = ('Em nghĩ mình đã hiểu bước này. Hãy yêu cầu em giải thích căn cứ, '
-                                 'không kết luận thay em; nếu em giải thích ổn mới chuyển sang tự kiểm chứng.')
-            if ss["phase"] == "S0":
-                st.caption("Em hãy thử viết suy nghĩ đầu tiên trong khung chat để mở gợi ý.")
-            with st.expander("⚙️ Tùy chọn cách hướng dẫn", expanded=False):
-                ss["style"] = st.selectbox("Phong cách", ["Gợi mở vừa sức", "Giải thích dễ hiểu", "Gợi hình trực quan"],
-                    index=["Gợi mở vừa sức", "Giải thích dễ hiểu", "Gợi hình trực quan"].index(
-                        ss.get("style", "Gợi mở vừa sức")), key=f"topic_style_{ss['id']}")
-            with st.expander("📚 Kiến thức nền theo bài", expanded=False):
-                lesson = LESSONS.get(ss.get("selected_lesson"))
-                if lesson:
-                    concepts = lesson.get("concepts", [])
-                    if concepts:
-                        selected_concept = st.selectbox("Chọn một nội dung để nhắc lại",
-                            list(range(len(concepts))), format_func=lambda i: concepts[i][0],
-                            key=f"concept_{ss['id']}")
-                        st.write(concepts[selected_concept][1])
-                else:
-                    st.caption("Chưa nhận diện chắc mạch kiến thức. Em có thể hỏi giáo viên.")
-            st.markdown('**🧰 Công cụ bổ trợ khác**')
-            with st.expander("📐 Hình học động – tự kéo để quan sát", expanded=False):
-                default_model = LESSON_DEFAULT.get(ss.get("selected_lesson"), "circle_circle")
-                st.caption("Di chuyển thanh trượt và dự đoán trước khi mở nhận xét. Mô hình là ví dụ kiến thức nền, không tự vẽ hình riêng của đề.")
-                if default_model == "circle_circle":
-                    st.caption("B17: dự đoán được ghi nhận chỉ sau khi em chọn đáp án và bấm Kiểm chứng.")
-                    gR = st.slider("Bán kính R", min_value=1, max_value=7, value=5,
-                                   key=f"v54_R_{ss['id']}")
-                    gr = st.slider("Bán kính r", min_value=1, max_value=7, value=3,
-                                   key=f"v54_r_{ss['id']}")
-                    gd = st.slider("Khoảng cách d", min_value=0, max_value=14, value=2,
-                                   key=f"v54_d_{ss['id']}")
-                    components.html(circle_observation_html(gR, gr, gd), height=220)
-                    gpred = st.radio(
-                        "Em dự đoán hai đường tròn có bao nhiêu điểm chung?",
-                        ["0", "1", "2", "Vô số"], index=None, horizontal=True,
-                        key=f"v54_prediction_{ss['id']}",
-                    )
-                    gcurrent = (gR, gr, gd, gpred)
-                    grecord = ss.get("geometry_last_checked")
-                    if st.button(
-                        "🔍 Kiểm chứng dự đoán", type="primary",
-                        key=f"v54_verify_{ss['id']}",
-                        disabled=(gpred is None or ss.get("session_closed", False)),
-                        use_container_width=True,
-                    ):
-                        latest_key = (gR, gr, gd, gpred)
-                        if ss.get("geometry_last_key") == latest_key:
-                            st.info("Dự đoán này đã được ghi nhận. Hãy đổi thông số hoặc đáp án để thử tiếp.")
+                            ss.pop("v57_diagram_image_hash",None)
                         else:
-                            checked_record = check_circle_prediction(gR, gr, gd, gpred)
-                            ss.setdefault("geometry_observations", []).append(checked_record)
-                            ss["geometry_observations"] = ss["geometry_observations"][-30:]
-                            ss["geometry_last_checked"] = checked_record
-                            ss["geometry_last_key"] = latest_key
-                            ss["geometry_pending"] = True
-                            ss.setdefault("learner_model", {})["geometry_observations"] = ss["geometry_observations"]
-                            st.rerun()
-                    if grecord and gcurrent == (
-                        grecord["R"], grecord["r"], grecord["d"], grecord["predicted"]
-                    ):
-                        if grecord["correct"]:
-                            st.success(grecord["feedback"])
-                        else:
-                            st.warning(grecord["feedback"])
-                        state = geometry_insight(ss.get("geometry_observations", []))
-                        st.caption(f"Đã kiểm chứng {state.get('checked_predictions', 0)} dự đoán. "
-                                   "Dự đoán đúng chưa có nghĩa đã hiểu hoặc giải đúng cả bài.")
-                        if ss.get("geometry_pending") and ss.get("phase") in ("S0", "S1", "S2"):
-                            if st.button(
-                                "💬 Gửi kết quả quan sát cho gia sư",
-                                key=f"v54_send_{ss['id']}", use_container_width=True,
-                                disabled=bool(ss.get("session_closed")),
+                            new_hash=hashlib.sha256(pic.getvalue()).hexdigest()[:16]
+                            if ss.get("v57_diagram_image_hash")!=new_hash:
+                                ss["v57_diagram_image_hash"]=new_hash
+                                ss.pop("v57_diagram_review",None)
+                        consent=st.checkbox(
+                            "Em đã che tên, lớp và đồng ý gửi ảnh cho Gemini",
+                            key=f"v57_pic_consent_{ss['id']}")
+                        if st.button(
+                            "🔍 So sánh hình với dữ kiện đề",
+                            disabled=not (pic is not None and consent and ai_is_enabled()),
+                            key=f"v57_pic_check_{ss['id']}",
+                            use_container_width=True):
+                            with st.spinner("Đang kiểm tra nhãn và nét hình, chưa chấm đúng sai…"):
+                                try:
+                                    diagnosis=read_student_diagram_image(
+                                        pic.getvalue(),ss["problem"],
+                                        secret_value("GEMINI_API_KEY"),
+                                        secret_value("GEMINI_MODEL") or "gemini-2.5-flash")
+                                except ImageReadingError as error:
+                                    st.error(str(error))
+                                else:
+                                    ss["v57_diagram_review"]=diagnosis
+                                    st.rerun()
+                        review=ss.get("v57_diagram_review")
+                        if isinstance(review,dict):
+                            st.warning("Kết quả quan sát AI còn cần em hoặc giáo viên xác nhận.")
+                            for caption,key in (
+                                ("Chi tiết nhìn thấy","observed"),
+                                ("Điểm có thể thiếu/sai","possible_mismatches"),
+                                ("Điểm chưa chắc chắn","uncertain"),
                             ):
-                                observation = (
-                                    f"Em đã kiểm chứng dự đoán trên hình học động B17: "
-                                    f"R = {gR}, r = {gr}, d = {gd}; em chọn "
-                                    f"{gpred} điểm chung. Em muốn hiểu và tự giải thích "
-                                    f"căn cứ toán học, thầy/cô hãy gợi mở một bước."
-                                )
-                                quick_message = observation
+                                if review.get(key):
+                                    st.write("**"+caption+":**")
+                                    for entry in review[key]:
+                                        st.write("• "+entry)
+                            st.caption("Độ rõ ảnh: "+review.get("image_quality","cần kiểm tra"))
+                        if not ai_is_enabled():
+                            st.caption("Gemini chưa sẵn sàng, em có thể tự đối chiếu từng bước dựng hình.")
+                elif not ggb_enabled:
+                    st.info("Chưa có mẫu hình được kiểm chứng phù hợp hoàn toàn với đề này. "
+                            "Trợ lý không tự vẽ hình có thể sai giả thiết. "
+                            "Em có thể gửi ảnh hình vẽ qua khung chat để cùng đối chiếu.")
+            st.divider()
+            panel_title("Góc hỗ trợ", anchor="v74-support", tone="teal")
+            # Đề đã đặt trên hình; không lặp lại phía dưới.
+            if ss.get("pending_image") and ss["phase"] in ("S0", "S1", "S2"):
+                draft = ss["pending_image"]
+                kind = draft.get("kind", "problem")
+                st.warning("**Bắt buộc kiểm tra ảnh:** AI có thể đọc nhầm ký hiệu, số liệu hoặc nét chữ viết tay.")
+                with st.container(border=True):
+                    if kind == "work":
+                        st.markdown("**✍️ Xác nhận bài làm của em**")
+                        corrected = st.text_area(
+                            "Những bước em đã viết (em có thể sửa)",
+                            value=draft.get("work_text", ""),
+                            key=f"v52_work_review_{ss['id']}_{draft['token']}", height=200)
+                        question = st.text_input("Em muốn gia sư giúp ở đâu?",
+                            value=draft.get("note", "") or "Em muốn biết bước nào cần kiểm tra lại.",
+                            key=f"v52_work_question_{ss['id']}_{draft['token']}")
+                        if draft.get("uncertain_details"):
+                            st.caption("Chữ/ký hiệu cần kiểm tra: " + "; ".join(draft["uncertain_details"]))
+                        confirmed = st.checkbox("Em đã đối chiếu từng dòng với bài viết thật; em hiểu AI chưa chấm đúng/sai.",
+                            key=f"v52_work_confirm_{ss['id']}_{draft['token']}")
+                        if st.button("✅ Gửi bài làm đã kiểm tra để gia sư gợi mở", disabled=not confirmed,
+                                     key=f"v52_work_accept_{ss['id']}", type="primary", use_container_width=True):
+                            if len(corrected.strip()) < 2:
+                                st.warning("Em cần nhập các bước em đã viết.")
+                            else:
+                                ss["pending_work_message"] = (
+                                    "Đây là bài làm của em được em đối chiếu từ ảnh (chưa được xác nhận đúng sai):\n"
+                                    + corrected.strip()[:1100] + "\nĐiều em muốn hỏi: " + question.strip()[:180]
+                                    + "\nHãy hỏi em một câu để tự kiểm tra bước cần xem lại, đừng giải thay.")
+                                ss.pop("pending_image", None)
+                                st.rerun()
                     else:
-                        st.info("Em hãy chọn số điểm chung và bấm Kiểm chứng để ghi nhận.")
+                        corrected = st.text_area(
+                            "Đề trong ảnh (sửa nếu có chỗ sai)",
+                            value=draft.get("problem_text", ""),
+                            key=f"v52_image_review_text_{ss['id']}_{draft['token']}", height=155)
+                        sketch = st.text_area("Mô tả hình vẽ/nhãn điểm",
+                            value=draft.get("diagram_description", ""),
+                            key=f"v52_image_review_diagram_{ss['id']}_{draft['token']}", height=95)
+                        if draft.get("uncertain_details"):
+                            st.caption("Chỗ cần kiểm tra: " + "; ".join(draft["uncertain_details"]))
+                        how = st.radio("Dùng ảnh vào đâu?", ["Bổ sung vào đề đang học", "Bắt đầu đề mới"],
+                            key=f"v52_image_import_{ss['id']}_{draft['token']}")
+                        checked = st.checkbox("Em đã đối chiếu đề và hình với ảnh gốc.",
+                            key=f"v52_image_confirm_{ss['id']}_{draft['token']}")
+                        if st.button("✅ Dùng đề đã xác nhận", disabled=not checked,
+                            key=f"v52_image_accept_{ss['id']}", type="primary", use_container_width=True):
+                            verified_text = corrected.strip()
+                            if len(verified_text) < 12:
+                                st.warning("Em cần ghi rõ đề toán đã kiểm tra.")
+                            else:
+                                if sketch.strip():
+                                    verified_text += "\n[Mô tả hình đã được đối chiếu: " + sketch.strip()[:900] + "]"
+                                if how == "Bắt đầu đề mới":
+                                    ss.pop("v60_pending_geometry_part", None)
+                                    ss["problem"] = verified_text[:2500]
+                                    fresh_route=detect_linked_lessons(ss["problem"])
+                                    ss["selected_lesson"] = fresh_route["primary_lesson"]
+                                    ss["related_lessons"] = fresh_route["lessons"]
+                                    ss.pop("v57_diagram_review",None)
+                                    ss["chosen_exercise"] = None
+                                    ss["messages"] = [{"role":"assistant", "text":
+                                        "Mình đã nhận đề mới sau khi em kiểm tra ảnh. Em hãy thử nêu một dữ kiện trước nhé?",
+                                        "source":"Khởi động S0 · ảnh đã xác nhận"}]
+                                    ss.update({"phase":"S0", "turns":0,"highest_hint":None,"s0":"","s2":"",
+                                        "s3_problem":"","s3_answer":"","learner_model":{},"support_log":[],
+                                        "geometry_observations":[], "geometry_pending":False,
+                                        "lesson_completed":False, "session_closed":False})
+                                else:
+                                    ss["problem"] = (ss["problem"] + "\n[Dữ kiện bổ sung từ ảnh đã xác nhận: "
+                                        + verified_text[:1100] + "]")[:3500]
+                                    ss["messages"].append({"role":"assistant", "text":
+                                        "Mình đã bổ sung thông tin từ ảnh. Em muốn thử bước nào tiếp theo?",
+                                        "source":"Ảnh đã được đối chiếu"})
+                                ss.pop("v57_diagram_review",None)
+                                ss["problem_from_image"] = True
+                                ss.pop("pending_image", None)
+                                st.rerun()
+                    if st.button("✕ Hủy ảnh", key=f"v52_image_cancel_{ss['id']}", use_container_width=True):
+                        ss.pop("pending_image", None)
+                        st.rerun()
+            if ss["phase"] in ("S0", "S1", "S2"):
+                ready_ai = ai_is_enabled()
+                ss["use_ai"] = st.toggle("🤖 Gia sư Gemini", value=bool(ss.get("use_ai", False)),
+                                          disabled=not ready_ai, key=f"topic_use_ai_{ss['id']}",
+                                          help="Khi bật, đề và tin nhắn học tập có thể được gửi đến Gemini.")
+                if ss["use_ai"] and ready_ai:
+                    st.caption("● Gemini được bật · xem nguồn ngay dưới câu trả lời.")
+                elif ready_ai:
+                    st.caption("● Học liệu giáo viên · có thể bật Gemini.")
                 else:
-                    components.html(geometry_html(default_model), height=640, scrolling=True)
-            with st.expander("⌨️ Bàn phím ký hiệu Toán 9", expanded=False):
-                math_key = f"v52_math_text_{ss['id']}"
-                math_symbols = ["√", "²", "³", "π", "∠", "°", "≤", "≥", "⊥", "∥", "Δ", "|R−r|", "(O; R)", "≈", "≠"]
-                for start_idx in range(0, len(math_symbols), 5):
-                    cols = st.columns(5, gap="small")
-                    for j, token in enumerate(math_symbols[start_idx:start_idx+5]):
-                        with cols[j]:
-                            st.button(token, key=f"v52_math_token_{ss['id']}_{start_idx+j}",
-                                use_container_width=True, on_click=append_math_symbol, args=(math_key, token))
-                draft_math = st.text_area("Viết bước em đã làm, có thể bấm ký hiệu ở trên",
-                    key=math_key, height=95, placeholder="Ví dụ: |R−r| = |5−3| = 2")
-                if st.button("💬 Gửi bước Toán này vào hội thoại", key=f"v52_math_send_{ss['id']}",
-                             use_container_width=True, disabled=not draft_math.strip() or bool(ss.get("pending_image"))):
-                    quick_message = draft_math.strip()[:1100]
-            with st.expander("🎙️ Nói để hỏi gia sư", expanded=False):
-                st.caption("Ghi âm ngắn bằng tiếng Việt. Chỉ gửi âm thanh đến Gemini sau khi em đồng ý. Em sẽ được sửa bản chép lời trước khi hỏi.")
-                voice_ready = bool(ss.get("use_ai") and ai_is_enabled())
-                audio = st.audio_input("Thu lời em hỏi", key=f"v52_audio_{ss['id']}")
-                consent_audio = st.checkbox("Âm thanh không chứa dữ liệu cá nhân; em đồng ý gửi đến Gemini để chép lời.",
-                    key=f"v52_audio_consent_{ss['id']}")
-                if st.button("🔎 Chuyển giọng nói thành chữ", key=f"v52_audio_read_{ss['id']}",
-                             disabled=not (audio and consent_audio and voice_ready), use_container_width=True):
-                    with st.spinner("Đang chép lời, chưa gửi câu hỏi cho gia sư…"):
-                        try:
-                            speech = transcribe_math_audio(audio.getvalue(), secret_value("GEMINI_API_KEY"),
-                                secret_value("GEMINI_MODEL") or "gemini-2.5-flash",
-                                mime_type="audio/wav")
-                        except AudioReadingError as error:
-                            st.error(str(error))
+                    st.caption("● Học liệu dự phòng · Gemini chưa sẵn sàng.")
+                ss["image_kind"] = st.radio("Ảnh gửi trong ô chat là:",
+                    ["Đề toán", "Bài làm của em"], horizontal=True,
+                    key=f"v52_image_kind_{ss['id']}",
+                    help="Chọn trước khi đính kèm ảnh. Với bài làm, gia sư chỉ đọc các bước em viết, không tự chấm điểm.")
+                st.checkbox("Tôi đã che thông tin cá nhân và đồng ý gửi ảnh đính kèm đến Gemini",
+                            key=f"v5_image_consent_{ss['id']}",
+                            help="Chỉ áp dụng khi em đính kèm ảnh trong ô chat. Nội dung ảnh có thể gửi tới nhà cung cấp AI.")
+                # V5.1 – minh bạch mức gợi ý, chỉ là dấu hiệu tạm, không phải chấm điểm.
+                model = ss.get('learner_model') or {}
+                if model.get('hint_level'):
+                    level = int(model['hint_level'])
+                    st.caption(f"💡 Mức gợi mở hiện tại: **{level}/3** · "
+                               + {1:'Định hướng', 2:'Chia bước nhỏ', 3:'Ví dụ / hình dung'}.get(level,'Định hướng'))
+                with st.expander('🧭 Gia sư đang theo dõi điều gì?', expanded=False):
+                    st.caption('Đây là ghi nhận tạm từ hội thoại, **không phải kết quả chấm đúng/sai**. Em có thể sửa nếu gia sư hiểu nhầm.')
+                    if model.get('observed'):
+                        st.markdown('**Điều em đã trình bày**')
+                        st.caption(str(model['observed'][-1])[:195])
+                    if model.get('needs_work'):
+                        st.markdown('**Điểm cần làm rõ**')
+                        st.write(str(model['needs_work'])[:160])
+                    if model.get('misconception'):
+                        st.markdown('**Khả năng có nhầm lẫn cần kiểm tra**')
+                        st.write(str(model['misconception'])[:165])
+                    if not model:
+                        st.caption('Sau lượt trả lời đầu tiên, gia sư sẽ ghi nhận lời em đã viết.')
+                st.markdown('**Khi cần gợi ý thêm**')
+                can_request = ss["phase"] != "S0" and not ss.get("pending_image") and not ss.get("session_closed")
+                if st.button("💡 Hỏi dễ hơn", key=f"easier_{ss['id']}",
+                             use_container_width=True, disabled=not can_request):
+                    quick_message = "Em vẫn chưa hiểu. Hãy hỏi một bước nhỏ hơn, không lặp lại điều em đã làm đúng."
+                if st.button("🖍️ Gợi bằng hình dung", key=f"visual_{ss['id']}",
+                             use_container_width=True, disabled=not can_request):
+                    quick_message = "Em muốn hình dung bằng hình vẽ hoặc ví dụ trực quan, chưa cần lời giải."
+                if st.button("📘 Nhắc một kiến thức nền", key=f"foundation_{ss['id']}",
+                             use_container_width=True, disabled=not can_request):
+                    quick_message = "Em đang quên một kiến thức nền. Hãy nhắc một ý ngắn rồi hỏi em tự vận dụng."
+                if st.button('✅ Em nghĩ mình đã hiểu', key=f"ready_{ss['id']}",
+                             use_container_width=True, disabled=not can_request):
+                    quick_message = ('Em nghĩ mình đã hiểu bước này. Hãy yêu cầu em giải thích căn cứ, '
+                                     'không kết luận thay em; nếu em giải thích ổn mới chuyển sang tự kiểm chứng.')
+                if ss["phase"] == "S0":
+                    st.caption("Em hãy thử viết suy nghĩ đầu tiên trong khung chat để mở gợi ý.")
+                with st.expander("⚙️ Tùy chọn cách hướng dẫn", expanded=False):
+                    ss["style"] = st.selectbox("Phong cách", ["Gợi mở vừa sức", "Giải thích dễ hiểu", "Gợi hình trực quan"],
+                        index=["Gợi mở vừa sức", "Giải thích dễ hiểu", "Gợi hình trực quan"].index(
+                            ss.get("style", "Gợi mở vừa sức")), key=f"topic_style_{ss['id']}")
+                with st.expander("📚 Kiến thức nền theo bài", expanded=False):
+                    lesson = LESSONS.get(ss.get("selected_lesson"))
+                    if lesson:
+                        concepts = lesson.get("concepts", [])
+                        if concepts:
+                            selected_concept = st.selectbox("Chọn một nội dung để nhắc lại",
+                                list(range(len(concepts))), format_func=lambda i: concepts[i][0],
+                                key=f"concept_{ss['id']}")
+                            st.write(concepts[selected_concept][1])
+                    else:
+                        st.caption("Chưa nhận diện chắc mạch kiến thức. Em có thể hỏi giáo viên.")
+                st.markdown('**🧰 Công cụ bổ trợ khác**')
+                with st.expander("📐 Hình học động – tự kéo để quan sát", expanded=False):
+                    default_model = LESSON_DEFAULT.get(ss.get("selected_lesson"), "circle_circle")
+                    st.caption("Di chuyển thanh trượt và dự đoán trước khi mở nhận xét. Mô hình là ví dụ kiến thức nền, không tự vẽ hình riêng của đề.")
+                    if default_model == "circle_circle":
+                        st.caption("B17: dự đoán được ghi nhận chỉ sau khi em chọn đáp án và bấm Kiểm chứng.")
+                        gR = st.slider("Bán kính R", min_value=1, max_value=7, value=5,
+                                       key=f"v54_R_{ss['id']}")
+                        gr = st.slider("Bán kính r", min_value=1, max_value=7, value=3,
+                                       key=f"v54_r_{ss['id']}")
+                        gd = st.slider("Khoảng cách d", min_value=0, max_value=14, value=2,
+                                       key=f"v54_d_{ss['id']}")
+                        components.html(circle_observation_html(gR, gr, gd), height=220)
+                        gpred = st.radio(
+                            "Em dự đoán hai đường tròn có bao nhiêu điểm chung?",
+                            ["0", "1", "2", "Vô số"], index=None, horizontal=True,
+                            key=f"v54_prediction_{ss['id']}",
+                        )
+                        gcurrent = (gR, gr, gd, gpred)
+                        grecord = ss.get("geometry_last_checked")
+                        if st.button(
+                            "🔍 Kiểm chứng dự đoán", type="primary",
+                            key=f"v54_verify_{ss['id']}",
+                            disabled=(gpred is None or ss.get("session_closed", False)),
+                            use_container_width=True,
+                        ):
+                            latest_key = (gR, gr, gd, gpred)
+                            if ss.get("geometry_last_key") == latest_key:
+                                st.info("Dự đoán này đã được ghi nhận. Hãy đổi thông số hoặc đáp án để thử tiếp.")
+                            else:
+                                checked_record = check_circle_prediction(gR, gr, gd, gpred)
+                                ss.setdefault("geometry_observations", []).append(checked_record)
+                                ss["geometry_observations"] = ss["geometry_observations"][-30:]
+                                ss["geometry_last_checked"] = checked_record
+                                ss["geometry_last_key"] = latest_key
+                                ss["geometry_pending"] = True
+                                ss.setdefault("learner_model", {})["geometry_observations"] = ss["geometry_observations"]
+                                st.rerun()
+                        if grecord and gcurrent == (
+                            grecord["R"], grecord["r"], grecord["d"], grecord["predicted"]
+                        ):
+                            if grecord["correct"]:
+                                st.success(grecord["feedback"])
+                            else:
+                                st.warning(grecord["feedback"])
+                            state = geometry_insight(ss.get("geometry_observations", []))
+                            st.caption(f"Đã kiểm chứng {state.get('checked_predictions', 0)} dự đoán. "
+                                       "Dự đoán đúng chưa có nghĩa đã hiểu hoặc giải đúng cả bài.")
+                            if ss.get("geometry_pending") and ss.get("phase") in ("S0", "S1", "S2"):
+                                if st.button(
+                                    "💬 Gửi kết quả quan sát cho gia sư",
+                                    key=f"v54_send_{ss['id']}", use_container_width=True,
+                                    disabled=bool(ss.get("session_closed")),
+                                ):
+                                    observation = (
+                                        f"Em đã kiểm chứng dự đoán trên hình học động B17: "
+                                        f"R = {gR}, r = {gr}, d = {gd}; em chọn "
+                                        f"{gpred} điểm chung. Em muốn hiểu và tự giải thích "
+                                        f"căn cứ toán học, thầy/cô hãy gợi mở một bước."
+                                    )
+                                    quick_message = observation
                         else:
-                            ss["pending_voice"] = {"text":speech, "token":uuid.uuid4().hex[:8]}
+                            st.info("Em hãy chọn số điểm chung và bấm Kiểm chứng để ghi nhận.")
+                    else:
+                        components.html(geometry_html(default_model), height=640, scrolling=True)
+                with st.expander("⌨️ Bàn phím ký hiệu Toán 9", expanded=False):
+                    math_key = f"v52_math_text_{ss['id']}"
+                    math_symbols = ["√", "²", "³", "π", "∠", "°", "≤", "≥", "⊥", "∥", "Δ", "|R−r|", "(O; R)", "≈", "≠"]
+                    for start_idx in range(0, len(math_symbols), 5):
+                        cols = st.columns(5, gap="small")
+                        for j, token in enumerate(math_symbols[start_idx:start_idx+5]):
+                            with cols[j]:
+                                st.button(token, key=f"v52_math_token_{ss['id']}_{start_idx+j}",
+                                    use_container_width=True, on_click=append_math_symbol, args=(math_key, token))
+                    draft_math = st.text_area("Viết bước em đã làm, có thể bấm ký hiệu ở trên",
+                        key=math_key, height=95, placeholder="Ví dụ: |R−r| = |5−3| = 2")
+                    if st.button("💬 Gửi bước Toán này vào hội thoại", key=f"v52_math_send_{ss['id']}",
+                                 use_container_width=True, disabled=not draft_math.strip() or bool(ss.get("pending_image"))):
+                        quick_message = draft_math.strip()[:1100]
+                with st.expander("🎙️ Nói để hỏi gia sư", expanded=False):
+                    st.caption("Ghi âm ngắn bằng tiếng Việt. Chỉ gửi âm thanh đến Gemini sau khi em đồng ý. Em sẽ được sửa bản chép lời trước khi hỏi.")
+                    voice_ready = bool(ss.get("use_ai") and ai_is_enabled())
+                    audio = st.audio_input("Thu lời em hỏi", key=f"v52_audio_{ss['id']}")
+                    consent_audio = st.checkbox("Âm thanh không chứa dữ liệu cá nhân; em đồng ý gửi đến Gemini để chép lời.",
+                        key=f"v52_audio_consent_{ss['id']}")
+                    if st.button("🔎 Chuyển giọng nói thành chữ", key=f"v52_audio_read_{ss['id']}",
+                                 disabled=not (audio and consent_audio and voice_ready), use_container_width=True):
+                        with st.spinner("Đang chép lời, chưa gửi câu hỏi cho gia sư…"):
+                            try:
+                                speech = transcribe_math_audio(audio.getvalue(), secret_value("GEMINI_API_KEY"),
+                                    secret_value("GEMINI_MODEL") or "gemini-2.5-flash",
+                                    mime_type="audio/wav")
+                            except AudioReadingError as error:
+                                st.error(str(error))
+                            else:
+                                ss["pending_voice"] = {"text":speech, "token":uuid.uuid4().hex[:8]}
+                                st.rerun()
+                    if not voice_ready:
+                        st.caption("Cần bật Gia sư Gemini để chép lời. Nếu không, hãy dùng bàn phím.")
+                    if ss.get("pending_voice"):
+                        speech = ss["pending_voice"]
+                        verified_speech = st.text_area("Em nghe lại và sửa lời AI đã chép",
+                            value=speech["text"], key=f"v52_speech_verify_{ss['id']}_{speech['token']}", height=110)
+                        st.warning("Kiểm tra đặc biệt các số, dấu căn, dấu mũ, nhãn điểm và thuật ngữ Toán.")
+                        confirm_speech = st.checkbox("Em đã kiểm tra nội dung trước khi gửi cho gia sư",
+                            key=f"v52_speech_confirm_{ss['id']}_{speech['token']}")
+                        if st.button("💬 Gửi lời đã xác nhận", key=f"v52_speech_send_{ss['id']}",
+                            use_container_width=True, disabled=not confirm_speech or len(verified_speech.strip())<3):
+                            quick_message = verified_speech.strip()[:1100]
+                            ss.pop("pending_voice",None)
+                        if st.button("✕ Hủy bản ghi", key=f"v52_speech_cancel_{ss['id']}", use_container_width=True):
+                            ss.pop("pending_voice",None)
                             st.rerun()
-                if not voice_ready:
-                    st.caption("Cần bật Gia sư Gemini để chép lời. Nếu không, hãy dùng bàn phím.")
-                if ss.get("pending_voice"):
-                    speech = ss["pending_voice"]
-                    verified_speech = st.text_area("Em nghe lại và sửa lời AI đã chép",
-                        value=speech["text"], key=f"v52_speech_verify_{ss['id']}_{speech['token']}", height=110)
-                    st.warning("Kiểm tra đặc biệt các số, dấu căn, dấu mũ, nhãn điểm và thuật ngữ Toán.")
-                    confirm_speech = st.checkbox("Em đã kiểm tra nội dung trước khi gửi cho gia sư",
-                        key=f"v52_speech_confirm_{ss['id']}_{speech['token']}")
-                    if st.button("💬 Gửi lời đã xác nhận", key=f"v52_speech_send_{ss['id']}",
-                        use_container_width=True, disabled=not confirm_speech or len(verified_speech.strip())<3):
-                        quick_message = verified_speech.strip()[:1100]
-                        ss.pop("pending_voice",None)
-                    if st.button("✕ Hủy bản ghi", key=f"v52_speech_cancel_{ss['id']}", use_container_width=True):
-                        ss.pop("pending_voice",None)
-                        st.rerun()
-            if ss["phase"] != "S0":
-                with st.expander("✅ Khi em đã sẵn sàng", expanded=False):
-                    if st.button("🔍 Tự kiểm chứng", key=f"goto_s2_{ss['id']}",
-                                 use_container_width=True, disabled=ss["phase"] == "S2"):
-                        ss["phase"] = "S2"
-                        st.rerun()
-                    if st.button("🚀 Bài vận dụng độc lập", key=f"goto_s3_{ss['id']}",
-                                 use_container_width=True):
-                        target = ss.get("selected_lesson")
-                        skip = {ss["chosen_exercise"]["id"]} if ss.get("chosen_exercise") else set()
-                        nxt = next_self_practice(target, forbidden_ids=skip)
-                        if nxt:
-                            ss["s3_problem"] = nxt["problem"]
-                            ss["answered_practice_id"] = nxt["id"]
-                            ss["phase"] = "S3"
+                if ss["phase"] != "S0":
+                    with st.expander("✅ Khi em đã sẵn sàng", expanded=False):
+                        if st.button("🔍 Tự kiểm chứng", key=f"goto_s2_{ss['id']}",
+                                     use_container_width=True, disabled=ss["phase"] == "S2"):
+                            ss["phase"] = "S2"
                             st.rerun()
-                        else:
-                            st.warning("Chưa chọn được bài độc lập phù hợp. Em chọn bài học cụ thể hoặc hỏi giáo viên nhé.")
-                    if ss["phase"] == "S2":
-                        ss["s2"] = st.text_area("Phiếu tự kiểm chứng: em viết lập luận bằng lời của mình",
-                            value=ss.get("s2", ""), key=f"tutor_s2_{ss['id']}", height=150)
-        else:
-            st.success("Bài độc lập · gia sư tạm khóa gợi ý" if ss["phase"] == "S3" else "Đã hoàn tất lượt học")
-            st.caption("Không hiển thị gợi ý trong giai đoạn vận dụng độc lập.")
+                        if st.button("🚀 Bài vận dụng độc lập", key=f"goto_s3_{ss['id']}",
+                                     use_container_width=True):
+                            target = ss.get("selected_lesson")
+                            skip = {ss["chosen_exercise"]["id"]} if ss.get("chosen_exercise") else set()
+                            nxt = next_self_practice(target, forbidden_ids=skip)
+                            if nxt:
+                                ss["s3_problem"] = nxt["problem"]
+                                ss["answered_practice_id"] = nxt["id"]
+                                ss["phase"] = "S3"
+                                st.rerun()
+                            else:
+                                st.warning("Chưa chọn được bài độc lập phù hợp. Em chọn bài học cụ thể hoặc hỏi giáo viên nhé.")
+                        if ss["phase"] == "S2":
+                            ss["s2"] = st.text_area("Phiếu tự kiểm chứng: em viết lập luận bằng lời của mình",
+                                value=ss.get("s2", ""), key=f"tutor_s2_{ss['id']}", height=150)
+            else:
+                st.success("Bài độc lập · gia sư tạm khóa gợi ý" if ss["phase"] == "S3" else "Đã hoàn tất lượt học")
+                st.caption("Không hiển thị gợi ý trong giai đoạn vận dụng độc lập.")
 
     incoming = quick_message
     if ss.get("pending_work_message") and ss["phase"] in ("S0", "S1", "S2"):
@@ -1755,27 +1775,33 @@ def circle_topic_tutor():
             st.caption("Lưu nguyên văn trên máy chủ thử đã tắt mặc định để bảo vệ học sinh. Chỉ bật khi dùng dữ liệu giả được cho phép.")
 
 def guide():
-    st.title("❓ Hướng dẫn và giới hạn sử dụng")
-    st.subheader("Hỏi gia sư cho toàn bộ chủ đề Đường tròn")
-    st.write("Chọn **Gia sư Đường tròn**, nhập/chụp đề hoặc chọn một bài trong kho 40 bài. Phần trái là hội thoại, phần phải là góc hỗ trợ. Em hãy tự viết bước đầu, xin gợi ý khi cần, rồi kiểm chứng và làm bài mới độc lập. Có học liệu Bài 13 đến Bài 17.")
-    st.subheader("Công cụ học Toán V5.2")
-    st.write("- **Hình học động:** ở Góc hỗ trợ, mở mô hình và kéo thanh trượt; dự đoán trước khi nhấn xem nhận xét. Mô hình minh họa, không tự phân tích riêng hình trong đề.\n"
-             "- **Ảnh bài làm:** chọn 'Bài làm của em' trước khi đính kèm ảnh trong ô chat; AI chỉ chép bước viết tay, em bắt buộc đối chiếu, sửa rồi gửi cho gia sư gợi mở.\n"
-             "- **Bàn phím Toán:** chọn ký hiệu, nhập bước làm và nhấn gửi vào hội thoại.\n"
-             "- **Giọng nói:** thu âm tiếng Việt, cho phép gửi đến Gemini để chép lời, kiểm tra rồi nhấn gửi bản chữ; không dùng khi chưa có đồng ý phù hợp.")
-    st.subheader("Dành cho học sinh")
-    st.write("1. Vào Gia sư Đường tròn, chọn đề hoặc chụp ảnh. 2. Nói điều em đã thử; gia sư hỗ trợ theo T1–T3. 3. Khi chưa hiểu, chọn Hỏi dễ hơn / Gợi bằng hình dung / Nhắc kiến thức nền. 4. Đối chiếu nhận định tạm của gia sư và tự sửa lập luận. 5. Có thể chọn Tự kiểm chứng hoặc Bài vận dụng độc lập khi cần, rồi tải nhật ký về máy.")
-    st.subheader("Dành cho giáo viên")
-    st.write("Cấu hình ADMIN_PASSWORD trong Streamlit Secrets, mở Góc giáo viên để xem nhật ký và nhập dữ liệu đánh giá thực tế. Có thể xuất CSV và bốn biểu đồ khi có cặp điểm trước/sau.")
-    st.subheader("Khác biệt giữa chatbot theo kịch bản và chatbot AI")
-    st.write("**Dự phòng:** Trợ lý dùng học liệu giáo viên và các quy tắc theo mạch kiến thức. Chế độ này chưa thể hiểu linh hoạt như Gemini; nhãn nguồn hiện rõ dưới mỗi phản hồi.")
-    st.write("**Gia sư AI:** Khi có GEMINI_API_KEY và ENABLE_GEMINI_FOR_STUDENTS=true, bật tùy chọn Gemini trong lượt học. Hệ thống gửi đề, lời em nhập và hội thoại gần nhất đến Gemini để trợ lý tiếp nối dựa trên tiến trình của em. Chỉ thử bằng nội dung giả định khi chưa có phê duyệt bảo vệ dữ liệu học sinh.")
-    st.subheader("Lưu ý đạo đức và kỹ thuật")
-    st.write("- Không nhập họ tên, địa chỉ, số điện thoại, thông tin sức khỏe hoặc dữ liệu riêng tư.\n"
-             "- Bản thử nghiệm dùng SQLite trên máy chủ. Khi triển khai trên Streamlit Community Cloud, dữ liệu có thể mất do hệ thống khởi động lại; cần sao lưu CSV và nâng cấp lưu trữ có kiểm soát trước khi triển khai chính thức.\n"
-             "- Mã HSxx không phải phương thức xác thực. Chỉ dùng cho thử nghiệm được nhà trường đồng ý; muốn áp dụng quy mô lớp cần xác thực và quy tắc truy cập dữ liệu.\n"
-             "- AI không được dùng để chấm điểm chính thức. Điểm trước/sau chỉ lấy từ bài kiểm tra độc lập có giám sát và rubric do giáo viên đánh giá.\n"
-             "- Ở bài vận dụng độc lập, gia sư tạm khóa gợi ý; để bảo đảm học sinh không dùng AI ngoài ứng dụng cần có giám sát lớp học.")
+    page_header("Hướng dẫn sử dụng", "Cách học chủ động, sử dụng công cụ an toàn và giới hạn của trợ lý.", "guide")
+    with st.container(key="v74_guide_group_0"):
+        st.subheader("Hỏi gia sư cho toàn bộ chủ đề Đường tròn")
+        st.write("Chọn **Gia sư Đường tròn**, nhập/chụp đề hoặc chọn một bài trong kho 40 bài. Trên máy tính, đề bài và góc hỗ trợ ở bên trái, hội thoại ở bên phải; trên điện thoại, dùng các liên kết để chuyển nhanh giữa hai khu vực. Em hãy tự viết bước đầu, xin gợi ý khi cần, rồi kiểm chứng và làm bài mới độc lập. Có học liệu Bài 13 đến Bài 17.")
+    with st.container(key="v74_guide_group_1"):
+        st.subheader("Công cụ học Toán")
+        st.write("- **Hình học động:** ở Góc hỗ trợ, mở mô hình và kéo thanh trượt; dự đoán trước khi nhấn xem nhận xét. Mô hình minh họa, không tự phân tích riêng hình trong đề.\n"
+                 "- **Ảnh bài làm:** chọn 'Bài làm của em' trước khi đính kèm ảnh trong ô chat; AI chỉ chép bước viết tay, em bắt buộc đối chiếu, sửa rồi gửi cho gia sư gợi mở.\n"
+                 "- **Bàn phím Toán:** chọn ký hiệu, nhập bước làm và nhấn gửi vào hội thoại.\n"
+                 "- **Giọng nói:** thu âm tiếng Việt, cho phép gửi đến Gemini để chép lời, kiểm tra rồi nhấn gửi bản chữ; không dùng khi chưa có đồng ý phù hợp.")
+    with st.container(key="v74_guide_group_2"):
+        st.subheader("Dành cho học sinh")
+        st.write("1. Vào Gia sư Đường tròn, chọn đề hoặc chụp ảnh. 2. Nói điều em đã thử; gia sư hỗ trợ theo T1–T3. 3. Khi chưa hiểu, chọn Hỏi dễ hơn / Gợi bằng hình dung / Nhắc kiến thức nền. 4. Đối chiếu nhận định tạm của gia sư và tự sửa lập luận. 5. Có thể chọn Tự kiểm chứng hoặc Bài vận dụng độc lập khi cần, rồi tải nhật ký về máy.")
+    with st.container(key="v74_guide_group_3"):
+        st.subheader("Dành cho giáo viên")
+        st.write("Cấu hình ADMIN_PASSWORD trong Streamlit Secrets, mở Góc giáo viên để xem nhật ký và nhập dữ liệu đánh giá thực tế. Có thể xuất CSV và bốn biểu đồ khi có cặp điểm trước/sau.")
+    with st.container(key="v74_guide_group_4"):
+        st.subheader("Khác biệt giữa chatbot theo kịch bản và chatbot AI")
+        st.write("**Dự phòng:** Trợ lý dùng học liệu giáo viên và các quy tắc theo mạch kiến thức. Chế độ này chưa thể hiểu linh hoạt như Gemini; nhãn nguồn hiện rõ dưới mỗi phản hồi.")
+        st.write("**Gia sư AI:** Khi có GEMINI_API_KEY và ENABLE_GEMINI_FOR_STUDENTS=true, bật tùy chọn Gemini trong lượt học. Hệ thống gửi đề, lời em nhập và hội thoại gần nhất đến Gemini để trợ lý tiếp nối dựa trên tiến trình của em. Chỉ thử bằng nội dung giả định khi chưa có phê duyệt bảo vệ dữ liệu học sinh.")
+    with st.container(key="v74_guide_group_5"):
+        st.subheader("Lưu ý đạo đức và kỹ thuật")
+        st.write("- Không nhập họ tên, địa chỉ, số điện thoại, thông tin sức khỏe hoặc dữ liệu riêng tư.\n"
+                 "- Bản thử nghiệm dùng SQLite trên máy chủ. Khi triển khai trên Streamlit Community Cloud, dữ liệu có thể mất do hệ thống khởi động lại; cần sao lưu CSV và nâng cấp lưu trữ có kiểm soát trước khi triển khai chính thức.\n"
+                 "- Mã HSxx không phải phương thức xác thực. Chỉ dùng cho thử nghiệm được nhà trường đồng ý; muốn áp dụng quy mô lớp cần xác thực và quy tắc truy cập dữ liệu.\n"
+                 "- AI không được dùng để chấm điểm chính thức. Điểm trước/sau chỉ lấy từ bài kiểm tra độc lập có giám sát và rubric do giáo viên đánh giá.\n"
+                 "- Ở bài vận dụng độc lập, gia sư tạm khóa gợi ý; để bảo đảm học sinh không dùng AI ngoài ứng dụng cần có giám sát lớp học.")
 
 
 init_state()
@@ -1803,7 +1829,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.3 · Giao diện Mẫu 1")
+    st.caption("V7.4 · Giao diện Mẫu 1 đồng bộ")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
@@ -1822,12 +1848,14 @@ with st.sidebar:
         elif isinstance(active, dict) and active.get("session_closed"):
             st.sidebar.caption("Hướng dẫn đã dừng · chưa xác nhận hoàn thành")
 
-if selected == "Trang chủ": home()
-elif selected == "Gia sư Đường tròn": circle_topic_tutor()
-elif selected == "Học liệu": library_page()
-elif selected == "Nhật ký cá nhân": personal_log()
-elif selected == "Góc giáo viên": teacher_dashboard()
-else: guide()
+route_keys = {"Trang chủ": "home", "Gia sư Đường tròn": "tutor", "Học liệu": "library", "Nhật ký cá nhân": "journal", "Góc giáo viên": "teacher", "Hướng dẫn": "guide"}
+with st.container(key="v74_" + route_keys.get(selected, "guide")):
+    if selected == "Trang chủ": home()
+    elif selected == "Gia sư Đường tròn": circle_topic_tutor()
+    elif selected == "Học liệu": library_page()
+    elif selected == "Nhật ký cá nhân": personal_log()
+    elif selected == "Góc giáo viên": teacher_dashboard()
+    else: guide()
 
 st.markdown('<div class="foot">TRỢ LÝ GỢI MỞ TOÁN 9 • HỌC SINH TỰ TƯ DUY, GIÁO VIÊN GIỮ VAI TRÒ CHỦ ĐẠO<br/>Bản thử nghiệm sư phạm · Nội dung cần được giáo viên kiểm duyệt trước khi sử dụng chính thức.</div>', unsafe_allow_html=True)
 

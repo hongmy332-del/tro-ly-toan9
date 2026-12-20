@@ -195,8 +195,16 @@ def render_home(lessons, exercises):
 
 
 def render_library(lessons, exercises_for_lesson):
-    st.title("Học liệu Chương V – Đường tròn")
-    st.caption("Toán 9 · Kết nối tri thức. Chọn bài để xem kiến thức trọng tâm và các bài luyện.")
+    from ui_v74 import page_header, panel_title
+    page_header("Học liệu Chương V – Đường tròn", "Toán 9 · Kết nối tri thức. Chọn bài để xem kiến thức trọng tâm và bài luyện.", "library")
+    with st.container(key="v74_library_card"):
+        a, b = st.columns(2)
+        a.metric("Bài học", len(lessons))
+        b.metric("Bài luyện tập", sum(len(exercises_for_lesson(lid)) for lid in lessons))
+        st.button("Vào gia sư để luyện tập", key="v73_library_tutor", icon=":material/arrow_forward:",
+                  type="primary", on_click=navigate, args=("Gia sư Đường tròn",))
+        st.caption("Nếu đang có lượt học, gia sư tiếp tục lượt hiện tại. Không tự xóa bài hoặc dữ liệu đã nhập.")
+    panel_title("Danh sách bài học")
     with st.container(key="v73_lessons"):
         for lid, lesson in lessons.items():
             exercises = exercises_for_lesson(lid)
@@ -208,6 +216,4 @@ def render_library(lessons, exercises_for_lesson):
                 st.markdown("**Bài luyện trong ngân hàng**")
                 for exercise in exercises:
                     st.write(f"{exercise['id']} · {exercise['title']}")
-    st.button("Vào gia sư để luyện tập", key="v73_library_tutor", icon=":material/arrow_forward:",
-              type="primary", on_click=navigate, args=("Gia sư Đường tròn",))
-    st.caption("Nếu đang có lượt học, gia sư tiếp tục lượt hiện tại. Không tự xóa bài hoặc dữ liệu đã nhập.")
+
