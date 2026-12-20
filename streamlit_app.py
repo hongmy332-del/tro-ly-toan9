@@ -754,11 +754,7 @@ def teacher_dashboard():
 
 def circle_topic_tutor():
     """Gia sư hội thoại theo tiến trình, giữ mạch điều khiển ở nền."""
-    if st.session_state.get("v53_debug"):
-        st.warning(
-            "V5.3 DEBUG | " + st.session_state["v53_debug"]
-        )
-
+    # Technical diagnostics remain in session state; pupils see the reply source.
     page_header("Gia sư Đường tròn", "Chương V · Tự tìm hướng giải, kiểm chứng và trình bày.", "tutor", navy=True)
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
@@ -1829,7 +1825,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.4 · Giao diện Mẫu 1 đồng bộ")
+    st.caption("V7.5 · Sẵn sàng thực nghiệm · Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":

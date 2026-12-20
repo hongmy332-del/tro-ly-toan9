@@ -6,9 +6,11 @@ import streamlit as st
 from research_protocol_v71 import cohort_template, inspect_cohort, summary_csv, validate_plan
 from research_data_v59 import RUBRIC_LABELS
 from ui_v74 import panel_title
+from research_readiness_ui_v75 import readiness_panel, descriptive_panel
 
 
 def cohort_panel(revision):
+    deployed = revision
     st.subheader("V7.1 – Quản lý đợt thực nghiệm")
     st.caption("Một bảng CSV cho cả đợt; giáo viên chấm bài độc lập, lưu tệp ngoại tuyến. "
                "Không nhập tên thật, lớp, bài làm, ảnh hay hội thoại. Không lưu bền vững trên máy chủ.")
@@ -34,6 +36,7 @@ def cohort_panel(revision):
         st.info(str(exc))
         return
     scope = f"{kind}_{batch}_{n}_{revision}"
+    readiness_panel(kind,batch,n,revision,deployed,scope)
     if kind == "study" and not st.checkbox(
         "Tôi đã kiểm tra các điều kiện trên cho đợt này và cam kết chỉ nhập điểm thực, không dùng điểm giả lập",
         key=f"v71_confirm_{scope}"
@@ -89,6 +92,7 @@ def cohort_panel(revision):
             st.warning("Cỡ mẫu rất nhỏ; không công bố bảng có nguy cơ nhận diện gián tiếp.")
     else:
         st.info("Chưa đủ cặp để tính chênh lệch; không coi dữ liệu thiếu là điểm 0.")
+    descriptive_panel(r, scope)
     st.download_button("Xuất tổng hợp đợt (CSV, không mã HS)",summary_csv(r),
                        f"khkt_v71_{scope}_summary.csv",mime="text/csv",key=f"v71_summary_{scope}")
     st.caption("Chỉ là mô tả trên các cặp đủ điểm; không kết luận quan hệ nhân quả. "
