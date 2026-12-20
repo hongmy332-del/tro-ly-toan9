@@ -110,8 +110,8 @@ class DrawingTests(unittest.TestCase):
         app=Path(__file__).resolve().parents[1].joinpath("streamlit_app.py").read_text(
             encoding="utf-8")
         self.assertIn('support_col, chat_col = st.columns([1.25, 1.85]',app)
-        self.assertLess(app.index('st.markdown("### 📄 Đề bài đang học")'),
-                        app.index('st.markdown("### 📐 Hình vẽ hỗ trợ")'))
+        self.assertLess(app.index('panel_title("📄 Đề bài đang học", anchor="v74-problem")'),
+                        app.index('panel_title("Hình vẽ hỗ trợ", tone="purple")'))
         self.assertNotIn('with st.expander("📄 Đề bài đang học"',app)
 
     def test_simple_lesson_templates(self):
