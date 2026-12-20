@@ -12,6 +12,7 @@ from research_protocol_v71 import planned_rows, COLUMNS, inspect_cohort
 from research_data_v59 import RUBRIC_KEYS
 from research_readiness_v75 import descriptive_text
 from test_v75_geometry_hotfix import PROBLEM as LIVE_GEOMETRY_PROBLEM
+from test_v75_practice_geometry_v758 import PROBLEMS as PRACTICE_PROBLEMS
 
 URL=os.environ.get("V75_TEST_URL","http://127.0.0.1:8507")
 OUT=Path(os.environ.get("V75_SCREENSHOTS","/tmp/v75-ui-screenshots"));OUT.mkdir(parents=True,exist_ok=True)
@@ -66,6 +67,39 @@ def reported_geometry(page,width):
     expect(iframe).to_have_count(1,timeout=15000)
     assert page.get_by_test_id("stException").count()==0
     print(f"V7.5.7 reported geometry iframe {width}: PASS (external applet not exercised)",flush=True)
+
+def practice_geometry(page,width,index):
+    page.route("https://www.geogebra.org/apps/deployggb.js",lambda route:route.abort())
+    page.get_by_role("button",name="Bắt đầu học ngay").click()
+    box=page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm")
+    expect(box).to_be_visible(timeout=15000)
+    box.fill(PRACTICE_PROBLEMS[index])
+    page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click()
+    expect(page.locator('.v74-stage[aria-current="step"] strong')).to_have_text("T1",timeout=20000)
+    ggb=page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True)
+    expect(ggb).to_be_visible(timeout=15000)
+    ggb.click()
+    # The iframe includes the real command payload; external JS is deliberately
+    # blocked in CI. Test each independent view as actually selected in the UI.
+    scenarios=[
+        [(None,('I=(0,0)','Z=(5,0)','s1=Segment(I,X)'))],
+        [(None,('c=Circle(I,4)','s2=Segment(I,F)','s3=Segment(I,G)'))],
+        [(None,('c=Circle(O,10)','s2=Segment(O,B)')),('Hình vành khuyên (yêu cầu thứ hai)',('c=Circle(O,10)','c2=Circle(O,4)'))],
+        [(None,('c=Circle(I,6)','Q=(10,0)','s4=Segment(Q,X)'))],
+        [(None,('c=Circle(O,8)','c2=Circle(P,3)','P=(4,0)')),('Hai tâm cách 5 cm',('c=Circle(O,8)','c2=Circle(P,3)','P=(5,0)')),('Hai tâm cách 12 cm',('c=Circle(O,8)','c2=Circle(P,3)','P=(12,0)'))],
+    ]
+    for option,needles in scenarios[index]:
+        if option: page.get_by_text(option,exact=True).click()
+        iframe=page.locator('iframe'+''.join(f'[srcdoc*="{needle}"]' for needle in needles))
+        expect(iframe).to_have_count(1,timeout=20000)
+        if index==1:
+            assert r"42\u00b0" in iframe.get_attribute("srcdoc") and r"58\u00b0" in iframe.get_attribute("srcdoc")
+        if index==2 and option is None:
+            assert r"72\u00b0" in iframe.get_attribute("srcdoc")
+        assert page.get_by_text("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.",exact=True).count()==0
+        assert page.get_by_text("Hình tự dựng chưa được kiểm chứng.",exact=True).count()==0
+        assert page.get_by_test_id("stException").count()==0
+    print(f"V7.5.8 P{index+1} {width}: {len(scenarios[index])} rendered iframe payload(s) PASS",flush=True)
 
 def student(page,width):
     page.get_by_role("button",name="Bắt đầu học ngay").click()
@@ -145,6 +179,13 @@ if __name__=="__main__":
             expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
             reported_geometry(page,width)
             page.close()
+            for index in range(len(PRACTICE_PROBLEMS)):
+                page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1)
+                page.goto(URL,wait_until="domcontentloaded")
+                expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
+                practice_geometry(page,width,index)
+                page.close()
+
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,accept_downloads=True)
             page.goto(URL,wait_until="domcontentloaded")
             expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)

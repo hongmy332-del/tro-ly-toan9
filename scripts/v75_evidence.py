@@ -13,7 +13,7 @@ sys.path[:0]=[str(ROOT),str(ROOT/"tests")]
 from test_v75_quality_geometry import cases
 
 PROTECTED=("pedagogical_controller.py","geometry_constraints_v63.py","geometry_plan_v61.py",
-           "geometry_extended_v61.py","geometry_geogebra_v60.py","geometry_diagram_v57.py",
+           "geometry_extended_v61.py","geometry_practice_v758.py","geometry_geogebra_v60.py","geometry_diagram_v57.py",
            "research_protocol_v71.py","research_data_v59.py","session_resume_v591.py",
            "browser_autosave_v592.js","chapter_v_knowledge_v56.json","circle_curriculum.py")
 

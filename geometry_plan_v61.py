@@ -615,6 +615,10 @@ def _verified_local_geometry_legacy(problem):
 
 def verified_local_geometry(problem):
     """Keep established constructions; extend only independently parsed cases."""
+    from geometry_practice_v758 import practice_options
+    practice = practice_options(problem)
+    if practice:
+        return next(iter(practice.values()))  # first view; UI exposes all selections
     from geometry_extended_v61 import parse_extended_geometry
     # Preserve all previously verified renderers; only use the new engine
     # when a complete independently parsed constraint graph is available.

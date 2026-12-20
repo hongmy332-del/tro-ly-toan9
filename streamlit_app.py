@@ -1177,6 +1177,10 @@ def circle_topic_tutor():
                             view_state=ss.get("v61_geometry_view",{})
                             active_view=view_state.get("part") if view_state.get("digest")==digest else None
                             spec=geometry_for_part(problem_text,spec,active_view)
+                            if spec.get("practice_family")=="P1":
+                                st.caption("Chỉ dựng điểm và đoạn theo giả thiết; em tự xác định đường tròn cần tìm.")
+                            elif spec.get("practice_family")=="P2":
+                                st.caption("Bán kính minh họa vì đề không cho bán kính; chỉ ghi số đo hai cung đã cho.")
                             components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
                             if spec["kind"] == "structured":
                                 if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
@@ -1825,7 +1829,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.5.7 · Bản vá dựng hình · Mẫu 1")
+    st.caption("V7.5.8 · Bản vá dựng hình thực nghiệm · Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
