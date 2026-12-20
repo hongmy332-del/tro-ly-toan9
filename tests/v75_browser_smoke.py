@@ -112,7 +112,7 @@ def practice_geometry(page,width,index):
             chat_input.fill(step)
             chat_input.press("Enter")
             expect(page.get_by_test_id("stChatMessage").last).to_contain_text(expected,timeout=20000)
-        expect(page.get_by_text("✅ Bài học đã hoàn thành sau khi đối chiếu dữ kiện và lời giải.",exact=True)).to_be_visible(timeout=15000)
+        expect(page.get_by_role("status").filter(has_text="Bài học đã hoàn thành sau khi đối chiếu dữ kiện và lời giải.")).to_be_visible(timeout=15000)
         expect(chat_input).to_be_disabled(timeout=15000)
         expect(page.locator('iframe[srcdoc*="I=(0,0)"][srcdoc*="Z=(5,0)"][srcdoc*="s1=Segment(I,X)"]')).to_have_count(1,timeout=15000)
         shot(page,"p1_completion_no_loop",width)
