@@ -11,6 +11,7 @@ sys.path.insert(0,str(ROOT))
 from research_protocol_v71 import planned_rows, COLUMNS, inspect_cohort
 from research_data_v59 import RUBRIC_KEYS
 from research_readiness_v75 import descriptive_text
+from test_v75_geometry_hotfix import PROBLEM as LIVE_GEOMETRY_PROBLEM
 
 URL=os.environ.get("V75_TEST_URL","http://127.0.0.1:8507")
 OUT=Path(os.environ.get("V75_SCREENSHOTS","/tmp/v75-ui-screenshots"));OUT.mkdir(parents=True,exist_ok=True)
@@ -41,6 +42,30 @@ def fixture():
     f=io.StringIO(newline="")
     w=csv.DictWriter(f,fieldnames=COLUMNS);w.writeheader();w.writerows(rows)
     return f.getvalue().encode("utf-8-sig")
+
+def reported_geometry(page,width):
+    """Exercise the reported text through Streamlit, not just parser calls.
+    The real external GeoGebra script is deliberately blocked in CI; verify
+    that the verified automatic construction (not blank manual mode) is
+    actually delivered to the iframe. The live applet is a separate check.
+    """
+    page.route("https://www.geogebra.org/apps/deployggb.js",lambda route:route.abort())
+    page.get_by_role("button",name="Bắt đầu học ngay").click()
+    box=page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm")
+    expect(box).to_be_visible(timeout=15000)
+    box.fill(LIVE_GEOMETRY_PROBLEM)
+    page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click()
+    expect(page.locator('.v74-stage[aria-current="step"] strong')).to_have_text("T1",timeout=20000)
+    ggb=page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True)
+    expect(ggb).to_be_visible(timeout=15000)
+    ggb.click()
+    expect(page.get_by_text("Tự dựng hình",exact=True)).to_be_visible(timeout=15000)
+    expect(page.get_by_text("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.",exact=True)).to_have_count(0)
+    expect(page.get_by_text("Hình tự dựng chưa được kiểm chứng.",exact=True)).to_have_count(0)
+    iframe=page.locator('iframe[srcdoc*="c=Circle(O,5)"][srcdoc*="q2=Segment((0,0),(0,3))"][srcdoc*="l1=Line((-6.5,3),(6.5,3))"]')
+    expect(iframe).to_have_count(1,timeout=15000)
+    assert page.get_by_test_id("stException").count()==0
+    print(f"V7.5.7 reported geometry iframe {width}: PASS (external applet not exercised)",flush=True)
 
 def student(page,width):
     page.get_by_role("button",name="Bắt đầu học ngay").click()
@@ -115,6 +140,11 @@ if __name__=="__main__":
         exe=os.environ.get("V75_CHROMIUM")
         browser=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
         for width,height in [(1440,900),(390,844)]:
+            page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,accept_downloads=True)
+            page.goto(URL,wait_until="domcontentloaded")
+            expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
+            reported_geometry(page,width)
+            page.close()
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,accept_downloads=True)
             page.goto(URL,wait_until="domcontentloaded")
             expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)

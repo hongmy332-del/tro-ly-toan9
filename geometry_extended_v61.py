@@ -138,13 +138,33 @@ def named_annulus(given,goals):
     return spec
 
 def point_or_line(given,goals):
-    m=re.fullmatch(r"cho duong tron\s*"+CIRCLE,given[0])
-    if not m or len(given)<2: return None
+    # Accept a bounded Vietnamese line-circle family, including a joined
+    # circle/line hypothesis. Never discard arbitrary construction clauses.
+    line_pattern=(r"(?:biet\s+)?duong thang\s+([a-z])\s+cach\s+(?:tam\s+)?([a-z])"
+                  r"\s+(?:mot\s+khoang\s+)?(?:(?:bang|la|dung)\s+)?"+NUM+r"\s*cm")
+    joined=re.fullmatch(r"cho duong tron\s*"+CIRCLE+r"\s*(?:va|,)\s*("+line_pattern+r")",given[0])
+    m=joined or re.fullmatch(r"cho duong tron\s*"+CIRCLE,given[0])
+    if not m: return None
     o,R=m[1].upper(),number(m[2])
-    p=re.fullmatch(r"(?:lay|cho)\s+diem\s+([a-z])\s+sao cho\s+([a-z]{2})\s*=\s*"+NUM+r"\s*cm",given[1])
-    l=re.fullmatch(r"duong thang\s+([a-z])\s+cach\s+(?:tam\s+)?([a-z])\s+"+NUM+r"\s*cm",given[1])
+    p=None
+    if joined:
+        l=re.fullmatch(line_pattern,joined[3])
+        rest=given[1:]
+    else:
+        if len(given)<2: return None
+        p=re.fullmatch(r"(?:lay|cho)\s+diem\s+([a-z])\s+sao cho\s+([a-z]{2})\s*=\s*"+NUM+r"\s*cm",given[1])
+        l=re.fullmatch(line_pattern,given[1])
+        rest=given[2:]
     if not (p or l): return None
-    if len(given)!=2 or not goals: fail()
+    # A drawing request or a student's standalone help request is not a new
+    # constraint. Ignore only these complete, explicitly allowlisted clauses.
+    neutral={"ve hinh minh hoa","hay ve hinh minh hoa","ve hinh",
+             "em chua biet bat dau tu dau","em chua biet bat dau",
+             "em chua biet lam","hay goi mo de em tu giai"}
+    if p:
+        if rest or not goals: fail()
+    elif any(item not in neutral for item in rest) or not goals:
+        fail()
     spec=spec_base(o,R)
     if p:
         dim(spec,R,(0.,0.),(0.,R),f"R = {R:g} cm")
@@ -169,7 +189,11 @@ def point_or_line(given,goals):
         else: label(spec,"0 cm",(.3*R,-.3*R),f"Khoảng cách từ {o} đến {name} = 0 cm")
         label(spec,name,(.8*extent,d-.12*max(R,d)),f"Đường thẳng {name}")
         # The given distance is shown, not the number of intersections.
-        allowed=r"xac dinh vi tri tuong doi cua duong thang\s+"+name+r"\s+va duong tron\s*\("+o.lower()+r"\)"
+        allowed=(r"xac dinh vi tri tuong doi cua duong thang\s+"+name
+                 +r"\s+(?:va|doi voi|so voi)\s+duong tron(?:\s*\("+o.lower()+r"\))?")
+        spec["details"]=[f"Đường tròn tâm {o}, bán kính {R:g} cm.",
+                         f"Đường thẳng {name}, khoảng cách đến tâm {o} là {d:g} cm."]
+
     if any(not re.fullmatch(allowed,g) for g in goals): fail()
     return spec
 

@@ -1825,7 +1825,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.5 · Sẵn sàng thực nghiệm · Mẫu 1")
+    st.caption("V7.5.7 · Bản vá dựng hình · Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
