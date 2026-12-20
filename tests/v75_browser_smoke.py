@@ -99,6 +99,24 @@ def practice_geometry(page,width,index):
         assert page.get_by_text("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.",exact=True).count()==0
         assert page.get_by_text("Hình tự dựng chưa được kiểm chứng.",exact=True).count()==0
         assert page.get_by_test_id("stException").count()==0
+    if index == 0:
+        # Actual student UI regression: short, natural responses over
+        # multiple reruns, with the verified P1 construction still in place.
+        chat_input = page.get_by_test_id("stChatInput").get_by_role("textbox")
+        for step, expected in [
+            ("Em chưa biết", "IZ bằng bao nhiêu"),
+            ("5cm", "có cùng thuộc đường tròn tâm I không"),
+            ("thuộc 1 đường tròn", "Bán kính của đường tròn tâm I bằng bao nhiêu"),
+            ("5cm", "Bài giải đã hoàn thành"),
+        ]:
+            chat_input.fill(step)
+            chat_input.press("Enter")
+            expect(page.get_by_test_id("stChatMessage").last).to_contain_text(expected,timeout=20000)
+        expect(page.get_by_text("✅ Bài học đã hoàn thành sau khi đối chiếu dữ kiện và lời giải.",exact=True)).to_be_visible(timeout=15000)
+        expect(chat_input).to_be_disabled(timeout=15000)
+        expect(page.locator('iframe[srcdoc*="I=(0,0)"][srcdoc*="Z=(5,0)"][srcdoc*="s1=Segment(I,X)"]')).to_have_count(1,timeout=15000)
+        shot(page,"p1_completion_no_loop",width)
+        print(f"V7.5.11 P1 short answers, actual completion and disabled chat {width}: PASS",flush=True)
     print(f"V7.5.8 P{index+1} {width}: {len(scenarios[index])} rendered iframe payload(s) PASS",flush=True)
 
 def student(page,width):
