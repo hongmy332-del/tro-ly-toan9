@@ -620,7 +620,12 @@ def _ai_reply_validation_reason(value: Any, stage: str = "exploring") -> str | N
         return "reply_too_long"
     if v.count("?") > 1:
         return "too_many_questions"
-    if re.search(r"(?im)^\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)", value):
+    # Preserve one concrete hint but reject common Markdown variants of
+    # complete worked solutions, including numbered multi-step lists.
+    # Check the original line breaks before _clean_ai_reply flattens them.
+    headings = r"(?im)^\s*(?:#{1,6}\s+)?(?:\*{1,2}|_{1,2})?\s*(?:bước\s+\d+\s*[:.)]|lời giải\s*:|đáp án\s*:|kết quả cuối\s*:)"
+    numbered = r"(?m)^\s*(?:\*{1,2}|_{1,2})?\s*\d{1,2}[.)]\s+\S"
+    if re.search(headings, value) or len(re.findall(numbered, value)) >= 2:
         return "solution_format"
     if any(term in v.lower() for term in (
         "lời giải hoàn chỉnh", "đáp án đúng là", "đáp án cuối cùng", "do đó đáp số",

@@ -1,0 +1,51 @@
+name: V7.5 student journey, research readiness and technical evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, release/v75-research-readiness-20261220]
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ADMIN_PASSWORD: synthetic-v75-only
+      ENABLE_GEMINI_FOR_STUDENTS: 'false'
+      ALLOW_LEGACY_RAW_PILOT_STORAGE: 'false'
+      GITHUB_TEST_REPORT_TOKEN: ''
+      DATABASE_PATH: /tmp/v75-ci-synthetic.db
+      V75_TEST_URL: http://127.0.0.1:8507
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install application and browser test dependencies
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Run V7.5 independent math, tutoring, end-to-end and research checks
+        run: python scripts/v75_evidence.py
+      - name: Run rendered student and teacher journeys
+        run: |
+          set -eu
+          streamlit run streamlit_app.py --server.headless true --server.port 8507 --server.address 127.0.0.1 --browser.gatherUsageStats false > /tmp/v75-server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8507/_stcore/health; then break; fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8507/_stcore/health
+          python tests/v75_browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v75-synthetic-technical-evidence
+          path: |
+            /tmp/v75-technical-evidence.json
+            /tmp/v75-ui-screenshots/
+            /tmp/v75-server.log
+          if-no-files-found: ignore

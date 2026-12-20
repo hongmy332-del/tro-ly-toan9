@@ -1,0 +1,124 @@
+"""V7.5 rendered student and teacher flow at desktop/phone. All inputs synthetic."""
+import csv
+import io
+import os
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from research_protocol_v71 import planned_rows, COLUMNS, inspect_cohort
+from research_data_v59 import RUBRIC_KEYS
+from research_readiness_v75 import descriptive_text
+
+URL=os.environ.get("V75_TEST_URL","http://127.0.0.1:8507")
+OUT=Path(os.environ.get("V75_SCREENSHOTS","/tmp/v75-ui-screenshots"));OUT.mkdir(parents=True,exist_ok=True)
+PASSWORD=os.environ.get("ADMIN_PASSWORD","synthetic-v75-only")
+REV="a2f0210b"
+PROBLEM="Cho đường tròn (K; 7 cm). Lấy điểm M sao cho KM = 4 cm. Xác định vị trí của điểm M đối với đường tròn (K)."
+
+def shot(page,name,width):
+    assert page.get_by_test_id("stException").count()==0
+    assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
+    page.screenshot(path=OUT/f"{name}_{width}.png")
+
+def nav(page,label,mobile):
+    sidebar=page.get_by_test_id("stSidebar")
+    expand=page.locator('[data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"]')
+    if expand.is_visible():expand.click()
+    button=sidebar.get_by_role("button",name=label,exact=True)
+    expect(button).to_be_in_viewport(timeout=15000);button.click()
+    if mobile:
+        collapse=sidebar.locator('[data-testid="stCollapseSidebarButton"],[data-testid="stSidebarCollapseButton"]')
+        if collapse.is_visible():collapse.click()
+        expect(expand).to_be_visible(timeout=15000)
+
+def fixture():
+    rows=planned_rows("synthetic","TEST01",40,REV)
+    for i,scores in [(0,[1,1,1,0,1]),(1,[2,2,3,2,3]),(2,[0]*5)]:
+        rows[i].update(zip(RUBRIC_KEYS,map(str,scores)))
+    f=io.StringIO(newline="")
+    w=csv.DictWriter(f,fieldnames=COLUMNS);w.writeheader();w.writerows(rows)
+    return f.getvalue().encode("utf-8-sig")
+
+def student(page,width):
+    page.get_by_role("button",name="Bắt đầu học ngay").click()
+    expect(page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm")).to_be_visible(timeout=15000)
+    page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill(PROBLEM)
+    page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click()
+    expect(page.locator('.v74-stage[aria-current="step"] strong')).to_have_text("T1",timeout=20000)
+    input=page.get_by_test_id("stChatInput").get_by_role("textbox")
+    for step,stage,expected in [("Em chưa biết bắt đầu.","T1","KM và bán kính"),
+            ("Em kết luận điểm M nằm ngoài đường tròn (K).","T2","chưa phù hợp"),
+            ("Em kết luận điểm M nằm trong đường tròn (K).","T2","đúng với dữ kiện"),
+            ("Em muốn trình bày lời giải.","T3","tự viết một câu")]:
+        input.fill(step);input.press("Enter")
+        expect(page.get_by_test_id("stChatMessage").last).to_contain_text(expected,timeout=20000)
+        expect(page.locator('.v74-stage[aria-current="step"] strong')).to_have_text(stage,timeout=15000)
+    assert page.get_by_text("V5.3 DEBUG",exact=False).count()==0
+    page.locator("#v74-chat").scroll_into_view_if_needed()
+    shot(page,"student_t3",width)
+
+def teacher(page,width):
+    mobile=width<500
+    nav(page,"Góc giáo viên",mobile)
+    expect(page.get_by_role("textbox",name="Mật khẩu giáo viên")).to_be_visible(timeout=20000)
+    expect(page.get_by_text("V7.5 – Chuẩn bị thực nghiệm và kiểm tra kế hoạch",exact=True)).to_have_count(0)
+    page.get_by_role("textbox",name="Mật khẩu giáo viên").fill(PASSWORD)
+    page.get_by_role("button",name="Đăng nhập",exact=True).click()
+    expect(page.get_by_role("tab")).to_have_count(6,timeout=20000)
+    page.get_by_role("tab",name="📈 KHKT: minh chứng ẩn danh").click()
+    rev=page.get_by_role("textbox",name="Mã phiên bản cố định của đợt")
+    rev.fill(REV);rev.press("Enter")
+    expect(page.locator(f".st-key-v71_template_synthetic_TEST01_1_{REV}")).to_be_visible(timeout=15000)
+    n=page.get_by_role("spinbutton",name="Số mã HS dự kiến")
+    n.fill("40");n.press("Enter")
+    expect(page.locator(f".st-key-v71_template_synthetic_TEST01_40_{REV}")).to_be_visible(timeout=15000)
+    page.get_by_text("V7.5 – Chuẩn bị thực nghiệm và kiểm tra kế hoạch",exact=True).click()
+    expect(page.get_by_text("20 mã A trước/B sau · 20 mã B trước/A sau · 80 dòng CSV.",exact=False)).to_be_visible(timeout=15000)
+    preparation=page.locator(f".st-key-v75_preparation_synthetic_TEST01_40_{REV}").get_by_role("button")
+    expect(preparation).to_be_visible()
+    with page.expect_download() as dl:preparation.click()
+    text=Path(dl.value.path()).read_text(encoding="utf-8")
+    assert "GIẢ LẬP" in text and "80" in text and "HS01" not in text and REV in text
+    page.get_by_text("V7.5 – Chuẩn bị thực nghiệm và kiểm tra kế hoạch",exact=True).scroll_into_view_if_needed()
+    shot(page,"preparation_40",width)
+    raw=fixture()
+    upload=page.get_by_test_id("stFileUploader").filter(has_text="Nhập lại bảng V7.1 đã chấm").locator("input[type=file]")
+    upload.set_input_files({"name":"V75_SYNTHETIC_ONLY.csv","mimeType":"text/csv","buffer":raw})
+    expect(page.get_by_text("Tệp đúng cấu trúc, đúng đợt và phân công mẫu đề.",exact=True)).to_be_visible(timeout=20000)
+    page.get_by_text("V7.5 – Báo cáo mô tả và giới hạn",exact=True).click()
+    expect(page.get_by_text("1/40 (2.5%)",exact=False)).to_be_visible(timeout=15000)
+    btn=page.locator(f".st-key-v75_descriptive_synthetic_TEST01_40_{REV}").get_by_role("button")
+    expect(btn).to_be_visible()
+    with page.expect_download() as dl:btn.click()
+    assert Path(dl.value.path()).read_text(encoding="utf-8")==descriptive_text(inspect_cohort(raw,"synthetic","TEST01",40,REV))
+    page.get_by_text("V7.5 – Báo cáo mô tả và giới hạn",exact=True).scroll_into_view_if_needed()
+    shot(page,"descriptive",width)
+    # Real mode: preparation is allowed, but scoring/import remains locked.
+    page.get_by_text("Thực nghiệm học sinh",exact=True).click()
+    expect(page.get_by_text("Chỉ tiếp tục khi có sự chấp thuận của trường",exact=False)).to_be_visible(timeout=15000)
+    batch=page.get_by_role("textbox",name="Mã đợt (không chứa thông tin cá nhân)")
+    expect(batch).to_have_value("")
+    batch.fill("DOT01");batch.press("Enter")
+    expect(page.get_by_text("Loại dữ liệu hoặc mã đợt không hợp lệ",exact=False)).to_have_count(0,timeout=15000)
+    rev=page.get_by_role("textbox",name="Mã phiên bản cố định của đợt");rev.fill(REV);rev.press("Enter")
+    expect(page.get_by_text("Tôi đã kiểm tra các điều kiện trên cho đợt này và cam kết chỉ nhập điểm thực, không dùng điểm giả lập",exact=True)).to_be_visible(timeout=15000)
+    expect(page.get_by_role("button",name="Tải bảng kế hoạch và chấm điểm CSV")).to_have_count(0)
+    expect(page.get_by_text("V7.5 – Chuẩn bị thực nghiệm và kiểm tra kế hoạch",exact=True)).to_be_visible()
+    page.get_by_role("button",name="Đăng xuất khu vực giáo viên").click()
+    expect(page.get_by_role("textbox",name="Mật khẩu giáo viên")).to_be_visible(timeout=15000)
+
+if __name__=="__main__":
+    with sync_playwright() as p:
+        exe=os.environ.get("V75_CHROMIUM")
+        browser=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
+        for width,height in [(1440,900),(390,844)]:
+            page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,accept_downloads=True)
+            page.goto(URL,wait_until="domcontentloaded")
+            expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
+            student(page,width);teacher(page,width)
+            print(f"V7.5 browser {width}x{height}: PASS",flush=True)
+            page.close()
+        browser.close()
