@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, release/v75-research-readiness-20261220]
+    branches: [main, release/v75-research-readiness-20261220, hotfix/v757-natural-line-circle-20261220]
 permissions:
   contents: read
 jobs:
