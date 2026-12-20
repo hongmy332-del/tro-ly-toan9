@@ -24,7 +24,7 @@ from pedagogical_controller import (
     finish_requested,
     finish_conditioned_on_correctness,
 )
-from lesson_completion import verify_lesson_completion, b14_midpoint_guidance, verify_p1_completion
+from lesson_completion import verify_lesson_completion, b14_midpoint_guidance, p1_dialogue
 from unified_pedagogy_v55 import arithmetic_error, scaffold, off_topic, diagnose_task_mismatch
 from b14_misconception_v55 import student_assumes_unproved_right_angle, correction_hint
 from b15_misconception_v55 import annulus_formula_misconception, correction_hint as b15_correction_hint
@@ -1431,8 +1431,9 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             pedagogy_state["conclusion_verified"] = True
             return final_reply, "Xác nhận hoàn thành B14 · kiểm chứng toán học", meta
 
-    # P1: check affirmative mathematical evidence across turns before Gemini.
-    checked_p1 = verify_p1_completion(problem, student_step, messages)
+    # P1: own the whole scoped dialogue, not only the terminal match.
+    checked_p1 = p1_dialogue(problem, student_step, messages,
+                             end_requested=finish_requested(student_step))
     if checked_p1 is not None and checked_p1[1]:
         meta["lesson"] = "b13"
         pedagogy_state["conclusion_verified"] = True
@@ -1455,6 +1456,13 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         pedagogy_state["stage"] = "concluded"
         pedagogy_state["stage_label"] = "T2 – Kiểm chứng kết luận"
         return checked_p1[0], "Xác nhận hoàn thành B13 · kiểm chứng toán học", meta
+
+    if checked_p1 is not None and not finish_requested(student_step):
+        meta["lesson"] = "b13"
+        meta["diagnostic"] = "P1: gợi mở đúng ý còn thiếu, không hỏi lại ý đã kiểm chứng"
+        meta["support_level"] = "Gợi mở B13 · theo bằng chứng học sinh"
+        meta["fallback_reason"] = "p1_evidence_guided"
+        return checked_p1[0], "Gợi mở từng bước B13 · kiểm chứng toán học", meta
 
     # When a B13 learner has now presented a complete, checked
     # explanation (including natural-language comparison), acknowledge it
