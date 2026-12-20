@@ -124,6 +124,28 @@ def _p4(n):
     spec["right_angles"]=[(o,a,q),(o,b,q)]
     return {"Hình hai tiếp tuyến theo giả thiết":_mark(spec,"P4")}
 
+def _natural_double_tangent(n):
+    """Explicit external point and two tangents, without revealing goals."""
+    m = re.fullmatch(
+        r"cho duong tron\s*\(\s*(?P<o>[a-z])\s*\)\s*ban kinh "+NUM+CM+
+        r"\s+va diem (?P<q>[a-z]) nam ngoai duong tron sao cho (?P=o)(?P=q)\s*=\s*"+NUM+CM+SEP+
+        r"tu (?P=q) (?:ke|ve) hai tiep tuyen (?P=q)(?P<a>[a-z]) va (?P=q)(?P<b>[a-z]) voi duong tron\s*\(\s*(?P=o)\s*\)\s*,\s*trong do (?P=a)\s*,\s*(?P=b) la cac tiep diem"+SEP+
+        r"a\s*\)\s*tinh do dai (?P=q)(?P=a)"+SEP+
+        r"b\s*\)\s*chung minh (?P=o)(?P=q) vuong goc voi (?P=a)(?P=b)", n)
+    if not m: return None
+    o,q,a,b=(m[k].upper() for k in ("o","q","a","b"))
+    if not _valid_names(o,q,a,b): return None
+    R,d=number(m[2]),number(m[4])
+    if not 0<R<d: return None
+    x=R*R/d
+    y=R*math.sqrt(1-(R/d)**2)
+    if not y>1e-8*R: return None
+    spec=spec_base(o,R,{o:(0.,0.),q:(d,0.),a:(x,y),b:(x,-y)})
+    named_segment(spec,o,q,d);named_segment(spec,o,a,R)
+    spec["segments"].extend([(o,b),(q,a),(q,b),(a,b)])
+    spec["right_angles"]=[(o,a,q),(o,b,q)]
+    return {"Hình hai tiếp tuyến theo giả thiết":_mark(spec,"P4")}
+
 def _p5(n):
     m=re.fullmatch(
         r"(?:cho )?hai duong tron (?:co )?ban kinh (?:lan luot la )?"+NUM+CM+r" va "+NUM+CM+SEP+
@@ -154,7 +176,7 @@ def practice_options(problem):
     from geometry_plan_v61 import GeometryPlanError
     n=_text(problem)
     if not n:return {}
-    for parse in (_p1,_p2,_p3,_p4,_p5):
+    for parse in (_p1,_p2,_p3,_p4,_natural_double_tangent,_p5):
         try:
             result=parse(n)
             if result:return result
