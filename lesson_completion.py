@@ -509,6 +509,108 @@ def b14_midpoint_guidance(
     )
 
 
+
+def verify_p1_completion(
+    problem: str, student_step: str, messages: list[dict] | None = None,
+) -> Optional[tuple[str, bool]]:
+    """Check the complete B13 equal-distance/symmetry family across student turns.
+
+    Match the entire problem, not a keyword or a particular student ID.
+    Only accept affirmative, independently checked student statements.
+    Unsupported phrasing falls through to the existing tutor; never auto-close.
+    """
+    p = _norm(problem).strip().rstrip(" .!?")
+    m = re.fullmatch(
+        r"cho hai diem (?P<a>[a-z])\s*(?:,| va)\s*(?P<b>[a-z]) cung cach "
+        r"(?:diem |tam )?(?P<o>[a-z]) (?:mot khoang |khoang cach )?"
+        r"(?P<radius>\d+(?:[.,]\d+)?)\s*cm\s*[.;]\s*"
+        r"(?:lay|goi) (?P<z>[a-z]) (?:la diem )?doi xung (?:voi )?(?:diem )?"
+        r"(?P=a) qua (?:diem )?(?P=o)\s*[.;]\s*"
+        r"(?:hay )?giai thich (?P=a)\s*,\s*(?P=b)\s*(?:,| va)\s*(?P=z) "
+        r"co cung thuoc (?:mot )?duong tron tam (?P=o) khong"
+        r"[,;]\s*(?:neu|xac dinh) ban kinh", p,
+    )
+    if not m:
+        return None
+    a, b, o, z = (m[k] for k in ("a", "b", "o", "z"))
+    R = _to_float(m["radius"])
+    if len({a, b, o, z}) != 4 or not 0 < R < 1e8:
+        return None
+
+    import itertools
+    pair_to_point = {pair: pt for pt in (a, b, z) for pair in (o+pt, pt+o)}
+    pair = "(?:" + "|".join(pair_to_point) + ")"
+    chain = re.compile(r"(" + pair + r"(?:\s*=\s*" + pair + r")*)"
+                       r"\s*=\s*" + _NUM + r"\s*cm")
+    names = "(?:" + "|".join(
+        r"\s*,\s*".join(order[:2]) + r"\s*(?:,|va)\s*" + order[2]
+        for order in itertools.permutations((a, b, z))
+    ) + ")"
+    subject = r"(?:(?:ba|3)\s+diem(?:\s+nay|\s+tren)?|(?:ba diem |3 diem )?" + names + ")"
+    membership = re.compile(
+        subject + r"\s+(?:deu\s+|cung\s+)*(?:nam tren|thuoc)\s+"
+        r"(?:cung\s+|mot\s+)*duong tron tam\s+([a-z])"
+        r"(?:\s+(?:dung\s+)?bang\s*" + _NUM + r"\s*cm)?"
+    )
+    radius = re.compile(r"(?:ban kinh(?:\s+(?:la|bang))?\s*=?|r\s*=)\s*"
+                        + _NUM + r"\s*cm")
+    equidistant = re.compile(subject + r"\s+(?:deu\s+)?cach deu\s+(?:diem\s+)?" + o)
+    relevant_distance = re.compile(r"\b" + pair + r"\s*[=≠<>]")
+
+    history = [x["text"] for x in (messages or [])
+               if isinstance(x, dict) and x.get("role") in ("student", "user")
+               and isinstance(x.get("text"), str)]
+    if not history or history[-1].strip() != student_step.strip():
+        history.append(student_step)
+    values: dict[str, bool] = {}
+    member_ok = radius_ok = False
+    latest_evidence = False
+    for turn in history:
+        s = _norm(turn).strip()
+        latest_evidence = False
+        # A question, uncertain claim or retraction must not certify a fact.
+        # Reset evidence conservatively rather than relying on stale claims.
+        if "?" in s or re.search(r"\b(khong|chua chac|co le|hinh nhu|sai|doan)\b", s):
+            values.clear()
+            member_ok = radius_ok = False
+            continue
+        clauses = re.split(r"\s*(?:;|(?<!\d)\.|\.(?!\d)|\bnen\b|\bsuy ra\b|\bvay\b)\s*", s)
+        for clause in clauses:
+            clause = re.sub(r"^(?:vi|do|boi vi)\s+", "", clause.strip()).rstrip(" ,!")
+            if not clause:
+                continue
+            if match := chain.fullmatch(clause):
+                ok = abs(_to_float(match[2])-R) <= _TOL
+                for token in re.split(r"\s*=\s*", match[1]):
+                    values[pair_to_point[token]] = ok
+                latest_evidence = True
+            elif match := membership.fullmatch(clause):
+                member_ok = match[1] == o and (not match[2] or abs(_to_float(match[2])-R) <= _TOL)
+                latest_evidence = True
+            elif match := radius.fullmatch(clause):
+                radius_ok = abs(_to_float(match[1])-R) <= _TOL
+                latest_evidence = True
+            elif equidistant.fullmatch(clause):
+                continue
+            else:
+                # Unknown statements mentioning a checked fact invalidate it.
+                if relevant_distance.search(clause):
+                    values.clear()
+                if "duong tron" in clause:
+                    member_ok = False
+                if "ban kinh" in clause or re.search(r"\br\s*=", clause):
+                    radius_ok = False
+    if (latest_evidence and all(values.get(pt) for pt in (a, b, z))
+            and member_ok and radius_ok):
+        A, B, O, Z = (x.upper() for x in (a, b, o, z))
+        return (
+            f"Chính xác! Em đã xác định {O}{A} = {O}{B} = {O}{Z} = {R:g} cm, "
+            f"suy ra {A}, {B}, {Z} cùng thuộc đường tròn tâm {O}, bán kính {R:g} cm. "
+            "Em đã trả lời đủ yêu cầu của đề. Bài giải đã hoàn thành.", True,
+        )
+    return None
+
+
 def verify_lesson_completion(
     lesson_id: str | None,
     problem: str,
