@@ -510,16 +510,24 @@ def b14_midpoint_guidance(
 
 
 
-def verify_p1_completion(
+def p1_dialogue(
     problem: str, student_step: str, messages: list[dict] | None = None,
+    *, end_requested: bool = False,
 ) -> Optional[tuple[str, bool]]:
-    """Check the complete B13 equal-distance/symmetry family across student turns.
+    """A bounded evidence-driven dialogue for the B13 symmetry family.
 
-    Match the entire problem, not a keyword or a particular student ID.
-    Only accept affirmative, independently checked student statements.
-    Unsupported phrasing falls through to the existing tutor; never auto-close.
+    Reconstruct checked facts from student turns, including short answers
+    to a single previous question. Assistant text only disambiguates the
+    referent of an answer; it never supplies mathematical evidence.
+    Return a single missing-step prompt, or a verified terminal response,
+    so a recognized P1 never returns to the generic Gemini question loop.
     """
     p = _norm(problem).strip().rstrip(" .!?")
+    # Match the same harmless help tails as the existing verified drawing.
+    p = re.sub(
+        r"(?:[.;]\s*(?:ve hinh minh hoa|hay ve hinh minh hoa|ve hinh|"
+        r"em chua biet bat dau tu dau|em chua biet bat dau|hay goi mo de em tu giai)[.!?]*)$",
+        "", p).rstrip(" .!?")
     m = re.fullmatch(
         r"cho hai diem (?P<a>[a-z])\s*(?:,| va)\s*(?P<b>[a-z]) cung cach "
         r"(?:diem |tam )?(?P<o>[a-z]) (?:mot khoang |khoang cach )?"
@@ -538,77 +546,199 @@ def verify_p1_completion(
         return None
 
     import itertools
-    pair_to_point = {pair: pt for pt in (a, b, z) for pair in (o+pt, pt+o)}
-    pair = "(?:" + "|".join(pair_to_point) + ")"
-    chain = re.compile(r"(" + pair + r"(?:\s*=\s*" + pair + r")*)"
-                       r"\s*=\s*" + _NUM + r"\s*cm")
+    A, B, O, Z = (x.upper() for x in (a, b, o, z))
+    pairs = {token: pt for pt in (a, b, z) for token in (o+pt, pt+o)}
+    pair = "(?:" + "|".join(pairs) + ")"
+    num = r"\d+(?:[.,]\d+)?"
+    token = r"(?:" + pair + r"|r|" + num + r"\s*(?:cm)?)"
+    chain = re.compile(token + r"(?:\s*=\s*" + token + r")+")
+    list_equal = re.compile(
+        r"(" + pair + r"(?:\s*(?:,|va)\s*" + pair + r")+)"
+        r"\s+(?:deu\s+)?bang\s*(" + num + r")\s*(?:cm)?"
+        r"(?:\s*(?:va\s+)?bang\s+(?:ban kinh\s+)?r)?"
+    )
     names = "(?:" + "|".join(
         r"\s*,\s*".join(order[:2]) + r"\s*(?:,|va)\s*" + order[2]
         for order in itertools.permutations((a, b, z))
     ) + ")"
-    subject = r"(?:(?:ba|3)\s+diem(?:\s+nay|\s+tren)?|(?:ba diem |3 diem )?" + names + ")"
+    subject = r"(?:(?:ba|3)\s+diem(?:\s+nay|\s+tren)?|(?:ba diem |3 diem )?" + names + r"|chung)"
     membership = re.compile(
-        subject + r"\s+(?:deu\s+|cung\s+)*(?:nam tren|thuoc)\s+"
-        r"(?:cung\s+|mot\s+)*duong tron tam\s+([a-z])"
-        r"(?:\s+(?:dung\s+)?bang\s*" + _NUM + r"\s*cm)?"
+        r"(?:(?P<subject>" + subject + r")\s+)?"
+        r"(?:co\s+)?(?:deu\s+|cung\s+)*(?:nam tren|thuoc)\s+"
+        r"(?:cung\s+|mot\s+|1\s+)*duong tron"
+        r"(?:\s+tam\s+(?P<center>[a-z]))?"
+        r"(?:\s+(?:dung\s+)?bang\s*(?P<amount>" + num + r")\s*cm)?"
     )
-    radius = re.compile(r"(?:ban kinh(?:\s+(?:la|bang))?\s*=?|r\s*=)\s*"
-                        + _NUM + r"\s*cm")
+    radius = re.compile(r"ban kinh(?:\s+(?:la|bang))?\s*(?:r\s*)?=?\s*("
+                        + num + r")\s*(?:cm)?")
     equidistant = re.compile(subject + r"\s+(?:deu\s+)?cach deu\s+(?:diem\s+)?" + o)
-    relevant_distance = re.compile(r"\b" + pair + r"\s*[=≠<>]")
-
-    history = [x["text"] for x in (messages or [])
-               if isinstance(x, dict) and x.get("role") in ("student", "user")
-               and isinstance(x.get("text"), str)]
-    if not history or history[-1].strip() != student_step.strip():
-        history.append(student_step)
-    values: dict[str, bool] = {}
-    member_ok = radius_ok = False
+    relevant_distance = re.compile(r"\b" + pair + r"\s*(?:[=≠<>]|bang\b)")
+    # The two given lengths are established by the *problem*, not by Gemini.
+    # However, a student's explicit contradiction of either must be repaired.
+    values = {a: True, b: True, z: None}
+    member_ok = radius_ok = None
     latest_evidence = False
-    for turn in history:
-        s = _norm(turn).strip()
+    z_prompt = f"Vì {Z} đối xứng {A} qua {O}, em suy ra {O}{Z} bằng bao nhiêu?"
+    member_prompt = f"Từ ba khoảng cách đã xác định, {A}, {B}, {Z} có cùng thuộc đường tròn tâm {O} không?"
+    radius_prompt = f"Bán kính của đường tròn tâm {O} bằng bao nhiêu?"
+
+    turns = [x for x in (messages or []) if isinstance(x, dict)
+             and x.get("role") in ("student", "user", "assistant")
+             and isinstance(x.get("text"), str)]
+    if (not turns or turns[-1]["role"] == "assistant"
+            or turns[-1]["text"].strip() != student_step.strip()):
+        turns.append({"role": "student", "text": student_step})
+    previous_question = ""
+    for turn in turns:
+        s = _norm(turn["text"]).strip()
+        if turn["role"] == "assistant":
+            previous_question = s
+            continue
+        context = previous_question
+        previous_question = ""
         latest_evidence = False
-        # A question, uncertain claim or retraction must not certify a fact.
-        # Reset evidence conservatively rather than relying on stale claims.
-        if "?" in s or re.search(r"\b(khong|chua chac|co le|hinh nhu|sai|doan)\b", s):
-            values.clear()
-            member_ok = radius_ok = False
+        # The explicit yes/no question has one unambiguous referent.
+        if context.endswith(_norm(member_prompt)):
+            if re.fullmatch(r"(?:co|dung|vang)(?:\s+a)?[.!]?", s):
+                member_ok = True
+                latest_evidence = True
+                continue
+            if re.fullmatch(r"khong(?:\s+a)?[.!]?", s):
+                member_ok = False
+                latest_evidence = True
+                continue
+        # Do not treat quoted examples, questions or guesses as assertions.
+        # A retraction invalidates only its relevant facts; broad uncertainty
+        # requires rechecking the derived evidence, not repeating the givens.
+        if ("?" in s or re.search(r"\b(khong|chua chac|co le|hinh nhu|sai|doan)\b", s)):
+            if relevant_distance.search(s):
+                for match in re.finditer(r"\b" + pair + r"\b", s):
+                    values[pairs[match[0]]] = None
+            if "duong tron" in s:
+                member_ok = None
+            if "ban kinh" in s or re.search(r"\br\s*=", s):
+                radius_ok = None
+            if ("?" not in s and not relevant_distance.search(s)
+                    and "duong tron" not in s and "ban kinh" not in s
+                    and not re.search(r"\br\s*=", s)):
+                values[z] = member_ok = radius_ok = None
             continue
         clauses = re.split(r"\s*(?:;|(?<!\d)\.|\.(?!\d)|\bnen\b|\bsuy ra\b|\bvay\b)\s*", s)
         for clause in clauses:
-            clause = re.sub(r"^(?:vi|do|boi vi)\s+", "", clause.strip()).rstrip(" ,!")
+            clause = re.sub(r"^(?:vi|do|boi vi|em thay|em ket luan)\s+", "", clause.strip()).rstrip(" ,!")
             if not clause:
                 continue
-            if match := chain.fullmatch(clause):
+            # Common symbolic and natural notation (including 3 lengths and R).
+            if match := list_equal.fullmatch(clause):
                 ok = abs(_to_float(match[2])-R) <= _TOL
-                for token in re.split(r"\s*=\s*", match[1]):
-                    values[pair_to_point[token]] = ok
+                for term in re.split(r"\s*(?:,|va)\s*", match[1]):
+                    values[pairs[term]] = ok
+                if re.search(r"\bbang\s+(?:ban kinh\s+)?r$", clause):
+                    radius_ok = ok
                 latest_evidence = True
-            elif match := membership.fullmatch(clause):
-                member_ok = match[1] == o and (not match[2] or abs(_to_float(match[2])-R) <= _TOL)
-                latest_evidence = True
-            elif match := radius.fullmatch(clause):
+                continue
+            expr = re.sub(r"\s+bang\s+", "=", clause)
+            expr = re.sub(r"\s+va\s*(?:ban kinh\s+)?r$", "=r", expr)
+            if chain.fullmatch(expr):
+                terms = [x.strip() for x in expr.split("=")]
+                pts = [pairs[t] for t in terms if t in pairs]
+                nums = [_to_float(t.removesuffix("cm").strip()) for t in terms
+                        if re.fullmatch(num + r"\s*(?:cm)?", t)]
+                established = bool(nums or a in pts or b in pts)
+                if established and (pts or "r" in terms):
+                    ok = all(abs(v-R) <= _TOL for v in nums)
+                    for pt in pts:
+                        values[pt] = ok
+                    if "r" in terms:
+                        radius_ok = ok
+                    latest_evidence = True
+                    continue
+            if match := membership.fullmatch(clause):
+                # A short reply ("thuộc 1 đường tròn") is unambiguous in
+                # response to the three-point question. The assistant's
+                # wording supplies only the referent, not proof of membership.
+                member_context = ("?" in context and bool(
+                    re.search(r"\b(?:ba|3)\s+diem\b", context)
+                    or re.search(names, context)
+                ) and ("duong tron" in context or "ket luan" in context
+                       or "suy ra" in context or "vi tri" in context))
+                if (match["subject"] or member_context or member_ok is True
+                        or all(v is True for v in values.values())):
+                    member_ok = ((match["center"] is None or match["center"] == o)
+                                 and (not match["amount"] or
+                                      abs(_to_float(match["amount"])-R) <= _TOL))
+                    latest_evidence = True
+                    continue
+            if match := radius.fullmatch(clause):
                 radius_ok = abs(_to_float(match[1])-R) <= _TOL
                 latest_evidence = True
-            elif equidistant.fullmatch(clause):
                 continue
-            else:
-                # Unknown statements mentioning a checked fact invalidate it.
-                if relevant_distance.search(clause):
-                    values.clear()
-                if "duong tron" in clause:
-                    member_ok = False
-                if "ban kinh" in clause or re.search(r"\br\s*=", clause):
-                    radius_ok = False
-    if (latest_evidence and all(values.get(pt) for pt in (a, b, z))
-            and member_ok and radius_ok):
-        A, B, O, Z = (x.upper() for x in (a, b, o, z))
+            # Interpret bare numbers only with a single-target question.
+            # Also recognize previously saved Gemini questions, not just the
+            # exact new deterministic prompt. Never use its claimed answer.
+            if re.fullmatch(r"(?:deu\s+bang\s+|bang\s+|la\s+)?" + num + r"\s*(?:cm)?", clause):
+                number_text = re.sub(r"^(?:deu\s+bang\s+|bang\s+|la\s+)", "", clause)
+                ok = abs(_to_float(number_text.removesuffix("cm").strip())-R) <= _TOL
+                q = re.split(r"(?<=[.!?])\s+", context)[-1]
+                asks_amount = bool(re.search(r"\b(?:bao nhieu|bang may|la may)\b", q))
+                asks_z = bool(re.search(r"\b(?:" + o+z + "|" + z+o + r")\b", q)
+                              or re.search(r"\bkhoang cach\s+(?:tu\s+)?(?:diem\s+)?" + o
+                                           + r"\s+den\s+(?:diem\s+)?" + z + r"\b", q))
+                asks_other = bool(re.search(r"\b(?:" + o+a + "|" + a+o + "|"
+                                           + o+b + "|" + b+o + r")\b", q))
+                asks_radius = "ban kinh" in q
+                if (context.endswith(_norm(z_prompt)) or
+                        ("?" in q and asks_amount and asks_z and not asks_other and not asks_radius)):
+                    values[z] = ok
+                    latest_evidence = True
+                    continue
+                if (context.endswith(_norm(radius_prompt)) or
+                        ("?" in q and asks_amount and asks_radius and not asks_z and not asks_other
+                         and "khoang cach" not in q)):
+                    radius_ok = ok
+                    latest_evidence = True
+                    continue
+            if equidistant.fullmatch(clause):
+                continue
+            # Uninterpretable claims about a checked fact require clarification
+            # of that fact only, and never erase unrelated verified steps.
+            if relevant_distance.search(clause):
+                for match in re.finditer(r"\b" + pair + r"\b", clause):
+                    values[pairs[match[0]]] = None
+            if "duong tron" in clause:
+                member_ok = None
+            if "ban kinh" in clause or re.search(r"\br\s*=", clause):
+                radius_ok = None
+
+    if ((latest_evidence or end_requested) and all(v is True for v in values.values())
+            and member_ok is True and radius_ok is True):
         return (
             f"Chính xác! Em đã xác định {O}{A} = {O}{B} = {O}{Z} = {R:g} cm, "
             f"suy ra {A}, {B}, {Z} cùng thuộc đường tròn tâm {O}, bán kính {R:g} cm. "
             "Em đã trả lời đủ yêu cầu của đề. Bài giải đã hoàn thành.", True,
         )
-    return None
+    # Single missing-step policy. Neither an unrecognized phrase nor a
+    # model compliment bypasses the proof gate, and known facts aren't asked again.
+    for pt in (a, b):
+        if values[pt] is not True:
+            return f"Em kiểm tra lại dữ kiện đề cho về độ dài {o.upper()}{pt.upper()} nhé?", False
+    if values[z] is not True:
+        return z_prompt, False
+    if member_ok is not True:
+        return f"Em đã xác định đúng {O}{Z}. " + member_prompt, False
+    if radius_ok is not True:
+        return "Kết luận ba điểm cùng thuộc đường tròn là đúng. " + radius_prompt, False
+    # All facts were recorded but the current utterance was not an assertion.
+    return ("Các ý toán học em đã nêu đều phù hợp. "
+            "Em hãy xác nhận lại kết luận của mình nếu muốn kết thúc.", False)
+
+
+def verify_p1_completion(
+    problem: str, student_step: str, messages: list[dict] | None = None,
+) -> Optional[tuple[str, bool]]:
+    """Compatibility wrapper: only return a checked terminal result."""
+    result = p1_dialogue(problem, student_step, messages)
+    return result if result and result[1] else None
 
 
 def verify_lesson_completion(
