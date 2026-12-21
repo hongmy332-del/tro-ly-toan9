@@ -522,28 +522,11 @@ def p1_dialogue(
     Return a single missing-step prompt, or a verified terminal response,
     so a recognized P1 never returns to the generic Gemini question loop.
     """
-    p = _norm(problem).strip().rstrip(" .!?")
-    # Match the same harmless help tails as the existing verified drawing.
-    p = re.sub(
-        r"(?:[.;]\s*(?:ve hinh minh hoa|hay ve hinh minh hoa|ve hinh|"
-        r"em chua biet bat dau tu dau|em chua biet bat dau|hay goi mo de em tu giai)[.!?]*)$",
-        "", p).rstrip(" .!?")
-    m = re.fullmatch(
-        r"cho hai diem (?P<a>[a-z])\s*(?:,| va)\s*(?P<b>[a-z]) cung cach "
-        r"(?:diem |tam )?(?P<o>[a-z]) (?:mot khoang |khoang cach )?"
-        r"(?P<radius>\d+(?:[.,]\d+)?)\s*cm\s*[.;]\s*"
-        r"(?:lay|goi) (?P<z>[a-z]) (?:la diem )?doi xung (?:voi )?(?:diem )?"
-        r"(?P=a) qua (?:diem )?(?P=o)\s*[.;]\s*"
-        r"(?:hay )?giai thich (?P=a)\s*,\s*(?P=b)\s*(?:,| va)\s*(?P=z) "
-        r"co cung thuoc (?:mot )?duong tron tam (?P=o) khong"
-        r"[,;]\s*(?:neu|xac dinh) ban kinh", p,
-    )
-    if not m:
+    from b13_symmetry import parse_b13_symmetry
+    parsed = parse_b13_symmetry(problem)
+    if parsed is None:
         return None
-    a, b, o, z = (m[k] for k in ("a", "b", "o", "z"))
-    R = _to_float(m["radius"])
-    if len({a, b, o, z}) != 4 or not 0 < R < 1e8:
-        return None
+    a, b, o, z, R = parsed
 
     import itertools
     A, B, O, Z = (x.upper() for x in (a, b, o, z))
@@ -568,6 +551,8 @@ def p1_dialogue(
         r"(?:cung\s+|mot\s+|1\s+)*duong tron"
         r"(?:\s+tam\s+(?P<center>[a-z]))?"
         r"(?:\s+(?:dung\s+)?bang\s*(?P<amount>" + num + r")\s*cm)?"
+        r"(?:(?:\s*,\s*|\s+)ban kinh(?:\s+(?:la|bang))?\s*(?:r\s*)?=?\s*"
+        r"(?P<explicit_radius>" + num + r")\s*(?:cm)?)?"
     )
     radius = re.compile(r"ban kinh(?:\s+(?:la|bang))?\s*(?:r\s*)?=?\s*("
                         + num + r")\s*(?:cm)?")
@@ -667,6 +652,9 @@ def p1_dialogue(
                     member_ok = ((match["center"] is None or match["center"] == o)
                                  and (not match["amount"] or
                                       abs(_to_float(match["amount"])-R) <= _TOL))
+                    if match["explicit_radius"]:
+                        radius_ok = ((match["center"] is None or match["center"] == o)
+                                     and abs(_to_float(match["explicit_radius"])-R) <= _TOL)
                     latest_evidence = True
                     continue
             if match := radius.fullmatch(clause):
