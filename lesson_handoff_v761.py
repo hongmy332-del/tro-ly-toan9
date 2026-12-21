@@ -26,7 +26,9 @@ def fallback_backup(ss):
         try:
             if (sorted(int(r["turn"]) for r in rows) == list(range(1, turns + 1))
                     and all(r["study_code"] == ss["student_code"]
-                            and r["session_key"] == ss["research_session_key"] for r in rows)):
+                            and r["session_key"] == ss["research_session_key"] for r in rows)
+                    and str(max(rows, key=lambda r: int(r["turn"]))["completed"]) == str(int(bool(ss.get("lesson_completed"))))
+                    and str(max(rows, key=lambda r: int(r["turn"]))["closed"]) == str(int(bool(ss.get("session_closed"))))):
                 data = events_csv(rows)
                 return data, f"chi_so_du_phong_{ss['student_code']}_{ss['id'][:8]}.csv", "text/csv"
         except (ValueError, TypeError, KeyError, OverflowError):
