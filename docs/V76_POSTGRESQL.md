@@ -17,7 +17,17 @@ RESEARCH_SYNC_TOKEN_SECRET = "REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARACTERS"
 RESEARCH_SYNC_STUDY_APPROVED = "false"
 ```
 
-Đường dẫn chứng chỉ tùy môi trường máy chủ ứng dụng. Khóa truy cập phải là chuỗi ngẫu nhiên mạnh, riêng cho đợt. Dùng ADMIN_PASSWORD mạnh đã có. Kiểm tra không lộ DSN trong logs; không xuất danh sách mã truy cập chung cho HS.
+Trên Streamlit Community Cloud, nếu không có đường dẫn chứng chỉ riêng, tải CA chính thức từ Supabase Dashboard > Database > Settings > SSL Configuration. Thêm vào Secrets:
+ 
+```toml
+RESEARCH_SYNC_CA_PEM = """
+-----BEGIN CERTIFICATE-----
+NỘI DUNG CHỨNG CHỈ CA THỰC TẾ TẢI TỪ SUPABASE
+-----END CERTIFICATE-----
+"""
+```
+
+Khi dùng CA PEM, bỏ tham số `sslrootcert=/approved/ca.pem` trong DSN; vẫn giữ `sslmode=verify-full`. Chọn Session pooler từ Connect của project (port và host do dashboard cung cấp); dùng tên role riêng kèm project ref theo hướng dẫn Supabase, không dùng role quản trị. File CA tạm được xóa ngay sau xác thực TLS. Đường dẫn chứng chỉ tùy môi trường máy chủ ứng dụng. Khóa truy cập phải là chuỗi ngẫu nhiên mạnh, riêng cho đợt. Dùng ADMIN_PASSWORD mạnh đã có. Kiểm tra không lộ DSN trong logs; không xuất danh sách mã truy cập chung cho HS.
 
 ## Kiểm tra kỹ thuật
 Góc giáo viên > KHKT: minh chứng ẩn danh > Thống kê máy chủ > Cấp mã truy cập riêng. Dùng mã giả, nhận mã tương ứng, chọn Đề 1, đồng ý thu thập chỉ số. Giải bài; kiểm tra mỗi lượt báo đã lưu. Khi gia sư xác nhận hoàn thành, bấm Chuyển bài tiếp theo; đề cũ ghi vào DB, giữ mã HS, nhập đề 2 mới. Sau đề 2, làm mới thống kê GV: 1 HS có dữ liệu, 2 bài hoàn thành, 1 HS hoàn thành hai đề (nếu thực sự hoàn thành). Thử ngắt kết nối DB: không báo đã lưu; giữ hàng đợi trong phiên, bấm thử lại. Tải tệp chỉ số chờ lưu có chữ ký trước khi đóng trang; GV có thể khôi phục trong cùng đợt. Dữ liệu đang chờ trong phiên không tự tồn tại qua restart nếu chưa tải tệp. Bản ghi đã commit tồn tại qua restart và retry không trùng.
