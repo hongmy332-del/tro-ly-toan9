@@ -26,6 +26,7 @@ from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from research_data_v59 import make_event, append_event
 from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
 from research_sync_v76 import new_state as v76_new_state, scope_valid as v76_scope_valid
+from lesson_handoff_v761 import handoff_mode, fallback_backup, backup_confirmed
 from research_sync_ui_v76 import configured_sync, student_choice, student_status, sync_turn, teacher_panel as v76_teacher_panel
 from pedagogy_audit_v55 import audit_turn
 from session_resume_v591 import save_session, load_session, ResumeError
@@ -836,7 +837,7 @@ def circle_topic_tutor():
         st.subheader("Chọn đề toán để bắt đầu")
         st.caption("Học liệu mở Chương V: nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
         carry = st.session_state.get("v76_next_scope")
-        code = st.text_input("Mã học sinh (không dùng tên thật)", value=carry["student_code"] if v76_scope_valid(sync_cfg, carry) else "HS01", key="topic_code", max_chars=6)
+        code = st.text_input("Mã học sinh (không dùng tên thật)", value=carry["student_code"] if v76_scope_valid(sync_cfg, carry) else st.session_state.get("v761_next_code", "HS01"), key="topic_code", max_chars=6)
         with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
             mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
                 ["auto"] + list(LESSONS),
@@ -994,6 +995,7 @@ def circle_topic_tutor():
                 if sync_scope:
                     st.session_state.circle_chat["v76_sync"] = v76_new_state(sync_scope)
                 st.session_state.pop("v76_next_scope", None)
+                st.session_state.pop("v761_next_code", None)
                 st.rerun()
         with st.expander("📚 Xem kiến thức được chuẩn bị trong Chương V"):
             for lid, content in LESSONS.items():
@@ -1009,23 +1011,39 @@ def circle_topic_tutor():
 
     sync_state = ss.get("v76_sync")
     sync_ready = student_status(sync_cfg, ss) if sync_state else False
-    if sync_state and sync_ready:
+    handoff = handoff_mode(ss, sync_cfg)
+    sync_reset_blocked = handoff == "blocked"
+
+    def leave_current(next_scope=None):
+        # Acknowledge the old lesson before separating it from the new one.
+        # Never clear a local recovery belonging to a different lesson/tab.
+        st.session_state["v761_next_code"] = ss["student_code"]
+        if next_scope:
+            st.session_state["v76_next_scope"] = dict(next_scope)
+        else:
+            st.session_state.pop("v76_next_scope", None)
+        st.session_state.circle_chat = None
+        st.session_state["v592_confirm_reset"] = False
+        st.session_state["v592_reset_optin"] = True
+        if isinstance(recovered, dict) and recovered.get("id") == ss.get("id"):
+            st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+        for key in ("topic_problem", "v59_local_metadata_optin", "topic_code", "v76_token", "v76_consent",
+                    "v76_task", "v76_decline_next", "v761_requested_backup", "circle_vision_fingerprint",
+                    "circle_vision_draft", "circle_vision_verified_text", "circle_vision_verified_diagram",
+                    "circle_vision_verified"):
+            st.session_state.pop(key, None)
+        # Preserve the legacy opt-in reset contract.
+        st.session_state.pop("v59_local_metadata_optin", None)
+        st.rerun()
+
+    if sync_state and sync_ready and handoff == "central":
         if sync_state["scope"]["task"] == "DE1":
-            if st.button("Chuyển bài tiếp theo", type="primary", key="v76_next", use_container_width=True):
-                st.session_state["v76_next_scope"] = {**sync_state["scope"], "task": "DE2"}
-                st.session_state.circle_chat = None
-                st.session_state["v592_confirm_reset"] = False
-                st.session_state["v592_reset_optin"] = True
-                st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
-                for key in ("topic_problem", "v59_local_metadata_optin", "topic_code", "v76_token", "v76_consent",
-                            "v76_task", "v76_decline_next", "circle_vision_fingerprint", "circle_vision_draft",
-                            "circle_vision_verified_text", "circle_vision_verified_diagram", "circle_vision_verified"):
-                    st.session_state.pop(key, None)
-                st.rerun()
+            if st.button("Đã lưu đề 1 · Chuyển bài tiếp theo", type="primary", key="v76_next", use_container_width=True):
+                leave_current({**sync_state["scope"], "task": "DE2"})
         else:
             st.success("Đề 2 đã hoàn thành và lưu về máy chủ. Giáo viên có thể kiểm tra thống kê.")
-    sync_reset_blocked = bool(sync_state and (sync_state.get("pending") or sync_state.get("invalid")
-                             or (ss.get("turns", 0) and sync_state.get("acked_turn") != ss["turns"])))
+    elif handoff == "backup":
+        st.warning("Bài này chưa có xác nhận lưu về kho dữ liệu giáo viên. Trước khi đổi đề, em cần tải tệp dự phòng và xác nhận đã giữ tệp.")
 
     # V5.1: tiếp tục giao diện V5.0; hồ sơ hỗ trợ được mở khi cần, không tạo thêm cột.
     lid = ss.get("selected_lesson")
@@ -1038,24 +1056,52 @@ def circle_topic_tutor():
     with top[0]:
         st.caption(f"Mã thử {ss['student_code']} · {title} · {ss.get('turns', 0)} lượt trao đổi")
     with top[1]:
-        if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True, disabled=sync_reset_blocked):
-            st.session_state["v592_confirm_reset"] = True
-            st.rerun()
-    if st.session_state.get("v592_confirm_reset") and not sync_reset_blocked:
-        st.warning("Bạn sắp bỏ lượt học hiện tại. Nếu chưa bật tự lưu hoặc chưa tải JSON, hội thoại có thể mất.")
+        # When a completed central DE1 already has a next-task action,
+        # do not show a second destructive/reset route.
+        if not (sync_ready and handoff == "central"):
+            if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True, disabled=sync_reset_blocked):
+                st.session_state["v592_confirm_reset"] = True
+                st.rerun()
+    if st.session_state.get("v592_confirm_reset") and not sync_reset_blocked and not (sync_ready and handoff == "central"):
+        if handoff == "central":
+            st.info("Các chỉ số đã được máy chủ xác nhận lưu. Bài chưa hoàn thành; đổi đề sẽ mở một phiên mới cùng mã HS và mã đề, không xóa chỉ số cũ.")
+        elif handoff == "empty":
+            st.info("Chưa có lượt trao đổi để lưu. Có thể chọn đề mới.")
+        else:
+            st.warning("Chưa lưu về máy chủ. Hãy tải tệp dự phòng trước khi đổi đề. Không gửi tệp hội thoại nguyên văn vào bảng nghiên cứu.")
         reset_left, reset_right = st.columns(2)
         with reset_left:
             if st.button("Hủy · Tiếp tục bài", key="v592_cancel_reset", use_container_width=True):
                 st.session_state["v592_confirm_reset"] = False
                 st.rerun()
         with reset_right:
-            if st.button("Xác nhận bỏ bài và xóa bản tự lưu", key="v592_do_reset", use_container_width=True):
-                st.session_state.circle_chat = None
-                st.session_state["v592_confirm_reset"] = False
-                st.session_state["v592_reset_optin"] = True
-                st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
-                st.session_state.pop("v59_local_metadata_optin", None)
-                st.rerun()
+            if handoff == "central":
+                if st.button("Đổi đề · Giữ chỉ số đã lưu", key="v592_do_reset", use_container_width=True):
+                    leave_current(sync_state["scope"])
+            elif handoff == "empty":
+                if st.button("Đổi đề mới (chưa có dữ liệu)", key="v592_do_reset", use_container_width=True):
+                    leave_current()
+            else:
+                try:
+                    backup_data, backup_name, backup_mime = fallback_backup(ss)
+                except (ResumeError, ValueError, TypeError, KeyError):
+                    st.error("Chưa tạo được tệp an toàn. Hãy giữ phiên hiện tại và báo giáo viên.")
+                else:
+                    backup_token = ss["id"] + ":" + hashlib.sha256(backup_data).hexdigest()
+                    if backup_mime == "text/csv":
+                        st.caption("Tệp CSV chỉ số ẩn danh; giáo viên có thể thu về máy. Muốn giữ nguyên hội thoại, tải thêm JSON ở mục cuối bài.")
+                    else:
+                        st.caption("Tệp JSON dùng khôi phục riêng tư; chứa đề/hội thoại. Chưa có CSV chỉ số đầy đủ. Không nộp JSON làm dữ liệu nghiên cứu.")
+                    def record_backup_request():
+                        st.session_state["v761_requested_backup"] = backup_token
+                    st.download_button("Tải tệp dự phòng", backup_data, backup_name, backup_mime,
+                        key=f"v761_dl_{ss['id']}", on_click=record_backup_request, use_container_width=True)
+                    requested = st.session_state.get("v761_requested_backup") == backup_token
+                    confirmed = st.checkbox("Em đã kiểm tra và giữ tệp tải xuống.",
+                        key=f"v761_confirm_{backup_token}", disabled=not requested)
+                    if st.button("Đã giữ tệp · Đổi đề mới", key="v592_do_reset", use_container_width=True,
+                                 disabled=not backup_confirmed(backup_token, st.session_state.get("v761_requested_backup"), confirmed)):
+                        leave_current()
     # Hiển thị trạng thái T1–T3 thay vì thanh S0–S3 cũ.
     pedagogy = (ss.get("learner_model") or {}).get("pedagogy_state") or {}
     pedagogy_stage = pedagogy.get("stage", "exploring")
@@ -1871,7 +1917,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.6 · Lưu chỉ số tập trung · Mẫu 1")
+    st.caption("V7.6.1 · Đổi đề an toàn · Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
