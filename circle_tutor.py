@@ -1324,6 +1324,39 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
     
+    # Approved DOT01 DE2: exact given tangents + verified length work.
+    # This gate must precede generic B16 fallback and Gemini. It does not
+    # change any other B16 exercise or any geometry renderer.
+    from de2_tangent_completion_v762 import assess_approved_de2
+    checked_de2 = assess_approved_de2(problem, student_step, messages)
+    if checked_de2 is not None:
+        de2_reply, de2_completed = checked_de2
+        # Honor a learner's explicit STOP even if their work is incomplete.
+        # An explicit conditional finish may continue until checked.
+        if not de2_completed and finish_requested(student_step):
+            checked_de2 = None
+        else:
+            meta["lesson"] = "b16"
+            meta["lesson_completed"] = de2_completed
+            meta["session_closed"] = de2_completed
+            meta["math_checked"] = de2_completed
+            meta["fallback_reason"] = "v762_approved_de2_evidence"
+            meta["diagnostic"] = (
+                "DE2: verified Pythagore, two tangents and both lengths"
+                if de2_completed else "DE2: one specific missing proof step"
+            )
+            meta["support_level"] = (
+                "Hoàn thành DE2 · kiểm chứng toán học"
+                if de2_completed else "Gợi mở DE2 · không hỏi vòng về tiếp tuyến"
+            )
+            plan["lesson_completed"] = de2_completed
+            plan["session_closed"] = de2_completed
+            if de2_completed:
+                pedagogy_state["conclusion_verified"] = True
+                pedagogy_state["stage"] = "concluded"
+                pedagogy_state["stage_label"] = "T2 – Kiểm chứng kết luận"
+            return de2_reply, "DE2 · kiểm chứng lời giải theo dữ kiện", meta
+
     # A verified geometry transition can start with one concrete question
     # instead of an abstract AI question. No completion is inferred.
     from geometry_extended_v61 import verified_tangent_transition_hint
