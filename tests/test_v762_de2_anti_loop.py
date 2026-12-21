@@ -57,7 +57,7 @@ class ApprovedDe2AntiLoopTests(unittest.TestCase):
         self.assertIsNone(assess_approved_de2(other, "MA=8 cm", []))
 
     def test_normal_request_to_stop_is_not_intercepted_by_gate(self):
-        reply, source, meta = ask_tutor(DE2, "Em muốn dừng bài.", "b16", [], 1, False)
+        reply, source, meta = ask_tutor(DE2, "Em muốn dừng hướng dẫn.", "b16", [], 1, False)
         self.assertTrue(meta["session_closed"], reply)
 
     def test_full_single_turn_solution_completes(self):
