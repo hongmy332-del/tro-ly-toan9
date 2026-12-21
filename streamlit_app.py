@@ -25,6 +25,8 @@ from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from research_data_v59 import make_event, append_event
 from research_ui_v59 import (student_research_opt_in, student_research_download, teacher_research_panel)
+from research_sync_v76 import new_state as v76_new_state, scope_valid as v76_scope_valid
+from research_sync_ui_v76 import configured_sync, student_choice, student_status, sync_turn, teacher_panel as v76_teacher_panel
 from pedagogy_audit_v55 import audit_turn
 from session_resume_v591 import save_session, load_session, ResumeError
 from browser_autosave_v592 import mount_browser_autosave
@@ -749,6 +751,7 @@ def teacher_dashboard():
 
 
     with tabs[5]:
+        v76_teacher_panel(secret_value)
         teacher_research_panel()
 
 
@@ -759,6 +762,7 @@ def circle_topic_tutor():
     if "circle_chat" not in st.session_state:
         st.session_state.circle_chat = None
     ss = st.session_state.circle_chat
+    sync_cfg = configured_sync(secret_value)
     if st.session_state.pop("v592_reset_optin", False):
         st.session_state["v592_autosave_optin"] = False
     if ss:
@@ -829,7 +833,8 @@ def circle_topic_tutor():
                     st.rerun()
         st.subheader("Chọn đề toán để bắt đầu")
         st.caption("Học liệu mở Chương V: nhập/chụp đề bất kỳ trong phạm vi Bài 13–17. 40 bài trong ngân hàng chỉ là bài mẫu luyện tập, không phải giới hạn số đề; gợi mở và kiểm chứng vẫn có phạm vi.")
-        code = st.text_input("Mã học sinh (không dùng tên thật)", value="HS01", key="topic_code", max_chars=6)
+        carry = st.session_state.get("v76_next_scope")
+        code = st.text_input("Mã học sinh (không dùng tên thật)", value=carry["student_code"] if v76_scope_valid(sync_cfg, carry) else "HS01", key="topic_code", max_chars=6)
         with st.expander("⚙️ Tùy chọn giáo viên · Chọn bài thủ công (không bắt buộc)", expanded=False):
             mode = st.selectbox("Bài học để hiệu chỉnh (mặc định: tự nhận diện)",
                 ["auto"] + list(LESSONS),
@@ -934,7 +939,8 @@ def circle_topic_tutor():
         if not allow_ai:
             st.caption("Gemini chưa sẵn sàng trong cấu hình này; trợ lý vẫn dùng ngân hàng câu hỏi do giáo viên biên soạn.")
         st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
-        research_opt_in = student_research_opt_in(code)
+        sync_requested, sync_scope = student_choice(code, sync_cfg, carry)
+        research_opt_in = student_research_opt_in(code) if not sync_requested else False
         report_configured = bool(secret_value("GITHUB_TEST_REPORT_TOKEN"))
         with st.expander("📡 Báo cáo kiểm thử tự động (giáo viên)", expanded=False):
             st.caption("Chỉ dùng dữ liệu thử nghiệm giả định. Báo cáo GitHub công khai "
@@ -953,6 +959,8 @@ def circle_topic_tutor():
         if st.button("🚀 Bắt đầu trao đổi với gia sư", type="primary", use_container_width=True):
             if not re.fullmatch(r"[A-Za-z0-9_-]{3,10}", code.strip()):
                 st.error("Mã học sinh gồm 3–10 ký tự, chỉ chữ, số, dấu gạch dưới hoặc gạch ngang.")
+            elif sync_requested and not sync_scope:
+                st.warning("Chưa xác thực mã truy cập đợt thực nghiệm.")
             elif choose in ("📷 Tải ảnh đề toán", "📸 Chụp ảnh đề toán") and not verified:
                 st.warning("Em cần xác nhận đã đọc và sửa đúng đề/hình trước khi bắt đầu. Nếu AI nhận sai, hãy sửa nội dung trong hai ô phía trên.")
             elif len(problem.strip()) < 15:
@@ -971,13 +979,16 @@ def circle_topic_tutor():
                     "phase": "S0", "turns": 0, "highest_hint":None, "s0":"", "s2":"", "s3_problem":"", "s3_answer":"", "use_ai": bool(use_ai and allow_ai),
                     "started_at":now(), "answered_practice_id":None, "learner_model":{}, "style":"Gợi mở vừa sức", "last_source":"Khởi động S0", "support_log":[],
                     "lesson_completed":False, "session_closed":False,
-                    "test_sync": bool(test_consent and report_configured and not research_opt_in),
+                    "test_sync": bool(test_consent and report_configured and not research_opt_in and not sync_scope),
                     "test_last_event": None, "test_last_upload": None,
                     "research_enabled": bool(research_opt_in),
                     "research_session_key": uuid.uuid4().hex[:12],
                     "research_events": [], "research_error": False,
                     "geometry_observations":[], "geometry_pending":False,
                 }
+                if sync_scope:
+                    st.session_state.circle_chat["v76_sync"] = v76_new_state(sync_scope)
+                st.session_state.pop("v76_next_scope", None)
                 st.rerun()
         with st.expander("📚 Xem kiến thức được chuẩn bị trong Chương V"):
             for lid, content in LESSONS.items():
@@ -991,6 +1002,26 @@ def circle_topic_tutor():
         else:
             st.info("Đã dừng hướng dẫn theo yêu cầu. Bài giải chưa được xác nhận hoàn chỉnh.")
 
+    sync_state = ss.get("v76_sync")
+    sync_ready = student_status(sync_cfg, ss) if sync_state else False
+    if sync_state and sync_ready:
+        if sync_state["scope"]["task"] == "DE1":
+            if st.button("Chuyển bài tiếp theo", type="primary", key="v76_next", use_container_width=True):
+                st.session_state["v76_next_scope"] = {**sync_state["scope"], "task": "DE2"}
+                st.session_state.circle_chat = None
+                st.session_state["v592_confirm_reset"] = False
+                st.session_state["v592_reset_optin"] = True
+                st.session_state["v592_clear_autosave_id"] = uuid.uuid4().hex
+                for key in ("topic_problem", "v59_local_metadata_optin", "topic_code", "v76_token", "v76_consent",
+                            "v76_task", "v76_decline_next", "circle_vision_fingerprint", "circle_vision_draft",
+                            "circle_vision_verified_text", "circle_vision_verified_diagram", "circle_vision_verified"):
+                    st.session_state.pop(key, None)
+                st.rerun()
+        else:
+            st.success("Đề 2 đã hoàn thành và lưu về máy chủ. Giáo viên có thể kiểm tra thống kê.")
+    sync_reset_blocked = bool(sync_state and (sync_state.get("pending") or sync_state.get("invalid")
+                             or (ss.get("turns", 0) and sync_state.get("acked_turn") != ss["turns"])))
+
     # V5.1: tiếp tục giao diện V5.0; hồ sơ hỗ trợ được mở khi cần, không tạo thêm cột.
     lid = ss.get("selected_lesson")
     linked = [x for x in ss.get("related_lessons", []) if x in LESSONS]
@@ -1002,10 +1033,10 @@ def circle_topic_tutor():
     with top[0]:
         st.caption(f"Mã thử {ss['student_code']} · {title} · {ss.get('turns', 0)} lượt trao đổi")
     with top[1]:
-        if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True):
+        if st.button("↩ Đổi đề", key="topic_reset", use_container_width=True, disabled=sync_reset_blocked):
             st.session_state["v592_confirm_reset"] = True
             st.rerun()
-    if st.session_state.get("v592_confirm_reset"):
+    if st.session_state.get("v592_confirm_reset") and not sync_reset_blocked:
         st.warning("Bạn sắp bỏ lượt học hiện tại. Nếu chưa bật tự lưu hoặc chưa tải JSON, hội thoại có thể mất.")
         reset_left, reset_right = st.columns(2)
         with reset_left:
@@ -1676,6 +1707,10 @@ def circle_topic_tutor():
                 use_ai=ss.get("use_ai", False), audit=audit_result,
             )
             ss["test_last_event"] = report
+            if sync_state:
+                sync_turn(sync_cfg, ss, meta.get("lesson") if meta.get("lesson") in LESSONS else lid,
+                          ped.get("stage", "unknown") if isinstance(ped, dict) else "unknown",
+                          source, meta, revision_now)
             if ss.get("research_enabled"):
                 try:
                     event = make_event(
