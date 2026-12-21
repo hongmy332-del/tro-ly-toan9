@@ -15,7 +15,7 @@ class ApprovedDe2AntiLoopTests(unittest.TestCase):
         reply, completed = assess_approved_de2(DE2, "QY=8", [])
         self.assertFalse(completed)
         self.assertIn("Pythagore", reply)
-        self.assertNotIn("chứng minh lại", reply.lower() if "chứng minh lại" not in reply else "no")
+        self.assertIn("đề đã cho", reply.lower())
 
     def test_perpendicular_answer_not_sent_back_to_tangency_proof(self):
         reply, completed = assess_approved_de2(DE2, "QX, QY vuông góc với bán kính", [])
