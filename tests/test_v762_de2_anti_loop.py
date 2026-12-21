@@ -21,7 +21,7 @@ class ApprovedDe2AntiLoopTests(unittest.TestCase):
         reply, completed = assess_approved_de2(DE2, "QX, QY vuông góc với bán kính", [])
         self.assertFalse(completed)
         self.assertIn("IX vuông góc QX", reply)
-        self.assertIn("không cần chứng minh lại", reply)
+        self.assertIn("không cần chứng minh lại", reply.lower())
         self.assertIn("Pythagore", reply)
 
     def test_complete_learner_work_verified_across_turns(self):
