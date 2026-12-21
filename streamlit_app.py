@@ -751,8 +751,9 @@ def teacher_dashboard():
 
 
     with tabs[5]:
-        v76_teacher_panel(secret_value)
         teacher_research_panel()
+    with tabs[5]:
+        v76_teacher_panel(secret_value)
 
 
 def circle_topic_tutor():
@@ -765,7 +766,8 @@ def circle_topic_tutor():
     sync_cfg = configured_sync(secret_value)
     if st.session_state.pop("v592_reset_optin", False):
         st.session_state["v592_autosave_optin"] = False
-    if ss:
+    v76_real_session = bool(ss and (ss.get("v76_sync") or {}).get("scope", {}).get("kind") == "study")
+    if ss and not v76_real_session:
         st.checkbox(
             "💾 Tự lưu phiên học sau mỗi lượt trao đổi trên thiết bị này (tùy chọn)",
             value=False,
@@ -776,7 +778,7 @@ def circle_topic_tutor():
             st.caption("Tự lưu đang bật. Dữ liệu chỉ lưu trên thiết bị và trình duyệt này; nếu xóa dữ liệu trang hoặc dùng chế độ ẩn danh có thể mất. Vẫn nên tải JSON định kỳ.")
     recovered, autosave_error, cleared_id, replaced_id = mount_browser_autosave(
         ss,
-        enabled=bool(ss and st.session_state.get("v592_autosave_optin", False)),
+        enabled=bool(ss and not v76_real_session and st.session_state.get("v592_autosave_optin", False)),
         clear_id=st.session_state.get("v592_clear_autosave_id"),
         replace_id=st.session_state.get("v592_replace_autosave_id"),
     )
@@ -938,7 +940,10 @@ def circle_topic_tutor():
                              help="Khi bật, đề, tin nhắn và lịch sử gần đây (đã giảm thông tin cá nhân) được gửi cho Google Gemini. Chỉ dùng dữ liệu thử nghiệm đã được phép.")
         if not allow_ai:
             st.caption("Gemini chưa sẵn sàng trong cấu hình này; trợ lý vẫn dùng ngân hàng câu hỏi do giáo viên biên soạn.")
-        st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
+        if sync_cfg and sync_cfg.kind == "study":
+            st.warning("Dùng mã HS do giáo viên cấp, không nhập tên, lớp, số điện thoại hoặc dữ liệu riêng tư. Nếu chưa được hướng dẫn và đồng ý, không bật lưu chỉ số.")
+        else:
+            st.warning("Chỉ dùng mã học sinh giả và đề thử ở giai đoạn này; không nhập tên, số điện thoại hoặc dữ liệu riêng tư. Mã HS không phải tài khoản đăng nhập có bảo mật.")
         sync_requested, sync_scope = student_choice(code, sync_cfg, carry)
         research_opt_in = student_research_opt_in(code) if not sync_requested else False
         report_configured = bool(secret_value("GITHUB_TEST_REPORT_TOKEN"))
@@ -1781,7 +1786,7 @@ def circle_topic_tutor():
             json.dumps(export,ensure_ascii=False,indent=2).encode("utf-8"),
             f"nhat_ky_{ss['student_code']}_{ss['id'][:8]}.json", mime="application/json")
         # Legacy server-side SQLite contains raw text; disabled by default.
-        if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true":
+        if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true" and not sync_state:
             if ss.get("research_enabled"):
                 st.info("Phiên nghiên cứu chỉ xuất CSV chỉ số; không lưu lời chat vào SQLite.")
             with st.container(border=True):
@@ -1864,7 +1869,7 @@ with st.sidebar:
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
     st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.5.8 · Bản vá dựng hình thực nghiệm · Mẫu 1")
+    st.caption("V7.6 · Lưu chỉ số tập trung · Mẫu 1")
     st.caption("Mã bản triển khai: " + deployed_revision())
 
     if selected == "Gia sư Đường tròn":
