@@ -154,6 +154,11 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_b16_two_tangents_v55.py' -v
 
+      - name: Kiem thu hoi quy DE2 V7.6.2 chong hoi vong
+        run: |
+          python -m py_compile de2_tangent_completion_v762.py tests/test_v762_de2_anti_loop.py
+          python -m unittest discover -s tests -p 'test_v762_de2_anti_loop.py' -v
+
       - name: Kiem thu hoc lieu mo Chương V V5.6
         run: |
           python -m unittest discover -s tests -p 'test_open_curriculum_v56.py' -v
