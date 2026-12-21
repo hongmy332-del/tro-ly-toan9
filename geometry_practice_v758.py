@@ -45,16 +45,12 @@ def _point(center, radius, degrees):
     return (x + radius*math.cos(theta), y + radius*math.sin(theta))
 
 def _p1(n):
-    m = re.fullmatch(
-        r"cho hai diem (?P<a>[a-z])\s*(?:,| va)\s*(?P<b>[a-z]) cung cach (?:diem |tam )?(?P<o>[a-z]) "
-        r"(?:mot khoang |khoang cach )?" + NUM + CM + SEP +
-        r"(?:lay|goi) (?P<z>[a-z]) (?:la diem )?doi xung (?:voi )?(?:diem )?(?P=a) qua (?:diem )?(?P=o)" + SEP +
-        r"(?:hay )?giai thich (?P=a)\s*,\s*(?P=b)\s*(?:,| va)\s*(?P=z) co cung thuoc (?:mot )?duong tron tam (?P=o) khong"
-        r"[,;]\s*(?:neu|xac dinh) ban kinh", n)
-    if not m: return None
-    a,b,o,z = (m[k].upper() for k in ("a","b","o","z"))
-    if not _valid_names(a,b,o,z): return None
-    d=number(m[4])
+    from b13_symmetry import parse_b13_symmetry
+    parsed = parse_b13_symmetry(n)
+    if parsed is None:
+        return None
+    a,b,o,z = (v.upper() for v in parsed[:4])
+    d = parsed[4]
     # The unknown angle between IA and IB is illustrative. No circle, no
     # numeric label on IZ and no equality marks for the requested conclusion.
     spec=spec_base(o,d,{o:(0.,0.),a:(-d,0.),b:_point((0.,0.),d,68),z:(d,0.)})

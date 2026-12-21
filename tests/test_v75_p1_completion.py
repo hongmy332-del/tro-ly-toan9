@@ -182,3 +182,110 @@ class P1NoLoopIntegration(unittest.TestCase):
                 self.assertFalse(meta["ai_used"])
                 turns.append({"role":"assistant","text":reply})
                 model = meta["learning"]
+
+
+# V7.6.2: the actual DE2 uses "Chứng minh ... và xác định bán kính".
+P1_DE2 = ("Cho hai điểm M, N cùng cách điểm O một khoảng 6 cm; "
+          "lấy P đối xứng với M qua O. Chứng minh M, N, P cùng thuộc "
+          "một đường tròn tâm O và xác định bán kính.")
+DE2_END = "M,N,P thuộc đường tròn tâm O bán kính 6cm"
+
+
+class P1De2Regression(unittest.TestCase):
+    def test_both_test_forms_share_one_bounded_grammar(self):
+        from b13_symmetry import parse_b13_symmetry
+        self.assertEqual(parse_b13_symmetry(P1), ("x","y","i","z",5.0))
+        self.assertEqual(parse_b13_symmetry(P1_DE2), ("m","n","o","p",6.0))
+        variant = ("Cho hai điểm A và B cùng cách tâm K một khoảng 7,5 cm. "
+                   "Gọi C là điểm đối xứng với A qua K. Hãy chứng minh "
+                   "C, A và B đều nằm trên một đường tròn tâm K; tính bán kính.")
+        self.assertEqual(parse_b13_symmetry(variant), ("a","b","k","c",7.5))
+        for invalid in (
+            P1_DE2 + " Tính thêm góc MON.",
+            P1_DE2.replace("6 cm","0 cm"),
+            P1_DE2.replace("M, N, P cùng","M, N, Q cùng"),
+            P1_DE2.replace("tâm O và","tâm I và"),
+            P1_DE2.replace("cùng thuộc","không thuộc"),
+            P1_DE2.replace("qua O","qua N"),
+            P1_DE2.replace(" và xác định bán kính",""),
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(parse_b13_symmetry(invalid))
+                self.assertIsNone(p1_dialogue(invalid, DE2_END, history(["OP=6cm"])))
+
+    def test_explicit_membership_and_radius_in_same_student_turn(self):
+        for final in (DE2_END, "M,N,P cùng thuộc đường tròn tâm O, bán kính bằng 6 cm",
+                      "M, N và P thuộc đường tròn tâm O,bán kính R=6cm"):
+            with self.subTest(final=final):
+                reply, done = p1_dialogue(P1_DE2, final, history(["OP=OM"]))
+                self.assertTrue(done)
+                self.assertIn("Bài giải đã hoàn thành", reply)
+                self.assertNotIn("?", reply)
+        post = history(["OM=ON=OP=6cm", DE2_END])
+        reply, done = p1_dialogue(P1_DE2,
+            "vì chúng cách O một khoảng bằng nhau nên thuộc cùng đường tròn tâm O", post)
+        self.assertTrue(done)
+        self.assertNotIn("?", reply)
+
+    def test_no_premature_or_wrong_radius_completion(self):
+        for steps in (
+            [DE2_END], # correct conclusion alone, no student's OP evidence
+            ["OP=5cm", DE2_END],
+            ["OP=6cm", DE2_END.replace("6cm","5cm")],
+            ["OP=6cm", DE2_END.replace("tâm O","tâm I")],
+            ["OP=6cm", DE2_END.replace("thuộc","không thuộc")],
+            ["OP=6cm", DE2_END + "?"],
+            ["OP=6cm", DE2_END, "bán kính bằng 5cm"],
+        ):
+            with self.subTest(steps=steps):
+                self.assertFalse(p1_dialogue(P1_DE2, steps[-1], history(steps))[1])
+        self.assertFalse(p1_dialogue(P1_DE2,DE2_END,
+            [{"role":"assistant", "text":"OP=OM=6cm"}])[1])
+
+    def test_geogebra_de2_draws_givens_not_requested_circle(self):
+        from geometry_geogebra_v60 import construction_options, commands
+        from geometry_plan_v61 import verified_local_geometry
+        for p, center, points, radius in (
+            (P1, "I", {"I","X","Y","Z"}, 5),
+            (P1_DE2, "O", {"O","M","N","P"}, 6),
+        ):
+            with self.subTest(problem=p):
+                options = construction_options(p)
+                self.assertEqual(len(options), 1)
+                spec = next(iter(options.values()))
+                self.assertEqual(spec, verified_local_geometry(p))
+                self.assertEqual(spec["practice_family"], "P1")
+                self.assertEqual(spec["center"],center)
+                self.assertEqual(set(spec["points"]), points)
+                self.assertEqual(spec["R"],radius)
+                self.assertEqual(spec["circles"],[])
+                self.assertEqual(spec["equal_segments"],[])
+                self.assertEqual(len(spec["annotations"]),2)
+                self.assertEqual(len(spec["segments"]),3)
+                self.assertFalse(any("Circle(" in cmd for cmd in commands(spec)))
+
+    def test_de2_end_to_end_no_gemini_or_fallback(self):
+        from circle_tutor import ask_tutor
+        for use_ai in (True, False):
+            for lesson in ("b13", None):
+                turns, model = [], {}
+                for i, (step, expected) in enumerate([
+                    ("Em chưa biết", "OP bằng bao nhiêu"),
+                    ("OP=OM=6cm", "có cùng thuộc đường tròn tâm O không"),
+                    (DE2_END,"Bài giải đã hoàn thành")
+                ]):
+                    turns.append({"role":"student","text":step})
+                    with patch("circle_tutor.generate_with_legacy_replacement",
+                               side_effect=AssertionError("Recognized DE2 must not call Gemini")):
+                        reply, source, meta = ask_tutor(
+                            P1_DE2, step, lesson, turns, i+1, use_ai, learner_model=model)
+                    self.assertIn(expected, reply)
+                    self.assertEqual(meta["lesson_completed"], i==2)
+                    self.assertEqual(meta["session_closed"], i==2)
+                    self.assertFalse(meta["ai_used"])
+                    if i == 2:
+                        self.assertEqual(meta["learning"]["pedagogy_state"]["stage"], "concluded")
+                        self.assertTrue(meta["learning"]["pedagogy_state"]["conclusion_verified"])
+                        self.assertNotIn("?",reply)
+                    turns.append({"role":"assistant","text":reply})
+                    model = meta["learning"]
