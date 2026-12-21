@@ -1786,7 +1786,9 @@ def circle_topic_tutor():
             json.dumps(export,ensure_ascii=False,indent=2).encode("utf-8"),
             f"nhat_ky_{ss['student_code']}_{ss['id'][:8]}.json", mime="application/json")
         # Legacy server-side SQLite contains raw text; disabled by default.
-        if str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true" and not sync_state:
+        if sync_state:
+            st.caption("Đợt V7.6 chỉ đồng bộ chỉ số đã giới hạn, không lưu lời chat vào SQLite.")
+        elif str(secret_value("ALLOW_LEGACY_RAW_PILOT_STORAGE") or "").strip().lower() == "true":
             if ss.get("research_enabled"):
                 st.info("Phiên nghiên cứu chỉ xuất CSV chỉ số; không lưu lời chat vào SQLite.")
             with st.container(border=True):
