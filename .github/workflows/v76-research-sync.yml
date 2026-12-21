@@ -1,0 +1,33 @@
+name: V7.6 PostgreSQL synthetic integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  v76-postgres:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: v76_ci
+          POSTGRES_PASSWORD: v76_ci
+          POSTGRES_DB: v76_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U v76_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      V76_TEST_DSN: host=127.0.0.1 port=5432 dbname=v76_ci user=v76_ci password=v76_ci
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - run: python -m unittest discover -s tests -p 'test_v75_research_sync_v76.py' -v
+      - run: python tests/v76_postgres_integration.py
