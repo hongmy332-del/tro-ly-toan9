@@ -11,6 +11,8 @@ import hmac
 import io
 import json
 import re
+import ssl
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -43,6 +45,7 @@ class Config:
     n: int
     dsn: str = field(repr=False)
     token_secret: str = field(repr=False)
+    ca_pem: str = field(default="", repr=False)
 
     @property
     def codes(self):
@@ -75,7 +78,18 @@ def config_from_secrets(read):
         raise SyncError("Kết nối PostgreSQL chưa được cấu hình đúng.") from None
     if conninfo.get("sslmode") != "verify-full":
         raise SyncError("Máy chủ phải dùng kết nối PostgreSQL xác thực TLS (sslmode=verify-full).")
-    return Config(batch, kind, n, dsn, key)
+    # Optional CA contents for hosted services where the teacher cannot upload a file.
+    # Keep the existing sslrootcert path configuration compatible.
+    ca_pem = str(read("RESEARCH_SYNC_CA_PEM") or "").strip()
+    if ca_pem:
+        try:
+            if len(ca_pem) > 65536 or not ca_pem.isascii():
+                raise ValueError()
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=ca_pem)
+        except (ValueError, ssl.SSLError):
+            raise SyncError("Chứng chỉ CA PostgreSQL không hợp lệ.") from None
+        ca_pem += "\n"
+    return Config(batch, kind, n, dsn, key, ca_pem)
 
 
 def access_token(cfg, code):
@@ -180,8 +194,16 @@ def ready_to_advance(state, turns, completed):
 
 def _connect(cfg):
     import psycopg
-    return psycopg.connect(cfg.dsn, connect_timeout=5,
-                           options="-c statement_timeout=7000 -c lock_timeout=4000")
+    kw = dict(connect_timeout=5,
+              options="-c statement_timeout=7000 -c lock_timeout=4000")
+    if not cfg.ca_pem:
+        return psycopg.connect(cfg.dsn, **kw)
+    # libpq completes TLS authentication during connect. Only the public CA
+    # certificate is written into a temporary file, which is always removed.
+    with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", prefix="toan9-ca-") as ca:
+        ca.write(cfg.ca_pem)
+        ca.flush()
+        return psycopg.connect(cfg.dsn, sslrootcert=ca.name, **kw)
 
 
 def save_rows(cfg, code, rows, connect=None):

@@ -1,5 +1,10 @@
 import unittest
 import uuid
+import os
+import ssl
+import types
+from unittest.mock import patch
+import research_sync_v76 as sync
 from research_sync_v76 import *
 
 class ResearchSyncTests(unittest.TestCase):
@@ -18,6 +23,44 @@ class ResearchSyncTests(unittest.TestCase):
         self.assertIsNone(config_from_secrets(lambda k:""))
         self.assertNotIn("not-used",repr(self.cfg))
         self.assertNotIn("x"*40,repr(self.cfg))
+
+    def test_hosted_ca_configuration_and_cleanup(self):
+        ca = ssl.DER_cert_to_PEM_cert(ssl.create_default_context().get_ca_certs(binary_form=True)[0])
+        read = {"RESEARCH_SYNC_ENABLED":"true", "RESEARCH_SYNC_BATCH":"PILOT-TECH",
+                "RESEARCH_SYNC_KIND":"synthetic", "RESEARCH_SYNC_N":"3",
+                "RESEARCH_SYNC_DSN":"host=test.local sslmode=verify-full",
+                "RESEARCH_SYNC_TOKEN_SECRET":"x"*40, "RESEARCH_SYNC_CA_PEM":ca}
+        fake = types.ModuleType("psycopg")
+        conninfo = types.ModuleType("psycopg.conninfo")
+        conninfo.conninfo_to_dict = lambda d: {"sslmode":d.split("sslmode=")[1]}
+        seen = []
+        def connect(dsn, **kw):
+            path = kw["sslrootcert"]
+            seen.append(path)
+            with open(path, encoding="ascii") as f:
+                self.assertEqual(f.read(), ca)
+            return object()
+        fake.connect = connect
+        with patch.dict("sys.modules", {"psycopg":fake,"psycopg.conninfo":conninfo}):
+            cfg = config_from_secrets(read.get)
+            self.assertNotIn("BEGIN CERTIFICATE",repr(cfg))
+            sync._connect(cfg)
+            self.assertFalse(os.path.exists(seen[-1]))
+            def fail(*args, **kw):
+                seen.append(kw["sslrootcert"])
+                raise RuntimeError("test connection failure")
+            fake.connect = fail
+            with self.assertRaises(RuntimeError):
+                sync._connect(cfg)
+            self.assertFalse(os.path.exists(seen[-1]))
+            read["RESEARCH_SYNC_CA_PEM"] = "not a certificate"
+            with self.assertRaises(SyncError):
+                config_from_secrets(read.get)
+            read["RESEARCH_SYNC_CA_PEM"] = ""
+            self.assertEqual(config_from_secrets(read.get).ca_pem,"")
+            read["RESEARCH_SYNC_DSN"] = "host=test.local sslmode=require"
+            with self.assertRaises(SyncError):
+                config_from_secrets(read.get)
 
     def test_authorization(self):
         token=access_token(self.cfg,"HS01")

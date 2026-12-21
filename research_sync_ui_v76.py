@@ -21,9 +21,10 @@ def student_choice(code, cfg, carry=None):
     if cfg is None:
         return False, None
     code = code.strip().upper()
-    if scope_valid(cfg, carry) and carry["student_code"] == code and carry["task"] == "DE2":
-        st.success(f"{code} · Đề 2 · Đã xác thực đợt {cfg.batch}.")
-        if st.checkbox("Không đồng bộ chỉ số ở đề 2", key="v76_decline_next"):
+    if scope_valid(cfg, carry) and carry["student_code"] == code:
+        label = "Đề 1" if carry["task"] == "DE1" else "Đề 2"
+        st.success(f"{code} · {label} · Đã xác thực đợt {cfg.batch}.")
+        if st.checkbox("Không đồng bộ chỉ số ở lượt học này", key="v76_decline_next"):
             return False, None
         return True, dict(carry)
     with st.expander("Đợt học có lưu chỉ số về máy chủ giáo viên", expanded=True):
@@ -99,7 +100,7 @@ def teacher_panel(read):
     st.subheader("Thống kê máy chủ · V7.6")
     cfg = configured_sync(read)
     if cfg is None:
-        st.info("Chưa bật PostgreSQL. Không lấy số liệu thử cũ làm thống kê thực nghiệm.")
+        st.info("Chưa bật PostgreSQL: ứng dụng chưa thể tự lưu về kho dữ liệu giáo viên. Không lấy dữ liệu thử cũ làm thống kê thực nghiệm.")
         return
     st.caption(f"{cfg.batch} · {'GIẢ LẬP – không phải số liệu học sinh' if cfg.kind == 'synthetic' else 'THỰC NGHIỆM'} · {cfg.n} mã HS / {cfg.n*2} bài dự kiến")
     if st.button("Làm mới thống kê máy chủ", key="v76_refresh", type="primary"):
