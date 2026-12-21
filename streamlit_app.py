@@ -752,9 +752,9 @@ def teacher_dashboard():
 
 
     with tabs[5]:
-        teacher_research_panel()
-    with tabs[5]:
         v76_teacher_panel(secret_value)
+    with tabs[5]:
+        teacher_research_panel()
 
 
 def circle_topic_tutor():
@@ -1038,7 +1038,7 @@ def circle_topic_tutor():
 
     if sync_state and sync_ready and handoff == "central":
         if sync_state["scope"]["task"] == "DE1":
-            if st.button("Đã lưu đề 1 · Chuyển bài tiếp theo", type="primary", key="v76_next", use_container_width=True):
+            if st.button("Chuyển bài tiếp theo", type="primary", key="v76_next", use_container_width=True):
                 leave_current({**sync_state["scope"], "task": "DE2"})
         else:
             st.success("Đề 2 đã hoàn thành và lưu về máy chủ. Giáo viên có thể kiểm tra thống kê.")
