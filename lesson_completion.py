@@ -592,6 +592,21 @@ def p1_dialogue(
                 member_ok = False
                 latest_evidence = True
                 continue
+        # A mixed turn can confidently restate BOTH given radii while
+        # explicitly asking about the reflected point. Keep those two facts;
+        # the unresolved derived distance is the next step, not the givens.
+        given_pairs = "(?:" + "|".join((o+a, a+o, o+b, b+o)) + ")"
+        reflected = "(?:" + o+z + "|" + z+o + ")"
+        mixed = re.fullmatch(
+            rf"(?:(?:em )?(?:da )?(?:biet|co) )?({given_pairs})\s*=\s*"
+            rf"({given_pairs})\s*=\s*({num})\s*(?:cm)?\s*"
+            rf"(?:,\s*)?(?:nhung )?(?:em )?(?:chua biet|khong biet)"
+            rf"(?: cach)?(?: tinh| tim)?\s+{reflected}[.?!]?", s)
+        if mixed and {pairs[mixed[1]], pairs[mixed[2]]} == {a, b}:
+            correct = abs(_to_float(mixed[3])-R) <= _TOL
+            values[a] = values[b] = correct
+            values[z] = None
+            continue
         # Do not treat quoted examples, questions or guesses as assertions.
         # A retraction invalidates only its relevant facts; broad uncertainty
         # requires rechecking the derived evidence, not repeating the givens.
