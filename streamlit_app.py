@@ -1174,6 +1174,8 @@ def circle_topic_tutor():
                 from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
                 from geometry_extended_v61 import geometry_for_part
                 ggb_options = construction_options(ss.get("problem", ""), diagram)
+                natural_static_spec = next((spec for spec in ggb_options.values()
+                                            if spec.get("natural_family")), None)
                 with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
                     ggb_enabled = st.checkbox(
                         "Bật GeoGebra (tải từ geogebra.org)",
@@ -1232,7 +1234,7 @@ def circle_topic_tutor():
                                 else:
                                     ggb_options[auto_name] = proposed
                         if not ggb_options:
-                            st.info("Chưa đủ dữ kiện kiểm chứng để tự dựng hình.")
+                            st.info("Chưa nhận diện được đầy đủ các quan hệ hình học trong đề. Em có thể tự dựng hình hoặc gửi hình đã vẽ để đối chiếu.")
                         choice_key = f"v60_ggb_choice_{ss['id']}"
                         focus = ss.pop("v60_pending_geometry_part", None)
                         if focus in ("a","b"):
@@ -1263,15 +1265,29 @@ def circle_topic_tutor():
                                 st.caption("Chỉ dựng điểm và đoạn theo giả thiết; em tự xác định đường tròn cần tìm.")
                             elif spec.get("practice_family")=="P2":
                                 st.caption("Bán kính minh họa vì đề không cho bán kính; chỉ ghi số đo hai cung đã cho.")
+                            elif spec.get("natural_family"):
+                                st.caption(spec["natural_caption"])
                             components.html(render_geogebra(spec), height=410 if spec["kind"] in ("double_tangent", "double_tangent_param", "structured") else 390, scrolling=True)
                             if spec["kind"] == "structured":
                                 if st.checkbox("Xem chi tiết phân tích (tùy chọn)", key=f"{plan_key}_details"):
                                     st.caption("Nguồn: " + spec.get("analysis_source", "Quy tắc hình học"))
                                     for item in spec.get("evidence", []):
                                         st.write(item["relation"])
-                                        st.caption("Căn cứ: " + item["evidence"])
-        
-                if diagram:
+                                        st.caption(("Dữ kiện diễn giải: " if spec.get("natural_family") or spec.get("normalized_wording") else "Căn cứ: ") + item["evidence"])
+
+                if natural_static_spec:
+                    # The new local symbolic renderer also works without
+                    # enabling an external service or transmitting the problem.
+                    from geometry_natural_v763 import render_natural_static
+                    if not ggb_enabled:
+                        st.caption("Hình theo giả thiết; kích thước chưa cho chỉ minh họa.")
+                        components.html(render_natural_static(natural_static_spec), height=310, scrolling=False)
+                        st.caption(natural_static_spec["natural_caption"])
+                    else:
+                        with st.expander("Hình tĩnh dự phòng (không cần GeoGebra)"):
+                            components.html(render_natural_static(natural_static_spec), height=310, scrolling=False)
+                            st.caption(natural_static_spec["natural_caption"])
+                elif diagram:
                     if not ggb_enabled:
                         st.caption("Hình biểu diễn dữ kiện theo mẫu đã kiểm tra; "
                                    "KHÔNG dùng hình thay cho chứng minh.")
@@ -1355,6 +1371,8 @@ def circle_topic_tutor():
                             st.caption("Độ rõ ảnh: "+review.get("image_quality","cần kiểm tra"))
                         if not ai_is_enabled():
                             st.caption("Gemini chưa sẵn sàng, em có thể tự đối chiếu từng bước dựng hình.")
+                elif not ggb_enabled and ggb_options:
+                    st.info("Đã nhận diện được hình theo giả thiết. Bật GeoGebra ở trên để xem hình.")
                 elif not ggb_enabled:
                     st.info("Chưa có mẫu hình được kiểm chứng phù hợp hoàn toàn với đề này. "
                             "Trợ lý không tự vẽ hình có thể sai giả thiết. "

@@ -613,7 +613,7 @@ def _verified_local_geometry_legacy(problem):
     return spec
 
 
-def verified_local_geometry(problem):
+def _verified_local_geometry_existing(problem):
     """Keep established constructions; extend only independently parsed cases."""
     from geometry_practice_v758 import practice_options
     practice = practice_options(problem)
@@ -638,6 +638,18 @@ def verified_local_geometry(problem):
         extension=verified_constraint_geometry(problem)
         if extension is not None:
             return extension
+        raise original
+
+
+def verified_local_geometry(problem):
+    """Retain established paths, then try the bounded natural-language layer."""
+    try:
+        return _verified_local_geometry_existing(problem)
+    except GeometryPlanError as original:
+        from geometry_natural_v763 import natural_options
+        options = natural_options(problem)
+        if options:
+            return next(iter(options.values()))
         raise original
 
 
