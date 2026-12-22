@@ -1327,7 +1327,7 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # Approved DOT01 DE2: exact given tangents + verified length work.
     # This gate must precede generic B16 fallback and Gemini. It does not
     # change any other B16 exercise or any geometry renderer.
-    from de2_tangent_completion_v762 import assess_approved_de2
+    from de2_tangent_completion_v762 import assess_approved_de2, refine_de2_pedagogy
     checked_de2 = assess_approved_de2(problem, student_step, messages)
     if checked_de2 is not None:
         de2_reply, de2_completed = checked_de2
@@ -1336,6 +1336,9 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         if not de2_completed and finish_requested(student_step):
             checked_de2 = None
         else:
+            # Only this approved exercise recognizes bare numerical assertions
+            # as T2 and excludes tentative numerical questions from T2.
+            pedagogy_state.update(refine_de2_pedagogy(student_step, messages, previous_pedagogy))
             meta["lesson"] = "b16"
             meta["lesson_completed"] = de2_completed
             meta["session_closed"] = de2_completed
