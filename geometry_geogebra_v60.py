@@ -149,7 +149,7 @@ def _parametric_points(spec):
     return names,x,y
 
 
-def construction_options(problem, existing=None):
+def _construction_options_existing(problem, existing=None):
     """Conservative matching for validated numeric and symbolic families."""
     from geometry_practice_v758 import practice_options
     practice = practice_options(problem)
@@ -213,6 +213,15 @@ def construction_options(problem, existing=None):
     except (ValueError, TypeError, OverflowError):
         return {}
     return options
+
+def construction_options(problem, existing=None):
+    """Use established constructions before new fully matched variants."""
+    options = _construction_options_existing(problem, existing)
+    if options:
+        return options
+    from geometry_natural_v763 import natural_options
+    return natural_options(problem)
+
 
 def commands(spec):
     k = spec["kind"]
