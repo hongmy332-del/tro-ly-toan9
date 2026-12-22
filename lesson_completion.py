@@ -556,6 +556,17 @@ def p1_dialogue(
     )
     radius = re.compile(r"ban kinh(?:\s+(?:la|bang))?\s*(?:r\s*)?=?\s*("
                         + num + r")\s*(?:cm)?")
+    # Full natural-language radius answers (e.g. "Bán kính của đường
+    # tròn tâm I bằng 5cm") describe R, not membership. Check the stated
+    # center and unit as well as the value; preserve previous membership.
+    named_radius = re.compile(
+        r"ban kinh\s+(?:cua\s+)?duong tron"
+        r"(?:\s+tam\s+(?P<center>[a-z])|\s+do)?"
+        r"(?:\s+(?P<negative>khong))?"
+        r"(?:\s+(?:la|bang))?\s*(?:r\s*)?=?\s*"
+        r"(?P<value>-?" + num + r")\s*"
+        r"(?P<unit>[a-z]+(?:\s*(?:[²³]|\^[23]|[23]))?)?"
+    )
     equidistant = re.compile(subject + r"\s+(?:deu\s+)?cach deu\s+(?:diem\s+)?" + o)
     relevant_distance = re.compile(r"\b" + pair + r"\s*(?:[=≠<>]|bang\b)")
     # The two given lengths are established by the *problem*, not by Gemini.
@@ -611,6 +622,11 @@ def p1_dialogue(
         # A retraction invalidates only its relevant facts; broad uncertainty
         # requires rechecking the derived evidence, not repeating the givens.
         if ("?" in s or re.search(r"\b(khong|chua chac|co le|hinh nhu|sai|doan)\b", s)):
+            # A question or negation solely about a named radius must not
+            # revoke the already checked three-point membership conclusion.
+            if named_radius.fullmatch(s.rstrip(" .?!")):
+                radius_ok = None
+                continue
             if relevant_distance.search(s):
                 for match in re.finditer(r"\b" + pair + r"\b", s):
                     values[pairs[match[0]]] = None
@@ -672,6 +688,13 @@ def p1_dialogue(
                                      and abs(_to_float(match["explicit_radius"])-R) <= _TOL)
                     latest_evidence = True
                     continue
+            if match := named_radius.fullmatch(clause):
+                radius_ok = ((match["center"] is None or match["center"] == o)
+                             and not match["negative"]
+                             and match["unit"] in (None, "cm")
+                             and abs(_to_float(match["value"])-R) <= _TOL)
+                latest_evidence = True
+                continue
             if match := radius.fullmatch(clause):
                 radius_ok = abs(_to_float(match[1])-R) <= _TOL
                 latest_evidence = True
