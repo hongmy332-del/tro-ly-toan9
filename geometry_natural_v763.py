@@ -98,6 +98,16 @@ def _isosceles(n):
         r"duong thang\s+(?:di\s+)?qua\s+(?P=a)\s+(?:va\s+)?song song voi\s+(?P=b)(?P=c)"
         r"\s+la\s+(?:mot\s+)?tiep tuyen\s+(?:cua|voi)\s+(?:duong tron\s*)?\(\s*(?P=o)\s*\)"
     )
+    eq=(
+        r"(?:cho )?tam giac\s+(?P<a>[a-z])(?P<b>[a-z])(?P<c>[a-z])\s+noi tiep (?:duong tron\s*)?\(\s*(?P<o>[a-z])\s*\)"
+        +SEP+r"(?P=a)(?P=b)\s*=\s*(?P=a)(?P=c)"
+        +SEP+r"qua (?P=a) ke duong thang (?P<l>[a-z]) song song voi (?P=b)(?P=c)"
+        +SEP+GOAL+r"(?P=l) la (?:mot )?tiep tuyen cua (?:duong tron\s*)?\(\s*(?P=o)\s*\)"
+    )
+    alt=re.fullmatch(eq,n)
+    if alt and len(set(alt.groupdict().values()))==5:
+        n=(f"cho tam giac {alt['a']}{alt['b']}{alt['c']} can tai {alt['a']} noi tiep duong tron ({alt['o']}). "
+           f"chung minh duong thang qua {alt['a']} va song song voi {alt['b']}{alt['c']} la tiep tuyen cua ({alt['o']})")
     m=re.fullmatch(p,n) or re.fullmatch(q,n)
     if not m or len(set(m.groupdict().values())) != 4:
         return None
@@ -111,6 +121,7 @@ def _isosceles(n):
     # Draw the candidate line exactly as described, without OA or a right
     # angle mark, which would give away the proof.
     spec["display_lines"]=[((-1.27*R,R),(1.27*R,R))]
+    if alt:label(spec,alt["l"],(1.27*R,R),"Đường thẳng "+alt["l"])
     return _mark(spec,"isosceles_inscribed",[
         ("Đường tròn đi qua ba đỉnh",f"({o}) qua {a}, {b}, {c}"),
         ("Tam giác cân tại đỉnh đã cho",f"Tam giác {a}{b}{c} cân tại {a}"),
@@ -121,8 +132,16 @@ def _canonical(problem):
     # Transform only well-scoped equivalent notation. Never delete a
     # condition or insert a measurement, and preserve original decimal units.
     n=unicodedata.normalize("NFC",problem).strip()
-    n=re.sub(r"^cho\s+đường tròn\s+(?:tâm\s+([A-Za-z])|\(\s*([A-Za-z])\s*\))\s+(?:có\s+)?bán kính\s*(?:R\s*=\s*|bằng\s+|là\s+)?(\d+(?:[.,]\d+)?)\s*cm\b",
+    n=re.sub(r"^cho\s+đường tròn\s+(?:tâm\s+([A-Za-z])|\(\s*([A-Za-z])\s*\))\s*,?\s+(?:có\s+)?bán kính\s*(?:R\s*=\s*|bằng\s+|là\s+)?(\d+(?:[.,]\d+)?)\s*cm\b",
              lambda m:f"Cho đường tròn ({m[1] or m[2]}; {m[3]} cm)",n,flags=re.I)
+    # Split distance wording is mathematically identical to "d cách tâm O".
+    n=re.sub(r"(\(\s*([A-Za-z])\s*;\s*\d+(?:[.,]\d+)?\s*cm\s*\))\s*[.,;]\s*Khoảng cách từ (?:tâm\s+)?\2 đến đường thẳng ([a-z])\s*(?:bằng|là)\s*(\d+(?:[.,]\d+)?)\s*cm",
+             lambda m:f"{m[1]} và đường thẳng {m[3]} cách tâm {m[2]} một khoảng {m[4]} cm",n,flags=re.I)
+    n=re.sub(r"(\(\s*([A-Za-z])\s*;\s*\d+(?:[.,]\d+)?\s*cm\s*\))\s*[.;]\s*(Đường thẳng [a-z] cách (?:tâm\s+)?\2\s+)",r"\1 và \3",n,flags=re.I)
+    # The abbreviated question refers to the unique explicitly introduced
+    # line and circle only; never strip any other hypothesis or target.
+    m=re.fullmatch(r"(Cho đường tròn\s*\(([A-Za-z]);\s*\d+(?:[.,]\d+)?\s*cm\)\s+và\s+đường thẳng ([a-z]) cách (?:tâm\s+)?\2\s+(?:một khoảng\s+)?\d+(?:[.,]\d+)?\s*cm)[.;]\s*(?:Hãy\s+)?Xác định vị trí tương đối[.?!]?",n,flags=re.I)
+    if m:n=f"{m[1]}. Xác định vị trí tương đối của đường thẳng {m[3]} và đường tròn."
     n=re.sub(r"(?<!\w)Hãy\s+(?=(?:tính|xác định|chứng minh)\b)","",n,flags=re.I)
     n=re.sub(r"\s*⊥\s*"," vuông góc với ",n)
     n=re.sub(r"\s*∥\s*"," song song với ",n)
@@ -136,6 +155,10 @@ def natural_options(problem):
         result=parser(n)
         if result:
             return result
+    from geometry_chapter_practice import practice_bank_options
+    bank = practice_bank_options(problem)
+    if bank:
+        return bank
     canonical=_canonical(problem)
     if canonical==problem.strip():
         return {}
@@ -155,7 +178,7 @@ def natural_options(problem):
 
 def render_natural_static(spec):
     """A local, self-contained SVG for the two new symbolic constructions."""
-    if spec.get("natural_family") not in ("bisector_perpendicular","isosceles_inscribed"):
+    if spec.get("natural_family") not in ("bisector_perpendicular","isosceles_inscribed","chapter_practice"):
         raise ValueError("not a supported static family")
     from geometry_geogebra_v60 import drawing_bounds, measurement_layout_geometry
     xmin,xmax,ymin,ymax=drawing_bounds(spec)
@@ -171,6 +194,16 @@ def render_natural_static(spec):
         return f'<text x="{x+dx:.2f}" y="{y+dy:.2f}" font-size="15" text-anchor="middle" fill="#173452">{html.escape(name)}</text>'
     pts=spec["points"]
     fig=['<svg xmlns="http://www.w3.org/2000/svg" width="360" height="300" viewBox="0 0 360 300" role="img" aria-label="Hình minh họa theo giả thiết" style="display:block;margin:auto;max-width:100%;max-height:320px;background:white;border-radius:8px;font-family:Arial,sans-serif">']
+    layout=measurement_layout_geometry(spec)
+    if spec.get("natural_family")=="chapter_practice":
+        def poly(points):
+            return " ".join(f"{x:.3f},{y:.3f}" for x,y in map(project,points))
+        if layout["annulus_rings"]:
+            path=" ".join("M "+poly(points)+" Z" for points in layout["annulus_rings"])
+            # SVG implicit line segments after M.
+            fig.append(f'<path d="{path}" fill="#d5e8fb" fill-rule="evenodd" stroke="none"/>')
+        for points in layout["sector_polygons"]:
+            fig.append(f'<polygon points="{poly(points)}" fill="#d5e8fb" stroke="none"/>')
     for name,R in spec["circles"]:
         x,y=project(pts[name])
         fig.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{R*s:.3f}" fill="none" stroke="#17649c" stroke-width="1.9"/>')
@@ -180,8 +213,7 @@ def render_natural_static(spec):
         fig.append(line(a,b,"#486079",1.8,'stroke-dasharray="6 3"' if spec["natural_family"]=="isosceles_inscribed" else ""))
     for a,b in spec["segments"]:
         fig.append(line(pts[a],pts[b]))
-    layout=measurement_layout_geometry(spec)
-    for mark in layout["right_markers"]+layout["equal_markers"]:
+    for mark in layout["right_markers"]+layout["equal_markers"]+layout["angle_markers"]+layout["arc_highlights"]:
         for a,b in zip(mark,mark[1:]):
             fig.append(line(a,b,"#173452",1.6))
     for name,p in pts.items():
