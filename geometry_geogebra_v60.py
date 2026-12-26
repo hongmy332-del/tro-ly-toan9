@@ -227,7 +227,11 @@ def commands(spec):
     k = spec["kind"]
     if k == "structured":
         from geometry_plan_v61 import structured_commands
-        return structured_commands(spec)
+        result = structured_commands(spec)
+        if spec.get("sgk_case"):
+            from geometry_sgk_chapter_v import arc_commands
+            result += arc_commands(spec)
+        return result
     R = float(spec["R"])
     if not math.isfinite(R) or not 0 < R <= 10000:
         raise ValueError("radius")
@@ -292,6 +296,10 @@ def drawing_bounds(spec):
             pts.extend([(x-radius,y-radius),(x+radius,y+radius)])
         for a,b in spec.get("display_lines",[])+spec.get("display_segments",[]):
             pts.extend((a,b))
+        if spec.get("sgk_case"):
+            from geometry_sgk_chapter_v import arc_points
+            for entry in spec.get("sgk_arcs",[]):
+                pts.extend(arc_points(entry))
         return [min(p[0] for p in pts),max(p[0] for p in pts),min(p[1] for p in pts),max(p[1] for p in pts)]
     if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
@@ -448,6 +456,12 @@ def measurement_layout_geometry(spec):
     if k=="structured":
         lines.extend(spec.get("display_lines",[]))
     angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]; annulus_rings=[]
+    if k=="structured" and spec.get("sgk_case"):
+        from geometry_sgk_chapter_v import arc_points
+        for entry in spec.get("sgk_arcs",[]):
+            poly=arc_points(entry)
+            lines.extend(zip(poly,poly[1:]))
+        sector_polygons.extend(spec.get("sgk_polygons",[]))
     if k=="structured":
         sectors=spec.get("sector_highlights",[])
         for a,o,b,deg in spec.get("central_angles",[]):
@@ -588,7 +602,13 @@ def measurement_layout_geometry(spec):
                             break
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    layout={"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    if k=="structured" and spec.get("sgk_case"):
+        aliases=spec.get("sgk_label_aliases",{})
+        if any(k not in pts or not re.fullmatch(r"[A-Z]′?",v) for k,v in aliases.items()):
+            raise ValueError("invalid SGK point label")
+        layout["point_aliases"]=aliases
+    return layout
 
 
 def render_geogebra(spec):
@@ -657,7 +677,7 @@ function placeMeasurements(view){
  if(kind==='structured'){
    const pointNames=Object.entries(layoutData.named_points);
    const nameElements=pointNames.map(([name])=>{
-     const span=document.createElement("span");span.className="point-name";span.textContent=name;
+     const span=document.createElement("span");span.className="point-name";span.textContent=layoutData.point_aliases?.[name]??name;
      span.style.visibility="hidden";overlay.appendChild(span);return span;
    });
    const nameItems=pointNames.map(([name,p],i)=>({

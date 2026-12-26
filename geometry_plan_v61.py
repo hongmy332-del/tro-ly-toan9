@@ -724,6 +724,8 @@ def structured_commands(spec):
 def structured_annotations(spec):
     result=[]
     for i,(label,x,y) in enumerate(spec["annotations"]):
-        if not re.fullmatch(r"(?:(?:R = )?\d+(?:\.\d+)?(?: cm|°|π cm)|[a-z])",label): _fail()
+        if not re.fullmatch(r"(?:(?:R = )?\d+(?:\.\d+)?(?: cm|°|π cm)|[a-z])",label):
+            if not spec.get("sgk_case") or not re.fullmatch(r"(?:\d+(?:\.\d+)? (?:m|dm)|(?:\d+)?√\d+(?: cm)?|[ad][₁₂]|T[₁₂₃]|[xy]′)",label):
+                _fail()
         result.append(f't{i+1}=Text("{label}",({x:.12g},{y:.12g}))')
     return result

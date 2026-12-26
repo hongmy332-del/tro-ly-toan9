@@ -128,7 +128,7 @@ def _canonical(problem):
     n=re.sub(r"\s*∥\s*"," song song với ",n)
     return n
 
-def natural_options(problem):
+def _natural_options_existing(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:
         return {}
     n=_fold(problem)
@@ -154,6 +154,14 @@ def natural_options(problem):
         spec["analysis_source"]="Quy tắc hình học · chuẩn hóa cách diễn đạt"
         spec["normalized_wording"]=True
     return options
+
+def natural_options(problem):
+    # Preserve every accepted construction first; SGK templates are fallback only.
+    options = _natural_options_existing(problem)
+    if options:
+        return options
+    from geometry_sgk_chapter_v import sgk_options
+    return sgk_options(problem)
 
 def render_natural_static(spec):
     """A local, self-contained SVG for the two new symbolic constructions."""
