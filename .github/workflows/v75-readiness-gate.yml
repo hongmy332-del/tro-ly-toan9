@@ -27,7 +27,9 @@ jobs:
           pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
       - name: Run V7.5 independent math, tutoring, end-to-end and research checks
-        run: python scripts/v75_evidence.py
+        run: |
+          python scripts/v75_evidence.py
+          python -m unittest discover -s tests -p 'test_sgk_chapter_v_geometry.py' -v
       - name: Run rendered student and teacher journeys
         run: |
           set -eu
@@ -40,6 +42,7 @@ jobs:
           done
           curl -sf http://127.0.0.1:8507/_stcore/health
           python tests/v75_browser_smoke.py
+          python tests/sgk_geometry_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,4 +51,5 @@ jobs:
             /tmp/v75-technical-evidence.json
             /tmp/v75-ui-screenshots/
             /tmp/v75-server.log
+            /tmp/sgk-geometry-screenshots/
           if-no-files-found: ignore

@@ -1,0 +1,67 @@
+"""Render every new SGK view in a real Chromium, with GeoGebra outage simulated."""
+import os,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from playwright.sync_api import sync_playwright, expect
+from sgk_geometry_fixtures import CASES
+from geometry_geogebra_v60 import construction_options, render_geogebra, measurement_layout_geometry
+from geometry_diagram_v57 import match_diagram
+from interlesson_router_v56 import detect_linked_lessons
+
+def run(browser):
+    failures=[];count=0
+    for width in (650,390):
+        page=browser.new_page(viewport={"width":width,"height":440})
+        page.route("https://www.geogebra.org/**",lambda route:route.abort())
+        for n,p in CASES.items():
+            options=construction_options(p,match_diagram(p,detect_linked_lessons(p)["lessons"]))
+            for view,s in options.items():
+                if not s.get("sgk_case"):continue
+                try:
+                    page.goto("about:blank")
+                    page.set_content(render_geogebra(s),wait_until="load")
+                    expect(page.locator("#local-fallback svg")).to_be_visible(timeout=3500)
+                    expect(page.locator("#measurements .point-name")).to_have_count(len(s["points"]))
+                    expected=len(measurement_layout_geometry(s)["measurements"])
+                    visible=page.locator("#measurements .measurement").evaluate_all("(els)=>els.filter(e=>getComputedStyle(e).visibility==='visible').length")
+                    assert visible==expected,f"labels {visible}/{expected}"
+                    assert "Một số nhãn" not in page.locator("#status").inner_text()
+                    assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
+                    count+=1
+                    if n in (13,19,30,31,39,40):
+                        out=Path(os.environ.get("SGK_SCREENSHOTS","/tmp/sgk-geometry-screenshots"));out.mkdir(parents=True,exist_ok=True)
+                        page.screenshot(path=out/f"sgk_{n}_{width}_{count}.png")
+                except Exception as exc:
+                    failures.append((n,view,width,str(exc).splitlines()[0]))
+        page.close()
+    print(f"SGK static outage views: {count} passed; {len(failures)} failed",flush=True)
+    for failure in failures:print(failure,flush=True)
+    assert not failures,failures
+    assert count==104,count
+
+def student_flow(browser,url):
+    for n,width in [(6,1440),(19,390),(23,1440),(40,390)]:
+        page=browser.new_page(viewport={"width":width,"height":900})
+        try:
+            page.route("https://www.geogebra.org/**",lambda route:route.abort())
+            page.goto(url,wait_until="domcontentloaded")
+            page.get_by_role("button",name="Bắt đầu học ngay").click(timeout=45000)
+            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill(CASES[n])
+            page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click(timeout=15000)
+            page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True).click(timeout=20000)
+            iframe=page.locator('iframe[srcdoc*="GGBApplet"][srcdoc*="local-fallback"]')
+            expect(iframe).to_have_count(1,timeout=15000)
+            expect(iframe.content_frame.locator("#local-fallback svg")).to_be_visible(timeout=20000)
+            assert page.get_by_test_id("stException").count()==0
+            assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
+            print(f"SGK student journey {n} at {width}: PASS",flush=True)
+        finally:page.close()
+
+if __name__=="__main__":
+    with sync_playwright() as p:
+        exe=os.environ.get("V75_CHROMIUM")
+        b=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
+        try:
+            run(b)
+            if os.environ.get("V75_TEST_URL"):student_flow(b,os.environ["V75_TEST_URL"])
+        finally:b.close()
