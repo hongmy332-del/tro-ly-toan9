@@ -87,6 +87,46 @@ def parse_image_response(text: str) -> dict[str, Any]:
     return result
 
 
+def _safe_image_api_error(exc: Exception) -> str:
+    """Only expose fixed HTTP codes/reasons; never the raw provider payload."""
+    hints = {
+        400: "Yêu cầu không hợp lệ hoặc khóa API không hợp lệ.",
+        401: "Không xác thực được khóa API.",
+        403: "Không có quyền truy cập API hoặc mô hình.",
+        404: "Không tìm thấy mô hình hoặc tài nguyên API.",
+        408: "Kết nối quá thời gian.",
+        429: "Đã chạm giới hạn sử dụng hoặc hạn mức dự án.",
+        500: "Dịch vụ Gemini gặp sự cố.",
+        502: "Dịch vụ Gemini gặp sự cố.",
+        503: "Dịch vụ Gemini tạm thời quá tải.",
+        504: "Kết nối quá thời gian.",
+    }
+    code = getattr(exc, "code", None)
+    if type(code) is not int or code not in hints:
+        code = getattr(exc, "status_code", None)
+    if type(code) is not int or code not in hints:
+        return "Chưa đọc được ảnh bằng Gemini. Không xác định được mã API. Báo giáo viên hoặc nhập đề bằng chữ."
+    allowed_reasons = {
+        "API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_SERVICE_BLOCKED",
+        "API_KEY_HTTP_REFERRER_BLOCKED", "API_KEY_IP_ADDRESS_BLOCKED",
+        "SERVICE_DISABLED", "BILLING_DISABLED", "RATE_LIMIT_EXCEEDED",
+        "QUOTA_EXCEEDED", "MODEL_NOT_FOUND",
+    }
+    details = getattr(exc, "details", None)
+    if isinstance(details, dict):
+        error = details.get("error", details)
+        details = error.get("details", []) if isinstance(error, dict) else []
+    reason = ""
+    if isinstance(details, list):
+        for item in details:
+            candidate = item.get("reason") if isinstance(item, dict) else None
+            if isinstance(candidate, str) and candidate in allowed_reasons:
+                reason = " / " + candidate
+                break
+    return (f"Chưa đọc được ảnh bằng Gemini (API {code}{reason}). "
+            f"{hints[code]} Báo giáo viên kiểm tra cấu hình hoặc nhập đề bằng chữ.")
+
+
 def read_math_image(image_bytes: bytes, api_key: str, model: str) -> dict[str, Any]:
     """Truyền ảnh cho Gemini bằng phương thức đa phương thức chính thức."""
     if not api_key or len(api_key) < 8:
@@ -123,7 +163,7 @@ def read_math_image(image_bytes: bytes, api_key: str, model: str) -> dict[str, A
         raise
     except Exception as exc:
         # Không lưu/hiển thị exception có thể mang thông tin request hoặc khóa.
-        raise ImageReadingError(f"Chưa đọc được ảnh bằng Gemini ({type(exc).__name__}). Thử chụp lại hoặc nhập đề bằng chữ.") from exc
+        raise ImageReadingError(_safe_image_api_error(exc)) from exc
 
 
 def parse_student_work_response(text: str) -> dict[str, Any]:
