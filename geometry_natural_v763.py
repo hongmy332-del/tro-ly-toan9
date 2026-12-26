@@ -21,7 +21,7 @@ HELP = re.compile(
 
 def _fold(problem):
     n = _diagram_text(problem).strip(" .!?")
-    n = n.replace("∠", "goc ").replace("⊥", " vuong goc voi ").replace("∥", " song song voi ")
+    n = n.replace("∠", "goc ").replace("⊥", " vuong goc voi ").replace("⟂", " vuong goc voi ").replace("∥", " song song voi ")
     n = " ".join(n.split())
     while (m := HELP.search(n)):
         n = n[:m.start()].rstrip(" .;")
@@ -124,7 +124,7 @@ def _canonical(problem):
     n=re.sub(r"^cho\s+đường tròn\s+(?:tâm\s+([A-Za-z])|\(\s*([A-Za-z])\s*\))\s+(?:có\s+)?bán kính\s*(?:R\s*=\s*|bằng\s+|là\s+)?(\d+(?:[.,]\d+)?)\s*cm\b",
              lambda m:f"Cho đường tròn ({m[1] or m[2]}; {m[3]} cm)",n,flags=re.I)
     n=re.sub(r"(?<!\w)Hãy\s+(?=(?:tính|xác định|chứng minh)\b)","",n,flags=re.I)
-    n=re.sub(r"\s*⊥\s*"," vuông góc với ",n)
+    n=re.sub(r"\s*[⊥⟂]\s*"," vuông góc với ",n)
     n=re.sub(r"\s*∥\s*"," song song với ",n)
     return n
 
@@ -138,7 +138,8 @@ def natural_options(problem):
             return result
     canonical=_canonical(problem)
     if canonical==problem.strip():
-        return {}
+        from geometry_chapter_v_hotfix import chapter_v_options
+        return chapter_v_options(problem)
     # Only independently verified parsers; no permissive legacy matching.
     from geometry_plan_v61 import _verified_local_geometry_existing, GeometryPlanError
     from geometry_practice_v758 import practice_options
@@ -147,7 +148,8 @@ def natural_options(problem):
         if not options:
             options={"Hình theo giả thiết":_verified_local_geometry_existing(canonical)}
     except GeometryPlanError:
-        return {}
+        from geometry_chapter_v_hotfix import chapter_v_options
+        return chapter_v_options(canonical)
     for spec in options.values():
         spec["analysis_source"]="Quy tắc hình học · chuẩn hóa cách diễn đạt"
         spec["normalized_wording"]=True

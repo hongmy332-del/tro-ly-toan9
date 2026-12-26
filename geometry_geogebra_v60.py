@@ -606,7 +606,7 @@ def render_geogebra(spec):
     layout_js = Path(__file__).with_name("geometry_label_layout_v61.js").read_text(encoding="utf-8")
     return """<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;font:13px system-ui,sans-serif}#status:not([hidden]){padding:5px 0}#stage{position:relative;display:inline-block;max-width:100%;vertical-align:top}#ggb{overflow:hidden;pointer-events:none}#measurements{position:absolute;inset:0;pointer-events:none;overflow:hidden} .point-name,.measurement{position:absolute;white-space:nowrap;font:14px Arial,sans-serif;color:#143452;line-height:18px}#givens{color:#173a59;padding:4px 0;line-height:1.35}#fit{margin:4px 0}</style>
-<div id="status" role="status">Đang tải GeoGebra…</div><div id="stage"><div id="ggb"></div><div id="measurements" aria-label="Số đo trên hình"></div></div><div id="givens" hidden></div>
+<div id="status" role="status">Đang tải GeoGebra…</div><div id="stage"><div id="ggb"></div><div id="local-fallback" hidden></div><div id="measurements" aria-label="Số đo trên hình"></div></div><div id="givens" hidden></div>
 <button id="fit" type="button" disabled>Đưa hình về đúng tỉ lệ</button>
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 <script>
@@ -716,7 +716,41 @@ function placeMeasurements(view){
  if(missing.length){overflow.textContent=missing.join(" · ");overflow.hidden=false;}
  return missing.length;
 }
-const timer=setTimeout(()=>{status.textContent='Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'},15000);
+// Keep the already verified structured figure available if the external
+// script or applet fails. Reuse the same geometry and label-placement code;
+// never render a guessed or unreviewed plan as a success.
+const localFallback=document.getElementById("local-fallback");
+function showLocalFallback(message){
+ status.hidden=false;status.textContent=message;
+ if(kind!=='structured')return;
+ const stage=document.getElementById('stage'), ggb=document.getElementById('ggb');
+ try{
+   ggb.style.display='none';localFallback.hidden=false;stage.style.visibility='visible';
+   const w=Math.max(220,Math.min(650,document.documentElement.clientWidth-4)),h=300;
+   localFallback.style.width=w+'px';localFallback.style.height=h+'px';
+   const [xmin,xmax,ymin,ymax]=bounds,cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;
+   const ns="http://www.w3.org/2000/svg";
+   const draw=(padding)=>{
+      const unitsPerPixel=Math.max((xmax-xmin)/w,(ymax-ymin)/h)*padding;
+      if(!(unitsPerPixel>0))throw Error('fallback scale');
+      const project=([x,y])=>[w/2+(x-cx)/unitsPerPixel,h/2-(y-cy)/unitsPerPixel];
+      const svg=document.createElementNS(ns,'svg');svg.setAttribute('width',w);svg.setAttribute('height',h);
+      svg.setAttribute('role','img');svg.setAttribute('aria-label','Hình tĩnh theo giả thiết đã dựng');
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d',layoutData.lines.map(([a,b])=>'M '+project(a).join(',')+' L '+project(b).join(',')).join(' '));
+      path.setAttribute('fill','none');path.setAttribute('stroke','#1e69aa');path.setAttribute('stroke-width','1.7');svg.appendChild(path);
+      for(const p of layoutData.points){const [x,y]=project(p),dot=document.createElementNS(ns,'circle');dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r',3);dot.setAttribute('fill','#143452');svg.appendChild(dot);}
+      localFallback.replaceChildren(svg);
+      return placeMeasurements({w,h,cx,cy,unitsPerPixel});
+   };
+   const layout=chooseFitLayout(draw,true);
+   status.textContent='GeoGebra chưa tải hoặc chưa dựng xong. Đang hiển thị hình tĩnh dự phòng theo giả thiết.'+(layoutData.illustrative_dimensions?' Kích thước chưa cho chỉ minh họa.':'');
+   if(layout.missing)status.textContent+=' Một số nhãn chưa đặt được trên hình.';
+   // Keep the existing scale button usable for the fallback too.
+   fit.disabled=false;fit.onclick=()=>chooseFitLayout(draw,true);
+ }catch(e){localFallback.hidden=true;overlay.replaceChildren();overflow.replaceChildren();overflow.hidden=true;stage.style.visibility='hidden';status.textContent=message;}
+}
+const timer=setTimeout(()=>showLocalFallback('Chưa tải được GeoGebra. Hãy dùng hình tĩnh hoặc tự vẽ.'),15000);
 function viewport(api){
  const raw=api.getViewProperties(1);
  return typeof raw==='string'?JSON.parse(raw):raw;
@@ -794,22 +828,23 @@ appletOnLoad:function(api){
  }
  function tryFit(attempt){
    try{
+    localFallback.hidden=true;document.getElementById('ggb').style.display='';
     document.getElementById('stage').style.visibility='visible';
     chooseFitLayout(padding=>placeMeasurements(fitDrawing(api,padding)),kind==='structured');
-    clearTimeout(timer);fit.disabled=false;
+    clearTimeout(timer);fit.disabled=false;fit.onclick=()=>tryFit(0);
     status.hidden=annotationsOK&&!layoutData.illustrative_dimensions;
     status.textContent=annotationsOK?"Hình minh họa (kích thước chưa cho không phải số đo thực).":"Một số nét hỗ trợ chưa hiển thị."
    }catch(e){
     if(attempt<5){setTimeout(()=>tryFit(attempt+1),250);}
-    else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();overflow.replaceChildren();overflow.hidden=true;document.getElementById('stage').style.visibility='hidden';status.textContent='Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Em có thể đưa hình về đúng tỉ lệ hoặc tự dựng hình.';fit.disabled=false;}
+    else{clearTimeout(timer);status.hidden=false;overlay.replaceChildren();overflow.replaceChildren();overflow.hidden=true;document.getElementById('stage').style.visibility='hidden';showLocalFallback('Chưa xác minh được tỉ lệ hoặc vị trí nhãn. Em có thể đưa hình về đúng tỉ lệ hoặc tự dựng hình.');fit.disabled=false;}
    }
  }
  fit.onclick=()=>tryFit(0);
  setTimeout(()=>tryFit(0),350);
- }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';status.textContent='Hình chưa vượt qua kiểm tra dựng hình. Em có thể tự dựng hoặc báo giáo viên.';}
+ }catch(e){clearTimeout(timer);document.getElementById('ggb').style.display='none';showLocalFallback('Hình chưa vượt qua kiểm tra dựng hình. Em có thể tự dựng hoặc báo giáo viên.');}
 }};
  new GGBApplet(params,true).inject('ggb');
-}catch(e){clearTimeout(timer);status.textContent='Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.';}
+}catch(e){clearTimeout(timer);showLocalFallback('Không tải được GeoGebra. Dùng hình tĩnh hoặc tự vẽ.');}
 </script>""".replace("PAYLOAD",payload).replace("BOUNDS",bounds).replace("ANNOTATIONS",annotations).replace("KIND",json.dumps(spec["kind"])).replace("LAYOUTDATA",layout_data).replace("LAYOUTSCRIPT",layout_js)
 
 def render_manual_geogebra():
