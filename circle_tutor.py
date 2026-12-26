@@ -1448,6 +1448,29 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
             meta,
         )
 
+    # The existing practice bank has precise teacher-authored givens.
+    # Check a supported, explicit pupil conclusion before generic questions
+    # can cycle back to already completed steps. Leave all older special-case
+    # verifiers and explicit stop semantics intact.
+    from chapter_dialogue_repair import checked_practice_reply
+    if not finish_requested(student_step):
+        bank_review=checked_practice_reply(problem,student_step,messages)
+        if bank_review is not None:
+            bank_reply, bank_done=bank_review
+            meta["lesson_completed"]=bank_done
+            meta["session_closed"]=bank_done
+            meta["math_checked"]=bank_done
+            meta["diagnostic"]="Đối chiếu lập luận của bài luyện với dữ kiện"
+            meta["fallback_reason"]="practice_bank_checked"
+            meta["support_level"]="Hoàn thành · kiểm chứng toán học" if bank_done else "Kiểm chứng bước còn thiếu"
+            plan["lesson_completed"]=bank_done
+            plan["session_closed"]=bank_done
+            pedagogy_state["conclusion_verified"]=bank_done
+            if bank_done:
+                pedagogy_state["stage"]="concluded"
+                pedagogy_state["stage_label"]="T2 – Kiểm chứng kết luận"
+            return bank_reply,"Kiểm chứng bài luyện · theo dữ kiện",meta
+
     # Verified completion has priority over Gemini and generic fallback.
     # The checker uses student evidence across turns; never infer completion
     # from a claimed answer or the pedagogical T2 ("concluded") state.
