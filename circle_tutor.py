@@ -1846,6 +1846,10 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         meta["fallback_reason"]="v62_verified_geometry"
         plan["pedagogy_state"].update(v62["state"])
         plan["v62_result_verified"]=v62["result_verified"]
+        if v62.get("completed"):
+            meta.update(lesson_completed=True,session_closed=True,math_checked=True,
+                        support_level="Hoàn thành bài học · đã kiểm chứng")
+            plan.update(lesson_completed=True,session_closed=True)
         if v62.get("part"):
             plan["v62_active_part"]=v62["part"]
         return v62["reply"],"Kiểm chứng và gợi mở theo dữ kiện · V6.2",meta
@@ -1906,6 +1910,10 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     )
     if b14_t3_hint:
         fallback = b14_t3_hint
+
+    from tutor_chapter_v_hotfix import exercise_hint
+    if pedagogy_state.get("stage")=="exploring":
+        fallback=exercise_hint(problem,student_step,messages,fallback)
 
     print("[KHKT V5.3] AI_GATE", bool(use_ai), bool(ai_is_enabled()), flush=True)
     if not (use_ai and ai_is_enabled()):

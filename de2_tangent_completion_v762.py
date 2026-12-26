@@ -286,6 +286,15 @@ def assess_approved_de2(problem: str, student_step: str,
             "từ IQ = 10 cm và IX = 6 cm theo định lý Pythagore?",
             False,
         )
+    # The learner may calculate QY first. A verified Y calculation must
+    # not be described as a verified calculation of QX or sent back to X.
+    if "qy" in calculations and "qx" not in calculations:
+        if not qy:
+            return "Em đã nêu cách dùng Pythagore. Em hãy ghi rõ kết quả độ dài QY kèm đơn vị?", False
+        if not equality:
+            return "Phần tính QY đã có căn cứ. Vì đề cho hai tiếp tuyến xuất phát từ Q, em áp dụng tính chất nào để giải thích QX = QY?", False
+        if not qx:
+            return "Em đã có QY và tính chất QX = QY. Em hãy ghi kết quả cuối cùng cho QX kèm đơn vị?", False
     if not qx:
         return (
             "Em đã nêu cách dùng Pythagore. Em hãy ghi rõ kết quả độ dài "

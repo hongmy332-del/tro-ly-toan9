@@ -89,6 +89,12 @@ def read_claim(task,step):
     n=re.sub(r"[.,;]?\s*(?:thay co|thay|co|gia su)\s+kiem tra(?: giup em)?(?: co dung khong)?\s*$","",n)
     n=re.sub(r"\s+(?:dung khong|co dung khong)(?: a)?$","",n).strip(" .?,")
     kind=task["kind"]
+    if task.get("allow_count"):
+        m=re.fullmatch(r"(?:(?:co|chung)\s+)?(0|1|2|khong|mot|hai)\s+diem\s+chung",n)
+        if m:
+            return "count:"+str({"khong":0,"mot":1,"hai":2}.get(m[1],m[1]))
+        if n in ("khong co diem chung","khong giao nhau"):
+            return "count:0"
     if kind=="point":
         p=task["point"].lower();o=task["center"].lower()
         m=re.fullmatch(r"(?:diem\s+)?"+p+r"\s+(?:nam\s+)?(?:ben\s+)?(trong|ngoai|tren|thuoc)\s+duong tron(?:\s*\("+o+r"\))?",n)
@@ -116,6 +122,8 @@ def read_claim(task,step):
         head=r"(?:(?:l|do dai cung(?: nho| lon)?(?: [a-z]{2})?)\s*(?:=|la|bang)\s*)?"
     elif kind=="sector":
         head=r"(?:(?:s|dien tich hinh quat(?: tron)?)\s*(?:=|la|bang)\s*)?"
+    elif kind=="tangent_length":
+        head=r"(?:(?:ma|am|do dai ma)\s*(?:=|la|bang)\s*)?"
     else:
         head=r"(?:(?:s|dien tich hinh vanh khuyen)\s*(?:=|la|bang)\s*)?"
     named=re.search(r"(?:so do|do dai)\s+cung(?:\s+(nho|lon))?(?:\s+([a-z]{2}))?\s*(?:=|la|bang)",raw)
@@ -133,12 +141,15 @@ def read_claim(task,step):
 def compare_claim(task,claim):
     if claim is None:return None
     if task["kind"] in ("point","line","circles"):
+        if task.get("allow_count") and isinstance(claim,str) and claim.startswith("count:"):
+            expected={"cat":2,"tiep":1,"khong":0,"intersect":2,"external":1,"internal":1,"separate":0,"contained":0}.get(task["expected"])
+            return int(claim.split(":")[1])==expected
         if claim=="disjoint":return None # not specific enough for B17
         return claim==task["expected"]
     value,pi,unit=claim
     if unit is None:return "unit_missing"
     if unit!=task["unit"]:return "unit_wrong"
-    if pi!=(unit!="degree"):return None # numeric approximations require a separate verifier
+    if pi!=(unit!="degree" and task["kind"]!="tangent_length"):return None # numeric approximations require a separate verifier
     return value==task["expected"]
 
 def prompts(task):
@@ -161,10 +172,17 @@ def prompts(task):
         else:
             reason=("Cung cần tính chiếm phần nào của chu vi đường tròn?" if k=="arc_length" else "Hình quạt cần tính chiếm phần nào của diện tích hình tròn?")
         return (start,reason,f"Em sẽ viết công thức tính {q} như thế nào?")
+    if k=="tangent_length":
+        return ("Đề đã cho MA là tiếp tuyến. Bán kính OA tạo góc nào với MA?",
+                "Trong tam giác OAM, em chọn cạnh huyền nào?",
+                "Em hãy viết hệ thức Pythagore để tính MA?")
     raise ValueError("unknown task")
 
 def verified_geometry_hint(problem,step,messages,state,model=None):
     task=task_from_geometry(problem,step,model)
+    if task is None:
+        from tutor_chapter_v_hotfix import repair_task
+        task=repair_task(problem)
     if task is None:return None
     stage="exploring" if task["switched"] else state.get("stage","exploring")
     claim=read_claim(task,step)
@@ -174,6 +192,13 @@ def verified_geometry_hint(problem,step,messages,state,model=None):
     history=[_diagram_text(m.get("text","")) for m in messages[-12:] if m.get("role")=="assistant"]
     if task["switched"]:history=[]
     result_verified=checked is True
+    from tutor_chapter_v_hotfix import bounded_evidence, method_hint
+    completed,reason_verified=bounded_evidence(task,step,messages,read_claim,compare_claim)
+    if completed:
+        return dict(lesson=task["lesson"],part=task["part"],
+                    reply="Em đã nêu kết quả đúng và căn cứ toán học phù hợp với dữ kiện. Bài giải đã hoàn thành; mình kết thúc hướng dẫn tại đây.",
+                    diagnostic="Đã đối chiếu kết quả và căn cứ từ lượt học sinh",result_verified=True,completed=True,
+                    state={"stage":"concluded","stage_label":"T2 – Kiểm chứng kết luận","conclusion_verified":True})
     if checked is False:
         reply="Kết quả em vừa nêu chưa phù hợp với dữ kiện. "+reason
     elif checked=="unit_missing" or checked=="unit_wrong":
@@ -196,6 +221,16 @@ def verified_geometry_hint(problem,step,messages,state,model=None):
         else:reply=identify
         if any(_diagram_text(reply) in h for h in history):
             reply=write
+    # Repeated questions in the old deterministic path never reached the
+    # shared anti-loop logic. After a repeated prompt, provide the actual
+    # method (not the final answer); if already given, invite one concrete
+    # learner step instead of cycling back to the same question.
+    normalized=_diagram_text(reply)
+    if any(normalized==h for h in history):
+        alternate=method_hint(task)
+        if any(_diagram_text(alternate)==h for h in history):
+            alternate="Mình chưa đủ căn cứ xác nhận toàn bộ lời giải. Em viết riêng phép tính hoặc lập luận còn thiếu để mình kiểm tra; không cần làm lại bước trước."
+        reply=alternate
     if claim is not None and stage!="writing" and not task["switched"]:stage="concluded"
     return dict(lesson=task["lesson"],part=task["part"],reply=reply,
         diagnostic="Kiểm chứng kết quả hiện tại" if claim is not None else "Gợi mở theo đối tượng đã kiểm chứng",

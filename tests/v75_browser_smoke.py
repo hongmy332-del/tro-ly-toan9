@@ -66,6 +66,8 @@ def reported_geometry(page,width):
     iframe=page.locator('iframe[srcdoc*="c=Circle(O,5)"][srcdoc*="q2=Segment((0,0),(0,3))"][srcdoc*="l1=Line((-6.5,3),(6.5,3))"]')
     expect(iframe).to_have_count(1,timeout=15000)
     assert page.get_by_test_id("stException").count()==0
+    expect(iframe.content_frame.locator('#local-fallback svg')).to_be_visible(timeout=20000)
+    expect(iframe.content_frame.locator('#status')).to_contain_text('hình tĩnh dự phòng')
     print(f"V7.5.7 reported geometry iframe {width}: PASS (external applet not exercised)",flush=True)
 
 def practice_geometry(page,width,index):
@@ -187,11 +189,36 @@ def teacher(page,width):
     page.get_by_role("button",name="Đăng xuất khu vực giáo viên").click()
     expect(page.get_by_role("textbox",name="Mật khẩu giáo viên")).to_be_visible(timeout=15000)
 
+def chapter_v_outage(browser,width):
+    from circle_curriculum import EXERCISES
+    from geometry_diagram_v57 import match_diagram
+    from geometry_geogebra_v60 import construction_options, render_geogebra
+    page=browser.new_page(viewport={"width":min(width,650),"height":440})
+    page.route("https://www.geogebra.org/**",lambda route:route.abort())
+    count=0
+    try:
+        for exercise in EXERCISES:
+            problem=exercise["problem"]
+            for spec in construction_options(problem,match_diagram(problem,[exercise["lesson"]])).values():
+                if spec.get("kind")!="structured" or not spec.get("chapter_v_repair"):
+                    continue
+                page.goto("about:blank")  # fresh JS realm for each figure
+                page.set_content(render_geogebra(spec),wait_until="load")
+                expect(page.locator("#local-fallback svg")).to_be_visible(timeout=20000)
+                expect(page.locator("#measurements .point-name")).to_have_count(len(spec["points"]))
+                expect(page.locator("#status")).to_contain_text("hình tĩnh dự phòng")
+                count+=1
+        assert count==30,count
+        print(f"Chapter V geometry outage, {count} verified static drawings at {width}: PASS",flush=True)
+    finally:
+        page.close()
+
 if __name__=="__main__":
     with sync_playwright() as p:
         exe=os.environ.get("V75_CHROMIUM")
         browser=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
         for width,height in [(1440,900),(390,844)]:
+            chapter_v_outage(browser,width)
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,accept_downloads=True)
             page.goto(URL,wait_until="domcontentloaded")
             expect(page.get_by_role("button",name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
