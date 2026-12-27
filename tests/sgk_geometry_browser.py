@@ -39,6 +39,33 @@ def run(browser):
     assert not failures,failures
     assert count==104,count
 
+def uploaded_edition_views(browser):
+    from scripts.sgk_uploaded_edition_probe import P, ADDITIONAL
+    failures=[]; count=0
+    for width in (650,390):
+        page=browser.new_page(viewport={"width":width,"height":440})
+        page.route("https://www.geogebra.org/**",lambda route:route.abort())
+        try:
+            for name,problem in {**P, **ADDITIONAL}.items():
+                options=construction_options(problem,match_diagram(problem,detect_linked_lessons(problem)["lessons"]))
+                for view,s in options.items():
+                    if not s.get("chapter_geometry"):continue
+                    try:
+                        page.goto("about:blank")
+                        page.set_content(render_geogebra(s),wait_until="load")
+                        expect(page.locator("#local-fallback svg")).to_be_visible(timeout=3500)
+                        expect(page.locator("#measurements .point-name")).to_have_count(len(s["points"]))
+                        expected=len(measurement_layout_geometry(s)["measurements"])
+                        assert page.locator("#measurements .measurement").evaluate_all("(els)=>els.filter(e=>getComputedStyle(e).visibility==='visible').length")==expected
+                        assert "Một số nhãn" not in page.locator("#status").inner_text()
+                        assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
+                        count+=1
+                    except Exception as exc:failures.append((name,view,width,str(exc).splitlines()[0]))
+        finally:page.close()
+    print(f"Uploaded-edition static views: {count} passed; {len(failures)} failed",flush=True)
+    assert not failures,failures
+    assert count==104,count
+
 def student_flow(browser,url):
     for n,width in [(3,1440),(6,1440),(19,390),(23,1440),(40,390)]:
         page=browser.new_page(viewport={"width":width,"height":900})
@@ -85,6 +112,7 @@ if __name__=="__main__":
         b=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
         try:
             run(b)
+            uploaded_edition_views(b)
             if os.environ.get("V75_TEST_URL"):
                 student_flow(b,os.environ["V75_TEST_URL"])
                 general_student_flow(b,os.environ["V75_TEST_URL"])

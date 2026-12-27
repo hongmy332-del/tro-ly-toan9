@@ -218,6 +218,15 @@ def construction_options(problem, existing=None):
     """Use established constructions before new fully matched variants."""
     options = _construction_options_existing(problem, existing)
     if options:
+        # The legacy numeric pair uses fixed labels O/P. Replace only that
+        # generic result when a complete explicit-named pair has been parsed;
+        # the other established constructions are preserved byte-for-byte.
+        if len(options)==1 and next(iter(options.values())).get("kind")=="two_circles":
+            from geometry_chapter_v_relations import relation_options
+            from geometry_sgk_chapter_v import strip_empty_image_description
+            named=relation_options(strip_empty_image_description(problem))
+            if len(named)==1 and next(iter(named.values())).get("chapter_geometry")=="circle_pair":
+                return named
         return options
     from geometry_natural_v763 import natural_options
     return natural_options(problem)
@@ -228,7 +237,7 @@ def commands(spec):
     if k == "structured":
         from geometry_plan_v61 import structured_commands
         result = structured_commands(spec)
-        if spec.get("sgk_case"):
+        if (spec.get("sgk_case") or spec.get("chapter_geometry")):
             from geometry_sgk_chapter_v import arc_commands
             result += arc_commands(spec)
         return result
@@ -296,10 +305,13 @@ def drawing_bounds(spec):
             pts.extend([(x-radius,y-radius),(x+radius,y+radius)])
         for a,b in spec.get("display_lines",[])+spec.get("display_segments",[]):
             pts.extend((a,b))
-        if spec.get("sgk_case"):
+        if (spec.get("sgk_case") or spec.get("chapter_geometry")):
             from geometry_sgk_chapter_v import arc_points
             for entry in spec.get("sgk_arcs",[]):
                 pts.extend(arc_points(entry))
+        if spec.get("chapter_geometry")=="concentric":
+            # Reserve space for the ordered radius key, without adding fake objects.
+            pts.extend((x+R*.35,y) for _,x,y in spec["annotations"])
         return [min(p[0] for p in pts),max(p[0] for p in pts),min(p[1] for p in pts),max(p[1] for p in pts)]
     if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
@@ -456,7 +468,7 @@ def measurement_layout_geometry(spec):
     if k=="structured":
         lines.extend(spec.get("display_lines",[]))
     angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]; annulus_rings=[]
-    if k=="structured" and spec.get("sgk_case"):
+    if k=="structured" and (spec.get("sgk_case") or spec.get("chapter_geometry")):
         from geometry_sgk_chapter_v import arc_points
         for entry in spec.get("sgk_arcs",[]):
             poly=arc_points(entry)
@@ -603,9 +615,9 @@ def measurement_layout_geometry(spec):
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
     layout={"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
-    if k=="structured" and spec.get("sgk_case"):
+    if k=="structured" and (spec.get("sgk_case") or spec.get("chapter_geometry")):
         aliases=spec.get("sgk_label_aliases",{})
-        if any(k not in pts or not re.fullmatch(r"[A-Z]′?",v) for k,v in aliases.items()):
+        if any(k not in pts or not re.fullmatch(r"[A-Z]′?" if not spec.get("chapter_geometry") else r"[A-Z]′?|[A-Z] = [A-Z]",v) for k,v in aliases.items()):
             raise ValueError("invalid SGK point label")
         layout["point_aliases"]=aliases
     return layout

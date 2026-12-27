@@ -231,4 +231,6 @@ def general_options(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:return {}
     problem=_PREFIX.sub("",problem.strip(),count=1)
     spec=_wording(problem) or _symmetry(problem)
-    return {"Hình theo giả thiết":spec} if spec else {}
+    if spec:return {"Hình theo giả thiết":spec}
+    from geometry_chapter_v_relations import relation_options
+    return relation_options(problem)

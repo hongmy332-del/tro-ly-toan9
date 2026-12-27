@@ -45,6 +45,14 @@ P = {
 'LTC2 VD1 p108':"Hai đường tròn (O), (O') cắt nhau tại A và B. M đối xứng A qua O, N đối xứng A qua O'. Nối M, B, N.",
 'LTC2 VD2 p108':"Hai đường tròn (O), (O') nằm ngoài nhau, không bằng nhau. d là tiếp tuyến chung ngoài tại A và B, cắt OO' tại P.",
 }
+# More diagram-only prompts; kept separate from the original 36-case baseline.
+ADDITIONAL = {
+    "H5.1":"Cho đường tròn (K). M nằm trên, N nằm trong và P nằm ngoài đường tròn (K).",
+    "H5.6":"Cho đường tròn (K) đường kính MN và dây PQ.",
+    **{f"H5.26 {i+1}":f"Cho đường tròn (K) và đường thẳng d {rel}." for i,rel in enumerate(("cắt nhau","tiếp xúc","không giao nhau"))},
+    **{f"H5.32-36 {i+1}":f"Cho hai đường tròn (K) và (K') {rel}." for i,rel in enumerate(("cắt nhau","tiếp xúc ngoài","tiếp xúc trong","nằm ngoài nhau","không giao nhau và một đường tròn nằm trong đường tròn kia"))},
+    "H5.42":"Vẽ hình chữ nhật ABCD. I và K lần lượt là trung điểm AB và CD. E là giao điểm của AK và DI; F là giao điểm của BK và CI. Vẽ bốn cung AB tâm K, BC tâm F, CD tâm I, DA tâm E.",
+}
 if __name__=='__main__':
     good=0
     for k,p in P.items():

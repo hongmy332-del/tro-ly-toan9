@@ -30,6 +30,7 @@ jobs:
         run: |
           python scripts/v75_evidence.py
           python -m unittest discover -s tests -p 'test_sgk_chapter_v_geometry.py' -v
+          python -m unittest discover -s tests -p 'test_sgk_uploaded_relations.py' -v
       - name: Run rendered student and teacher journeys
         run: |
           set -eu

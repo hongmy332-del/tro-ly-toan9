@@ -88,3 +88,13 @@ Các bài không hình đánh số: lấy thêm ví dụ, hoạt động, luyệ
 5. PR vẫn là nháp; không hợp nhất main hay thay bản dự thi cho đến khi đạt kiểm định, có bằng chứng và giáo viên nghiệm thu.
 
 Chỉ thêm tài liệu kiểm định và script chẩn đoán trong bước này: không thay đổi mã chạy chatbot.
+
+## Lượt khắc phục tiếp theo (28/12/2026)
+
+Mở rộng bộ dựng hình bằng `geometry_chapter_v_relations.py`: các quy tắc có tham số tên điểm, bán kính, góc, quan hệ vị trí; nhận dạng cả các cách diễn đạt hoàn chỉnh tương đương. Không chọn hình chỉ theo số bài. Mã thực thi cũ vẫn được ưu tiên; ngoại lệ hẹp là cấu hình cặp đường tròn số học cũ ghi O/P thay vì tên tâm được nêu rõ trong đề, đã được thay bằng cấu hình tên tâm đúng khi câu được nhận diện đầy đủ. Không chấp nhận thêm giả thiết lạ, số đo mâu thuẫn, hoặc mô tả ảnh chưa xác minh. Kích thước minh họa không được gán nhãn như giá trị đề cho.
+
+- 36/36 tình huống mở rộng trả về cấu hình, tổng 41 hình; thêm 11 tình huống hình lý thuyết/đọc thêm (bao gồm bốn cung chắp nối 5.42), tổng 52 hình mới. Không đồng nhất các trường hợp thử với toàn bộ 46 hình SGK.
+- Các kiểm thử độc lập `tests/test_sgk_uploaded_relations.py` kiểm tra quan hệ độ dài, góc, trung điểm, tiếp tuyến, vị trí, tên và vùng tô; biến thể thay tên, kích thước, diễn đạt và từ chối dữ kiện lạ. 8 phương thức kiểm thử đều đạt. 10 phương thức của bộ 40 bài và 4 phương thức kiểm thử tổng quát trước đó đều đạt.
+- Kiểm định hình dự phòng thực trên Chromium: 104/104 lượt (52 hình ở 650 và 390 pixel); kiểm tra số nhãn hiển thị, không tràn ngang, không cảnh báo nhãn. Đã sửa riêng bố trí năm đường tròn đồng tâm bằng bảng bán kính trong vùng hình. Không kết nối dịch vụ GeoGebra khi chạy các thử nghiệm này.
+- Hồi quy cục bộ cuối: 519 phương thức được unittest phát hiện, 512 thành công, 7 lỗi môi trường thiếu Streamlit (không có lỗi khẳng định); không được kết luận toàn bộ đạt. Đưa kiểm tra mới vào GitHub Actions hiện có để chạy với phụ thuộc đầy đủ.
+- Còn phải kiểm tra đọc ảnh có hình và mô tả thật, từng hình/câu chưa được thử bằng nguyên văn sách, bài 5.24 phụ thuộc ảnh, phần hình chắp nối minh họa 5.40, kiểm tra GeoGebra trực tuyến và toàn bộ hồi quy CI. Không hợp nhất PR nháp hoặc gắn bản này vào ứng dụng chính thức.
