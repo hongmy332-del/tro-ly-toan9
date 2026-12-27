@@ -57,11 +57,35 @@ def student_flow(browser,url):
             print(f"SGK student journey {n} at {width}: PASS",flush=True)
         finally:page.close()
 
+def general_student_flow(browser,url):
+    cases=[
+        ("Cho đường tròn tâm K bán kính 6 cm. A và B thuộc (K). Gọi H là trung điểm AB. Gọi M là chân đường vuông góc hạ từ H xuống KA. Nối HM.",1440,"c=Circle(K,6)"),
+        ("Cho đường tròn (K), đường thẳng t đi qua K và điểm M thuộc (K) nhưng không thuộc t. Gọi N là điểm đối xứng với M qua t; P và Q lần lượt là điểm đối xứng với M và N qua K. Chứng minh tứ giác MNPQ là hình chữ nhật.",390,"c=Circle(K,4)"),
+    ]
+    for problem,width,command in cases:
+        page=browser.new_page(viewport={"width":width,"height":900})
+        try:
+            page.route("https://www.geogebra.org/**",lambda route:route.abort())
+            page.goto(url,wait_until="domcontentloaded")
+            page.get_by_role("button",name="Bắt đầu học ngay").click(timeout=45000)
+            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill(problem+EMPTY_IMAGE_NOTE)
+            page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click(timeout=15000)
+            page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True).click(timeout=20000)
+            iframe=page.locator('iframe[srcdoc*="'+command+'"][srcdoc*="local-fallback"]')
+            expect(iframe).to_have_count(1,timeout=15000)
+            expect(iframe.content_frame.locator("#local-fallback svg")).to_be_visible(timeout=20000)
+            assert page.get_by_test_id("stException").count()==0
+            assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
+            print(f"General geometry student journey {width}: PASS",flush=True)
+        finally:page.close()
+
 if __name__=="__main__":
     with sync_playwright() as p:
         exe=os.environ.get("V75_CHROMIUM")
         b=p.chromium.launch(headless=True,args=["--no-sandbox"],**({"executable_path":exe} if exe else {}))
         try:
             run(b)
-            if os.environ.get("V75_TEST_URL"):student_flow(b,os.environ["V75_TEST_URL"])
+            if os.environ.get("V75_TEST_URL"):
+                student_flow(b,os.environ["V75_TEST_URL"])
+                general_student_flow(b,os.environ["V75_TEST_URL"])
         finally:b.close()

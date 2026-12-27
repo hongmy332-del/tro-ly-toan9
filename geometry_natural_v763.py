@@ -169,7 +169,11 @@ def natural_options(problem):
         options = _natural_options_existing(cleaned)
         if options:
             return options
-    return sgk_options(cleaned)
+    options = sgk_options(cleaned)
+    if options:
+        return options
+    from geometry_general_fallback import general_options
+    return general_options(cleaned)
 
 def render_natural_static(spec):
     """A local, self-contained SVG for the two new symbolic constructions."""
