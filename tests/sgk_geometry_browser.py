@@ -3,7 +3,7 @@ import os,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from playwright.sync_api import sync_playwright, expect
-from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE, OCR_NO_DIAGRAM_NOTE, USER_SYMMETRY_CASE
+from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE, OCR_NO_DIAGRAM_NOTE, USER_SYMMETRY_CASE, OCR_VISIBLE_REGION
 from geometry_geogebra_v60 import construction_options, render_geogebra, measurement_layout_geometry
 from geometry_diagram_v57 import match_diagram
 from interlesson_router_v56 import detect_linked_lessons
@@ -73,7 +73,7 @@ def student_flow(browser,url):
             page.route("https://www.geogebra.org/**",lambda route:route.abort())
             page.goto(url,wait_until="domcontentloaded")
             page.get_by_role("button",name="Bắt đầu học ngay").click(timeout=45000)
-            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill((USER_SYMMETRY_CASE + OCR_NO_DIAGRAM_NOTE) if n == 3 else CASES[n])
+            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill((USER_SYMMETRY_CASE + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + OCR_VISIBLE_REGION + "]") if n == 3 else CASES[n])
             page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click(timeout=15000)
             page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True).click(timeout=20000)
             iframe=page.locator('iframe[srcdoc*="GGBApplet"][srcdoc*="local-fallback"]')

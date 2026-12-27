@@ -12,6 +12,7 @@ import re
 import unicodedata
 
 from geometry_diagram_v57 import _diagram_text
+from geometry_image_input import strip_empty_image_description  # compatibility export
 from geometry_extended_v61 import spec_base, label
 
 def fingerprint(problem):
@@ -297,45 +298,6 @@ def _numeric(problem):
             vals=[float(x.replace(",",".")) for x in m.groups()]
             if all(0<x<=10000 for x in vals):return case,dict(zip(names,vals))
     return None
-
-def strip_empty_image_description(problem):
-    """Remove only a terminal, app-generated report that says no diagram exists.
-
-    Preserve actual diagram descriptions and all other appended text. In
-    particular, never discard extra givens or a contradictory description.
-    """
-    if not isinstance(problem, str):
-        return problem
-    match = re.search(
-        r"\s+\[Mô tả hình vẽ đã được học sinh đối chiếu:\s*([^\[\]]+)\]\s*$",
-        problem, flags=re.I,
-    )
-    if not match:
-        return problem
-    note = unicodedata.normalize("NFC", match[1]).casefold()
-    note = re.sub(r"\s+", " ", note).strip(" .!?")
-    # Match a complete absence statement, not a substring or any arbitrary
-    # suffix. The vision model may describe the source as an image, crop,
-    # or extracted text. Any actual geometric information must survive.
-    absence = (
-        r"(?:không có|không thấy|không tìm thấy|không xuất hiện) "
-        r"(?:bất kỳ |bất kì )?hình (?:vẽ|minh họa|vẽ minh họa)"
-    )
-    source = (
-        r"(?:ảnh|hình ảnh|vùng ảnh|phần ảnh|ảnh chụp|ảnh đề bài|đề bài|"
-        r"văn bản|nội dung|phần văn bản|nội dung văn bản)"
-        r"(?: được cung cấp| đã cung cấp| được gửi| đã gửi|"
-        r" được cắt(?: ra)? từ ảnh| cắt(?: ra)? từ ảnh|"
-        r" được trích(?: xuất)? từ ảnh| trích(?: xuất)? từ ảnh)?"
-    )
-    empty_note = re.fullmatch(
-        rf"(?:{absence}(?: (?:trong|ở) {source})?|{source} {absence})",
-        note,
-    )
-    if empty_note and problem[:match.start()].strip():
-        return problem[:match.start()].rstrip()
-    return problem
-
 
 def sgk_options(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:return {}

@@ -36,6 +36,7 @@ from image_reader import (
     ImageReadingError, MAX_IMAGE_BYTES,
 )
 from geometry_diagram_v57 import match_diagram, render_diagram
+from geometry_image_input import normalize_diagram_description, strip_empty_image_description
 from math_tools import MODEL_LABELS, LESSON_DEFAULT, geometry_html
 try:
     from math_tools import circle_observation_html
@@ -915,8 +916,9 @@ def circle_topic_tutor():
                 if saved.get("uncertain_details"):
                     st.warning("**Những chỗ AI chưa chắc:** " + "; ".join(saved["uncertain_details"]))
                 problem = problem.strip()
-                if diagram.strip():
-                    problem += "\n[Mô tả hình vẽ đã được học sinh đối chiếu: " + diagram.strip()[:1500] + "]"
+                diagram = normalize_diagram_description(diagram)
+                if diagram:
+                    problem += "\n[Mô tả hình vẽ đã được học sinh đối chiếu: " + diagram[:1500] + "]"
                 if len(problem) > 4500:
                     st.warning("Đề hơi dài; bạn hãy chỉ giữ một bài toán và hình vẽ liên quan.")
                 verified = st.checkbox("Em xác nhận đã đối chiếu toàn bộ đề, số liệu và hình với ảnh gốc.",
@@ -1169,11 +1171,12 @@ def circle_topic_tutor():
                 st.write(ss["problem"])
             panel_title("Hình vẽ hỗ trợ", tone="purple")
             with st.container(key="v74_geometry_panel"):
-                diagram=match_diagram(ss.get("problem",""), ss.get("related_lessons",[]))
+                geometry_problem = strip_empty_image_description(ss.get("problem", ""))
+                diagram=match_diagram(geometry_problem, ss.get("related_lessons",[]))
                 # V6 research: opt-in external renderer; legacy drawing remains available.
                 from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
                 from geometry_extended_v61 import geometry_for_part
-                ggb_options = construction_options(ss.get("problem", ""), diagram)
+                ggb_options = construction_options(geometry_problem, diagram)
                 natural_static_spec = next((spec for spec in ggb_options.values()
                                             if spec.get("natural_family")), None)
                 with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
@@ -1186,7 +1189,7 @@ def circle_topic_tutor():
                     if ggb_enabled:
                         manual = "Em tự dựng hình (GeoGebra)"
                         from geometry_plan_v61 import verified_local_geometry, analyze_problem, GeometryPlanError
-                        problem_text = ss.get("problem", "")
+                        problem_text = geometry_problem
                         digest = hashlib.sha256(problem_text.encode("utf-8")).hexdigest()[:20]
                         plan_key = f"ggb083_plan_{ss['id']}_{digest}_v64"
                         auto_name = "Hình theo giả thiết"
@@ -1429,8 +1432,9 @@ def circle_topic_tutor():
                             if len(verified_text) < 12:
                                 st.warning("Em cần ghi rõ đề toán đã kiểm tra.")
                             else:
-                                if sketch.strip():
-                                    verified_text += "\n[Mô tả hình đã được đối chiếu: " + sketch.strip()[:900] + "]"
+                                diagram_text = normalize_diagram_description(sketch)
+                                if diagram_text:
+                                    verified_text += "\n[Mô tả hình đã được đối chiếu: " + diagram_text[:900] + "]"
                                 if how == "Bắt đầu đề mới":
                                     ss.pop("v60_pending_geometry_part", None)
                                     ss["problem"] = verified_text[:2500]

@@ -5,7 +5,7 @@ No Gemini, student data, network, or proof-grading changes are involved.
 """
 import math
 import unittest
-from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE, OCR_NO_DIAGRAM_NOTE, USER_SYMMETRY_CASE
+from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE, OCR_NO_DIAGRAM_NOTE, USER_SYMMETRY_CASE, OCR_VISIBLE_REGION
 from geometry_sgk_chapter_v import sgk_options, construct, strip_empty_image_description
 from geometry_sgk_fingerprints import FINGERPRINTS
 from geometry_geogebra_v60 import construction_options, commands, render_geogebra, drawing_bounds, measurement_layout_geometry
@@ -114,6 +114,12 @@ class SGKGeometry(unittest.TestCase):
             "Không tìm thấy bất kỳ hình vẽ minh họa trong vùng ảnh.",
             "KHÔNG CÓ HÌNH VẼ MINH HỌA TRONG  ẢNH ĐƯỢC GỬI.",
             "Không có hình vẽ trong đề bài.",
+            OCR_VISIBLE_REGION,
+            "Không quan sát thấy hình vẽ minh họa trong phạm vi ảnh chụp này.",
+            "Không phát hiện hình minh họa trong khu vực nhìn thấy của ảnh đề bài.",
+            "Không có hình vẽ minh họa đi kèm trong phần văn bản trích xuất từ ảnh.",
+            "Ảnh đề bài chỉ chứa văn bản, không có hình vẽ minh họa.",
+            "Vùng ảnh được cung cấp không chứa hình vẽ minh họa.",
         ]
         for q in list(CASES.values()) + [p]:
             for note in notes:
@@ -121,6 +127,10 @@ class SGKGeometry(unittest.TestCase):
                     photo = q + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + note + "]"
                     self.assertEqual(strip_empty_image_description(photo), q)
                     self.assertEqual(route(photo), route(q))
+                    # The chat-image path has a distinct label.
+                    chat_photo = q + " [Mô tả hình đã được đối chiếu: " + note + "]"
+                    self.assertEqual(strip_empty_image_description(chat_photo), q)
+                    self.assertEqual(route(chat_photo), route(q))
         for note in [
             "Không có hình vẽ minh họa trong ảnh. OA = 999 cm.",
             "Không có hình vẽ minh họa trong ảnh nhưng AB là đường kính.",
@@ -128,6 +138,10 @@ class SGKGeometry(unittest.TestCase):
             "Không có hình vẽ minh họa trong ảnh chứa điểm A.",
             "Không có hình vẽ minh họa trong ảnh, trừ đường thẳng d.",
             "Hình vẽ có đường kính AC.",
+            "Không có hình vẽ minh họa trong vùng nhìn thấy của ảnh. A thuộc d.",
+            "Ảnh chỉ chứa văn bản, không có hình vẽ minh họa. B và C nằm trên (O).",
+            "Không có hình vẽ minh họa trong vùng nhìn thấy của ảnh 5.37.",
+            "Không có hình vẽ minh họa trong ảnh bên trái, có hình bên phải.",
         ]:
             photo = p + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + note + "]"
             self.assertEqual(strip_empty_image_description(photo), photo)

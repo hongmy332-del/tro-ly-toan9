@@ -6,3 +6,5 @@ EMPTY_IMAGE_NOTE = "\n[Mô tả hình vẽ đã được học sinh đối chi�
 
 OCR_NO_DIAGRAM_NOTE = " [Mô tả hình vẽ đã được học sinh đối chiếu: Không có hình vẽ minh họa trong văn bản được cắt ra từ ảnh.]"
 USER_SYMMETRY_CASE = '5.3. Cho đường tròn (O), đường thẳng d đi qua O và điểm A thuộc (O) nhưng không thuộc d. Gọi B là điểm đối xứng với A qua d; C và D lần lượt là điểm đối xứng với A và B qua O. a) Ba điểm B, C và D có thuộc (O) không? Vì sao? b) Chứng minh tứ giác ABCD là hình chữ nhật. c) Chứng minh rằng C và D đối xứng với nhau qua d.'
+
+OCR_VISIBLE_REGION = "Không có hình vẽ minh họa trong vùng nhìn thấy của ảnh."
