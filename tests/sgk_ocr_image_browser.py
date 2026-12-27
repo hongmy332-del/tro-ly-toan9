@@ -24,9 +24,14 @@ def run(browser):
             page.goto(URL, wait_until="domcontentloaded")
             page.get_by_role("button", name="Bắt đầu học ngay").click(timeout=45000)
             page.get_by_text("📷 Tải ảnh đề toán", exact=True).click(timeout=15000)
-            page.locator('input[type="file"]').set_input_files({
+            uploader = page.get_by_test_id("stFileUploader").filter(has_text="Chọn ảnh trong máy hoặc điện thoại")
+            expect(uploader).to_be_visible(timeout=15000)
+            uploader.locator("input[type=file]").set_input_files({
                 "name":"synthetic.png", "mimeType":"image/png", "buffer":buf.getvalue()})
-            page.get_by_text("Ảnh đã che thông tin cá nhân; em đồng ý gửi ảnh đề đến Gemini để đọc nội dung.", exact=True).click(timeout=15000)
+            consent = page.locator(".st-key-circle_image_read_consent")
+            expect(consent).to_be_visible(timeout=20000)
+            consent.locator("label").click()
+            expect(consent.get_by_role("checkbox")).to_be_checked()
             page.get_by_role("button", name="🔎 Đọc đề từ ảnh bằng Gemini").click(timeout=15000)
             text = page.get_by_role("textbox", name="✍️ Đề bài đã nhận dạng — em đọc lại và sửa cho đúng")
             expect(text).to_have_value(USER_SYMMETRY_CASE, timeout=15000)
@@ -34,7 +39,12 @@ def run(browser):
             expect(note).to_have_value("")
             if manual_note:
                 note.fill(OCR_VISIBLE_REGION)
-            page.get_by_text("Em xác nhận đã đối chiếu toàn bộ đề, số liệu và hình với ảnh gốc.", exact=True).click()
+            if manual_note:
+                note.press("Tab")
+                expect(note).to_have_value(OCR_VISIBLE_REGION)
+            verified = page.locator(".st-key-circle_vision_verified")
+            verified.locator("label").click()
+            expect(verified.get_by_role("checkbox")).to_be_checked()
             page.get_by_role("button", name="🚀 Bắt đầu trao đổi với gia sư").click(timeout=15000)
             page.get_by_text("Bật GeoGebra (tải từ geogebra.org)", exact=True).click(timeout=20000)
             auto = page.locator('iframe[srcdoc*="GGBApplet"][srcdoc*="local-fallback"]')
@@ -43,6 +53,9 @@ def run(browser):
             expect(page.get_by_role("button", name="🤖 Thử dựng hình bằng AI")).to_have_count(0)
             expect(page.get_by_test_id("stException")).to_have_count(0)
             print(f"Verified image upload and geometry (manual absence note={manual_note}): PASS", flush=True)
+        except Exception:
+            print("Synthetic UI state:", page.locator("body").inner_text()[-2500:], flush=True)
+            raise
         finally:
             page.close()
 
