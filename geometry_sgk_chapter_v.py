@@ -314,15 +314,25 @@ def strip_empty_image_description(problem):
         return problem
     note = unicodedata.normalize("NFC", match[1]).casefold()
     note = re.sub(r"\s+", " ", note).strip(" .!?")
-    empty_notes = {
-        "không có hình vẽ minh họa trong vùng ảnh được cung cấp",
-        "không có hình vẽ minh họa trong ảnh được cung cấp",
-        "không có hình vẽ minh họa trong ảnh",
-        "không có hình vẽ trong ảnh",
-        "không có hình vẽ minh họa",
-        "không có hình vẽ",
-    }
-    if note in empty_notes and problem[:match.start()].strip():
+    # Match a complete absence statement, not a substring or any arbitrary
+    # suffix. The vision model may describe the source as an image, crop,
+    # or extracted text. Any actual geometric information must survive.
+    absence = (
+        r"(?:không có|không thấy|không tìm thấy|không xuất hiện) "
+        r"(?:bất kỳ |bất kì )?hình (?:vẽ|minh họa|vẽ minh họa)"
+    )
+    source = (
+        r"(?:ảnh|hình ảnh|vùng ảnh|phần ảnh|ảnh chụp|ảnh đề bài|đề bài|"
+        r"văn bản|nội dung|phần văn bản|nội dung văn bản)"
+        r"(?: được cung cấp| đã cung cấp| được gửi| đã gửi|"
+        r" được cắt(?: ra)? từ ảnh| cắt(?: ra)? từ ảnh|"
+        r" được trích(?: xuất)? từ ảnh| trích(?: xuất)? từ ảnh)?"
+    )
+    empty_note = re.fullmatch(
+        rf"(?:{absence}(?: (?:trong|ở) {source})?|{source} {absence})",
+        note,
+    )
+    if empty_note and problem[:match.start()].strip():
         return problem[:match.start()].rstrip()
     return problem
 

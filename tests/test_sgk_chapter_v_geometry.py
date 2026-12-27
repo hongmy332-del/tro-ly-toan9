@@ -5,7 +5,7 @@ No Gemini, student data, network, or proof-grading changes are involved.
 """
 import math
 import unittest
-from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE
+from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE, OCR_NO_DIAGRAM_NOTE, USER_SYMMETRY_CASE
 from geometry_sgk_chapter_v import sgk_options, construct, strip_empty_image_description
 from geometry_sgk_fingerprints import FINGERPRINTS
 from geometry_geogebra_v60 import construction_options, commands, render_geogebra, drawing_bounds, measurement_layout_geometry
@@ -94,6 +94,43 @@ class SGKGeometry(unittest.TestCase):
                 self.assertFalse(sgk_options(p + tail))
         self.assertFalse(sgk_options(strip_empty_image_description(p + " OA = 999 cm." + EMPTY_IMAGE_NOTE)))
         self.assertFalse(sgk_options(strip_empty_image_description(CASES[24] + EMPTY_IMAGE_NOTE)))
+
+    def test_vision_absence_note_generalization(self):
+        # Regression on the teacher's actual exercise and vision response.
+        def route(p):
+            return construction_options(p, match_diagram(p, detect_linked_lessons(p)["lessons"]))
+        p = USER_SYMMETRY_CASE
+        expected = route(p)
+        self.assertTrue(expected)
+        self.assertEqual(expected, route(p + OCR_NO_DIAGRAM_NOTE))
+        s = next(iter(expected.values()))
+        self.assertTrue(commands(s))
+        self.assertIn("GGBApplet", render_geogebra(s))
+        notes = [
+            "Không có hình vẽ minh họa trong văn bản được cắt ra từ ảnh.",
+            "Không có hình vẽ trong nội dung văn bản được trích xuất từ ảnh.",
+            "Không thấy hình minh họa trong ảnh chụp.",
+            "Ảnh được cung cấp không có hình vẽ.",
+            "Không tìm thấy bất kỳ hình vẽ minh họa trong vùng ảnh.",
+            "KHÔNG CÓ HÌNH VẼ MINH HỌA TRONG  ẢNH ĐƯỢC GỬI.",
+            "Không có hình vẽ trong đề bài.",
+        ]
+        for q in list(CASES.values()) + [p]:
+            for note in notes:
+                with self.subTest(q=q[:35], note=note):
+                    photo = q + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + note + "]"
+                    self.assertEqual(strip_empty_image_description(photo), q)
+                    self.assertEqual(route(photo), route(q))
+        for note in [
+            "Không có hình vẽ minh họa trong ảnh. OA = 999 cm.",
+            "Không có hình vẽ minh họa trong ảnh nhưng AB là đường kính.",
+            "Không có hình vẽ trong văn bản; có đường tròn trong ảnh.",
+            "Không có hình vẽ minh họa trong ảnh chứa điểm A.",
+            "Không có hình vẽ minh họa trong ảnh, trừ đường thẳng d.",
+            "Hình vẽ có đường kính AC.",
+        ]:
+            photo = p + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + note + "]"
+            self.assertEqual(strip_empty_image_description(photo), photo)
 
     def test_B13(self):
         s=construct(1);p=s["points"]
