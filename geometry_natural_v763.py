@@ -160,8 +160,16 @@ def natural_options(problem):
     options = _natural_options_existing(problem)
     if options:
         return options
-    from geometry_sgk_chapter_v import sgk_options
-    return sgk_options(problem)
+    from geometry_sgk_chapter_v import sgk_options, strip_empty_image_description
+    # The vision workflow appends a verified description even when the image
+    # contains only text. Retry the established rules on the unchanged problem
+    # statement before the SGK fallback; never discard a real diagram.
+    cleaned = strip_empty_image_description(problem)
+    if cleaned != problem:
+        options = _natural_options_existing(cleaned)
+        if options:
+            return options
+    return sgk_options(cleaned)
 
 def render_natural_static(spec):
     """A local, self-contained SVG for the two new symbolic constructions."""

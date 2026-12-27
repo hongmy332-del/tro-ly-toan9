@@ -298,6 +298,35 @@ def _numeric(problem):
             if all(0<x<=10000 for x in vals):return case,dict(zip(names,vals))
     return None
 
+def strip_empty_image_description(problem):
+    """Remove only a terminal, app-generated report that says no diagram exists.
+
+    Preserve actual diagram descriptions and all other appended text. In
+    particular, never discard extra givens or a contradictory description.
+    """
+    if not isinstance(problem, str):
+        return problem
+    match = re.search(
+        r"\s+\[Mô tả hình vẽ đã được học sinh đối chiếu:\s*([^\[\]]+)\]\s*$",
+        problem, flags=re.I,
+    )
+    if not match:
+        return problem
+    note = unicodedata.normalize("NFC", match[1]).casefold()
+    note = re.sub(r"\s+", " ", note).strip(" .!?")
+    empty_notes = {
+        "không có hình vẽ minh họa trong vùng ảnh được cung cấp",
+        "không có hình vẽ minh họa trong ảnh được cung cấp",
+        "không có hình vẽ minh họa trong ảnh",
+        "không có hình vẽ trong ảnh",
+        "không có hình vẽ minh họa",
+        "không có hình vẽ",
+    }
+    if note in empty_notes and problem[:match.start()].strip():
+        return problem[:match.start()].rstrip()
+    return problem
+
+
 def sgk_options(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:return {}
     from geometry_sgk_fingerprints import FINGERPRINTS

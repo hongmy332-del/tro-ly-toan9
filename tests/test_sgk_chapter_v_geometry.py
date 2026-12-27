@@ -5,8 +5,8 @@ No Gemini, student data, network, or proof-grading changes are involved.
 """
 import math
 import unittest
-from sgk_geometry_fixtures import CASES
-from geometry_sgk_chapter_v import sgk_options, construct
+from sgk_geometry_fixtures import CASES, EMPTY_IMAGE_NOTE
+from geometry_sgk_chapter_v import sgk_options, construct, strip_empty_image_description
 from geometry_sgk_fingerprints import FINGERPRINTS
 from geometry_geogebra_v60 import construction_options, commands, render_geogebra, drawing_bounds, measurement_layout_geometry
 from geometry_diagram_v57 import match_diagram
@@ -70,6 +70,30 @@ class SGKGeometry(unittest.TestCase):
                     self.assertFalse(sgk_options(f"Bài 5.{(n%40)+1}. {p}"))
         self.assertFalse(sgk_options(CASES[24]))
         self.assertFalse(sgk_options("Tính diện tích hình quạt tròn bán kính 4 cm có góc ở tâm 0°."))
+
+    def test_photo_input_without_diagram_matches_plain_text(self):
+        for n, p in CASES.items():
+            with self.subTest(n=n):
+                photo = p + EMPTY_IMAGE_NOTE
+                actual = construction_options(photo, match_diagram(photo, detect_linked_lessons(photo)["lessons"]))
+                self.assertEqual(actual, options(n))
+                for spec in actual.values():
+                    self.assertTrue(commands(spec))
+
+    def test_image_note_gate_preserves_actual_geometry_and_extra_givens(self):
+        p = CASES[3]
+        self.assertEqual(strip_empty_image_description(p + EMPTY_IMAGE_NOTE), p)
+        self.assertEqual(strip_empty_image_description(p + " [Mô tả hình vẽ đã được học sinh đối chiếu: Không có hình vẽ.]"), p)
+        for tail in (
+            " [Mô tả hình vẽ đã được học sinh đối chiếu: A thuộc d.]",
+            " [Mô tả hình vẽ đã được học sinh đối chiếu: Không có hình vẽ. OA = 999 cm.]",
+            EMPTY_IMAGE_NOTE + " OA = 999 cm.",
+        ):
+            with self.subTest(tail=tail):
+                self.assertEqual(strip_empty_image_description(p + tail), p + tail)
+                self.assertFalse(sgk_options(p + tail))
+        self.assertFalse(sgk_options(strip_empty_image_description(p + " OA = 999 cm." + EMPTY_IMAGE_NOTE)))
+        self.assertFalse(sgk_options(strip_empty_image_description(CASES[24] + EMPTY_IMAGE_NOTE)))
 
     def test_B13(self):
         s=construct(1);p=s["points"]
