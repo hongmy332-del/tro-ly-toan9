@@ -215,6 +215,27 @@ class SGKGeometry(unittest.TestCase):
         self.same(center(p["E"],p["A"]),p["I"]);self.same(center(p["A"],p["F"]),p["K"]);self.assertEqual(s["right_angles"],[])
         self.assertEqual(measurement_layout_geometry(s)["point_aliases"],{"P":"O′"})
 
+    def test_secant_givens_without_proof_questions(self):
+        q=("Cho hai đường tròn (O) và (O') cắt nhau tại A và B. "
+           "Một đường thẳng d đi qua A cắt (O) tại E và cắt (O') tại F (E và F khác A). "
+           "Biết điểm A nằm trong đoạn EF. Gọi I và K lần lượt là trung điểm của AE và AF")
+        for text in (q, "5.40. "+q+" (H.5.46).", q.replace("'", "′")+" (Hình 5.46)."+EMPTY_IMAGE_NOTE,
+                     CASES[40].split(" Chứng")[0]):
+            with self.subTest(text=text):
+                diagram=match_diagram(text,detect_linked_lessons(text)["lessons"])
+                self.assertEqual(construction_options(text,diagram),options(40))
+        for bad in (q.replace("AE và AF","AE và BF"),q.replace("đoạn EF","đoạn EB"),
+                    q.replace("I và K","K và K"),q+" và OA = 7 cm.",q.split(" Gọi")[0],
+                    "Bài 5.3. "+q,q.replace("tại E","tại B")):
+            self.assertFalse(sgk_options(bad))
+        other=q.replace("(O')","(N)").replace("(O)","(M)").replace("I và K","X và Y")
+        spec=next(iter(sgk_options(other).values()))
+        self.assertTrue(commands(spec))
+        p=spec["points"]
+        self.on(spec,("A","M",5),("B","N",5),("E","M",5),("F","N",5))
+        self.same(p["X"],center(p["A"],p["E"]))
+        self.same(p["Y"],center(p["A"],p["F"]))
+
     def test_bounded_numeric_variants(self):
         for R in range(3,13):
             for L in (R,1.5*R):

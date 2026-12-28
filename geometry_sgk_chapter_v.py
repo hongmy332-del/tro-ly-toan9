@@ -1,7 +1,7 @@
 """Conservative reference constructions for the Chapter V textbook exercise set.
 
 The existing engines always run first. A full-statement fingerprint, or a
-bounded numerical grammar, selects a reviewed construction. Never match just
+bounded relation or numerical grammar, selects a reviewed construction. Never match just
 a textbook number, keywords, or a partial statement; never infer additional
 givens from a student's conclusion. Textbook photos cannot be recreated from
 a text reference. All non-given coordinate choices are illustrative.
@@ -277,11 +277,43 @@ def construct(n,params=None):
     if n==40:
         o=(-3.,0);z=(3.,0);A=(0.,4);B=(0.,-4);v=polar(1,12)
         E=add(A,v,2*dot(sub(o,A),v));F=add(A,v,2*dot(sub(z,A),v));I=mid(A,E);K=mid(A,F)
-        s=base(n,dict(O=o,P=z,A=A,B=B,E=E,F=F,I=I,K=K),[("O",5),("P",5)],5);aliases(s,P="O′")
-        line(s,E,F,"d");seg(s,("O","P"),("O","I"),("P","K"))
-        s["equal_segments"]=[[("E","I"),("I","A")],[("A","K"),("K","F")]]
+        u,w,a,b,e,f,i,k=p.get("names",tuple("OPABEFIK"))
+        pts=dict(zip((u,w,a,b,e,f,i,k),(o,z,A,B,E,F,I,K)))
+        s=base(n,pts,[(u,5),(w,5)],5)
+        if p.get("prime",True):aliases(s,**{w:u+"′"})
+        line(s,E,F,p.get("line","d"));seg(s,(u,w),(u,i),(w,k))
+        s["equal_segments"]=[[(e,i),(i,a)],[(a,k),(k,f)]]
         return s
     return None
+
+def _secant_midpoints(problem):
+    """A complete set of givens suffices even if the proof is on another page."""
+    n=unicodedata.normalize("NFC",problem).replace("’","'").replace("′","'")
+    n=n.replace(r"\(", "").replace(r"\)", "").replace(r"\prime","'").replace("^'","'")
+    n=re.sub(r"^\s*(?:bài\s*)?5\.\d+\s*[.:)]?\s*","",n,flags=re.I)
+    n=_diagram_text(n).replace("$","")
+    n=re.sub(r"\s*\((?:h|hinh)\.?\s*\d+\.\d+\)\s*\.?\s*$","",n)
+    n=re.sub(r"[.,;:\s]+"," ",n).strip()
+    n=re.sub(r"\(\s*([a-z])\s*('?)\s*\)",r"(\1\2)",n)
+    m=re.fullmatch(
+        r"(?:cho )?hai duong tron \((?P<u>[a-z])\) (?:va )?\((?P<w>[a-z]'?)\) "
+        r"cat nhau tai (?:hai diem )?(?P<a>[a-z]) (?:va )?(?P<b>[a-z]) "
+        r"(?:mot )?(?:ke |ve )?duong thang (?P<line>[a-z]) (?:di )?qua (?P=a) "
+        r"cat \((?P=u)\) tai (?P<e>[a-z]) (?:va )?(?:cat )?\((?P=w)\) tai (?P<f>[a-z])"
+        r"(?: \((?P=e) va (?P=f) (?:deu )?khac (?P=a)\)| khac (?P=a))? "
+        r"(?:biet (?:rang )?)?(?:diem )?(?P=a) nam (?:trong doan (?:thang )?(?P=e) *(?P=f)"
+        r"|giua (?:hai diem )?(?P=e) (?:va )?(?P=f)) "
+        r"(?:goi )?(?P<i>[a-z]) (?:va )?(?P<k>[a-z]) lan luot la trung diem (?:cua )?"
+        r"(?P=a) *(?P=e) va (?P=a) *(?P=f)",n)
+    if not m:return None
+    u,w,*points=(x.upper() for x in m.group("u","w","a","b","e","f","i","k"))
+    prime=w.endswith("'")
+    if prime:
+        if w!=u+"'":return None
+        w=next(x for x in "POIHKMNTQ" if x!=u and x not in points)
+    names=(u,w,*points)
+    if len(set(names))!=8:return None
+    return 40,dict(names=names,prime=prime,line=m["line"])
 
 def _numeric(problem):
     """Full-statement grammars for common number-only variants, no extra clauses."""
@@ -308,9 +340,10 @@ def sgk_options(problem):
     if case is not None and m and case!=int(m[1]):return {}
     params=None
     if case is None:
-        parsed=_numeric(problem)
+        parsed=_numeric(problem) or _secant_midpoints(normalized)
         if not parsed:return {}
         case,params=parsed
+        if case==40 and m and case!=int(m[1]):return {}
     if case==34 and re.search(r"tai c va d\b",_diagram_text(problem)):
         params={"second":True}
     result=construct(case,params)
