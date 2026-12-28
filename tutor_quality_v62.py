@@ -189,8 +189,8 @@ def verified_geometry_hint(problem,step,messages,state,model=None):
     checked=compare_claim(task,claim)
     identify,reason,write=prompts(task)
     n=_diagram_text(step)
-    history=[_diagram_text(m.get("text","")) for m in messages if m.get("role")=="assistant"][-12:]
-    if task["switched"]:history=[]
+    from tutor_chapter_v_hotfix import recent_prompts
+    history = [] if task["switched"] else recent_prompts(messages)
     result_verified=checked is True
     from tutor_chapter_v_hotfix import bounded_evidence, method_hint
     completed,reason_verified=bounded_evidence(task,step,messages,read_claim,compare_claim)

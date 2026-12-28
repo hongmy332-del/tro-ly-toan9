@@ -178,6 +178,17 @@ def bounded_evidence(task, step, messages, read_claim, compare_claim):
     return result and reason and current_good,reason
 
 
+def recent_prompts(messages):
+    """Repeated pause notices must not evict the actual questions."""
+    seen = {}
+    for message in reversed(messages):
+        if message.get("role") == "assistant":
+            seen[_diagram_text(message.get("text", ""))] = None
+            if len(seen) == 12:
+                break
+    return list(seen)
+
+
 def exercise_hint(problem, step, messages, original):
     """Restore approved exercise-specific hints lost to the generic fallback.
 
@@ -187,8 +198,7 @@ def exercise_hint(problem, step, messages, original):
     e=exercise(problem)
     if not e or not re.search(r"\b(?:chua hieu|chua biet|khong biet|khong hieu|bi tac|goi y|goi mo)\b",_diagram_text(step)):
         return original
-    history = [_diagram_text(m.get("text", "")) for m in messages
-               if m.get("role") == "assistant"][-12:]
+    history = recent_prompts(messages)
     # Compare the actual question sent, not the teacher's entire multi-part hint.
     for hint in e["hints"][:2]:
         for part in re.split(r"(?<=\?)\s+", hint.strip()):

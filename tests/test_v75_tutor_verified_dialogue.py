@@ -84,3 +84,17 @@ class VerifiedDialogue(unittest.TestCase):
                 history = [dict(role="assistant", text=eq), dict(role="student", text=turn)]
                 self.assertFalse(assess_approved_de2(DE2, REASON, history)[1])
                 self.assertFalse(assess_approved_de2(DE2, turn+". "+REASON, [])[1])
+
+    def test_long_pause_does_not_recycle_questions_or_block_new_work(self):
+        for key in ("13-01", "15-02"):
+            e = next(e for e in EXERCISES if e["id"] == key)
+            steps = ["Em chưa hiểu."] * 20
+            if key == "15-02":
+                steps += ["S = 9π cm².", "S = πR²n/360"]
+            out = list(dialogue(e["problem"], e["lesson"], steps))
+            for reply, meta in out[10:20]:
+                self.assertIn("tạm dừng", reply)
+                self.assertFalse(meta["lesson_completed"] or meta["session_closed"])
+            if key == "15-02":
+                self.assertFalse(out[-2][1]["lesson_completed"])
+                self.assertTrue(out[-1][1]["lesson_completed"])
