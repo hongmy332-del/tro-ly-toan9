@@ -20,9 +20,9 @@ NAV_ITEMS = (
 )
 SECTIONS = tuple(item[0] for item in NAV_ITEMS)
 PHASES = (
-    ("T1", "Tìm hướng giải", "Em chưa biết bắt đầu", "lightbulb"),
-    ("T2", "Kiểm chứng lập luận", "Em muốn kiểm tra bước giải", "task_alt"),
-    ("T3", "Tự trình bày", "Em muốn hoàn thiện lời giải", "edit_note"),
+    ("T1", "Tìm hướng giải", "Em chưa biết bắt đầu từ đâu.", "lightbulb"),
+    ("T2", "Kiểm chứng lập luận", "Em muốn kiểm tra cách giải của mình.", "task_alt"),
+    ("T3", "Tự trình bày", "Em muốn tự hoàn thiện lời giải.", "edit_note"),
 )
 
 # Coordinates are fixed, not interpreted from a student's problem.
@@ -83,11 +83,11 @@ CSS = """
 .v73-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:.15rem 0 .38rem}
 .v73-topline h1{font-size:1.5rem;font-weight:800;margin:0;color:var(--v73-ink);line-height:1.2}
 .v73-course{background:#e4eefc;color:#123c78;padding:.42rem .7rem;border-radius:9px;font-size:.78rem;font-weight:650;white-space:nowrap}
-.st-key-v73_hero{background:radial-gradient(ellipse at 100% 10%,#07518b 0%,transparent 56%),linear-gradient(120deg,#124d83 0%,#073064 43%,#09274e 100%);border-radius:18px;padding:1.65rem 1.8rem;box-shadow:0 8px 20px #143c7814}
+.st-key-v73_hero{background:radial-gradient(ellipse at 100% 10%,#07518b 0%,transparent 56%),linear-gradient(120deg,#124d83 0%,#073064 43%,#09274e 100%);border-radius:18px;padding:1.25rem 1.8rem;box-shadow:0 8px 20px #143c7814}
 .st-key-v73_hero [data-testid="stHorizontalBlock"]{align-items:center;gap:1rem}
-.st-key-v73_hero .v73-headline{font-size:clamp(1.8rem,3.65vw,3rem);font-weight:800;line-height:1.16;color:#fff;letter-spacing:-.035em;margin:0 0 .65rem;max-width:570px}
+.st-key-v73_hero .v73-headline{font-size:clamp(1.75rem,3.3vw,2.85rem);text-wrap:pretty;font-weight:800;line-height:1.16;color:#fff;letter-spacing:-.035em;margin:0 0 .65rem;max-width:610px}
 .st-key-v73_hero .v73-lead{color:#e2f2ff;font-size:1.08rem;line-height:1.6;margin:0 0 .2rem}
-.v73-hero-art{display:block;width:100%;max-width:310px!important;height:auto;margin:auto!important}
+.v73-hero-art{display:block;width:100%;max-width:275px!important;height:auto;margin:auto!important}
 .st-key-v73_hero [data-testid="stButton"] button{min-height:3rem;box-shadow:none!important;padding:.5rem .65rem!important;border-radius:10px!important;font-size:.94rem;font-weight:700!important;white-space:normal}
 .st-key-v73_hero [data-testid="stButton"] button[kind="primary"]{background:#fff!important;color:#164ba5!important;border:1px solid white!important}
 .st-key-v73_hero [data-testid="stButton"] button:not([kind="primary"]){border:1px solid #bed9fa!important;background:#ffffff0a!important;color:#fff!important}
@@ -96,7 +96,7 @@ CSS = """
 .st-key-v73_hero [data-testid="stButton"] button:hover{transform:none;filter:brightness(.96)}
 .st-key-v73_phases [data-testid="stHorizontalBlock"]{gap:.8rem;align-items:stretch}
 .st-key-v73_phases [data-testid="stColumn"]{min-width:0}
-.st-key-v73_phase_T1,.st-key-v73_phase_T2,.st-key-v73_phase_T3{padding:.85rem .95rem .95rem;border-radius:14px;border:1px solid #b6cef5;min-height:132px;background:#edf4ff}
+.st-key-v73_phase_T1,.st-key-v73_phase_T2,.st-key-v73_phase_T3{padding:.85rem .95rem .95rem;border-radius:14px;border:1px solid #b6cef5;min-height:146px;background:#edf4ff}
 .st-key-v73_phase_T2{background:#e8f8f6;border-color:#b3e6df}
 .st-key-v73_phase_T3{background:#eef0ff;border-color:#c4cef7}
 .v73-tag{display:inline-flex;align-items:center;justify-content:center;min-width:36px;padding:.2rem .5rem;font-size:.76rem;font-weight:800;line-height:1.3;background:#1558d6;color:#fff;border-radius:7px}
@@ -115,7 +115,7 @@ CSS = """
 .v73-stats{display:flex;flex-wrap:wrap;gap:.35rem .7rem;align-items:center;color:#213c59;font-size:.98rem;line-height:1.55}
 .v73-stats strong{color:#123c78;font-weight:800}
 .v73-stats span+span{border-left:1px solid #c7d9ea;padding-left:.7rem}
-.v73-topic-art{display:block;width:100%;max-width:178px!important;height:auto;margin:auto!important}
+.v73-topic-art{display:block;width:100%;max-width:150px!important;height:auto;margin:auto!important}
 .st-key-v73_topic [data-testid="stButton"] button{justify-content:flex-start;color:#1b55b8!important;border:0!important;background:transparent!important;box-shadow:none!important;font-weight:750;padding:0!important;min-height:2rem}
 .st-key-v73_topic button [data-testid="stMarkdownContainer"] p{font-size:1rem!important;font-weight:750!important}
 .st-key-v73_topic [data-testid="stButton"] button:hover{text-decoration:underline;transform:none!important}
@@ -123,8 +123,22 @@ CSS = """
 .st-key-v73_lessons [data-testid="stExpander"]{border:1px solid #dbe5f0;background:white;border-radius:11px}
 [data-testid="stSidebar"] button:focus-visible,.st-key-v73_hero button:focus-visible,.st-key-v73_phases button:focus-visible,.st-key-v73_topic button:focus-visible{outline:3px solid #60a5fa!important;outline-offset:2px}
 .foot{margin-top:1.1rem;color:#49627d;font-size:.76rem}
+.st-key-v73_phases [class*="st-key-v73_phase_"]{height:auto!important;gap:.5rem;padding-bottom:1rem}
+.st-key-v73_phases .v73-phase-desc{margin:0!important;padding-bottom:.85rem;line-height:1.45!important}
+.st-key-v73_topic .v73-topic-title{font-size:clamp(1.4rem,2.8vw,2.45rem);line-height:1.2;padding:0}
+@media(min-width:761px){
+  .stApp:has(.st-key-v74_home) [data-testid="stSidebar"]{min-width:232px!important;max-width:clamp(244px,21vw,260px)!important}
+  .stMainBlockContainer:has(.st-key-v74_home){padding:.35rem 1.6rem 1rem!important}
+  .stApp:has(.st-key-v74_home) [data-testid="stSidebarUserContent"]{padding-inline:0}
+  .st-key-v73_hero .v73-headline{padding:0;max-width:10.8em}
+  .stApp:has(.st-key-v74_home) .st-key-v73_nav [data-testid="stButton"] button{padding-inline:.42rem;gap:.4rem}
+  .st-key-v73_hero .v73-lead{margin-bottom:.65rem}
+  .st-key-v73_phases [data-testid="stColumn"] > div{height:100%}
+  .st-key-v73_phases [class*="st-key-v73_phase_"]{height:100%!important}
+}
 @media(max-width:1030px){[data-testid="stAppViewContainer"] .block-container{padding:1rem 1.15rem 1.5rem}.st-key-v73_hero{padding:1.3rem}.st-key-v73_phase_T1,.st-key-v73_phase_T2,.st-key-v73_phase_T3{padding:.75rem}.st-key-v73_hero [data-testid="stHorizontalBlock"]{gap:.65rem}}
 @media(max-width:760px){[data-testid="stAppViewContainer"] .block-container{padding:.8rem .8rem 1rem}.v73-topline h1{font-size:1.25rem}.v73-course{font-size:.72rem}.st-key-v73_hero{padding:1.1rem}.st-key-v73_hero [data-testid="stHorizontalBlock"],.st-key-v73_phases [data-testid="stHorizontalBlock"],.st-key-v73_topic [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}.st-key-v73_hero [data-testid="stColumn"],.st-key-v73_phases [data-testid="stColumn"],.st-key-v73_topic [data-testid="stColumn"]{flex:1 1 100%!important;width:100%!important;min-width:0!important}.v73-hero-art{max-width:185px!important}.v73-topic-art{max-width:112px!important}.v73-stats span+span{border-left:0;padding-left:0}.st-key-v73_phase_T1,.st-key-v73_phase_T2,.st-key-v73_phase_T3{min-height:0}.st-key-v73_topic{padding:1rem}.v73-topic-title{font-size:1.25rem}}
+@media(max-width:760px){.v73-hero-art{margin-bottom:.85rem!important}.st-key-v73_hero .v73-headline{padding:0;margin-bottom:.45rem}}
 @media(prefers-reduced-motion:reduce){.st-key-v73_hero button,.st-key-v73_nav button{transition:none!important}}
 </style>
 """
@@ -186,12 +200,11 @@ def render_home(lessons, exercises):
     with st.container(key="v73_topic"):
         info, picture = st.columns([3, 1], vertical_alignment="center")
         with info:
-            st.markdown(f'<h2 class="v73-topic-title">Chương V – Đường tròn</h2><div class="v73-stats"><span><strong>{len(lessons)}</strong> bài học</span><span><strong>{len(exercises)}</strong> bài luyện tập</span><span><strong>{len(PHASES)}</strong> cơ chế gợi mở</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<h2 class="v73-topic-title">Chương V – Đường tròn</h2><div class="v73-stats"><span><strong>{len(lessons)}</strong> bài học</span><span><strong>{len(exercises)}</strong> bài luyện tập</span><span><strong>{len(PHASES)}</strong> cách hỗ trợ học tập</span></div>', unsafe_allow_html=True)
             st.button("Xem học liệu", icon=":material/arrow_forward:", key="v73_topic_library",
                       on_click=navigate, args=("Học liệu",))
         with picture:
             st.markdown(art(TOPIC_ART, "v73-topic-art"), unsafe_allow_html=True)
-    st.markdown('<p class="v73-small-note">Gia sư gợi mở, không giải thay. Khi bật Gemini, lời gợi ý AI có thể sai và cần được kiểm chứng; không nhập thông tin cá nhân.</p>', unsafe_allow_html=True)
 
 
 def render_library(lessons, exercises_for_lesson):

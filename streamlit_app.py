@@ -1938,9 +1938,11 @@ with st.sidebar:
             elif secret_value("ENABLE_GEMINI_FOR_STUDENTS").lower() not in ("true", "yes", "1"):
                 st.caption("Cần đặt ENABLE_GEMINI_FOR_STUDENTS = true trong Secrets.")
         st.caption("Gợi mở T1–T3 · Nhật ký KHKT ẩn danh")
-    st.caption("Không đăng nhập bằng họ tên thật")
-    st.caption("V7.6.2 · Đổi đề an toàn · Mẫu 1")
-    st.caption("Mã bản triển khai: " + deployed_revision())
+        st.caption("Mã bản triển khai: " + deployed_revision())
+        if selected == "Trang chủ":
+            st.caption("Gia sư gợi mở, không giải thay. Em hãy kiểm chứng gợi ý của AI và hỏi giáo viên khi cần.")
+    st.caption("Em sử dụng mã học sinh, không nhập họ tên thật.")
+    st.caption("Phiên bản 7.6.2")
 
     if selected == "Gia sư Đường tròn":
         # The sidebar must reflect the CURRENT exercise, not the last stage
@@ -1967,5 +1969,6 @@ with st.container(key="v74_" + route_keys.get(selected, "guide")):
     elif selected == "Góc giáo viên": teacher_dashboard()
     else: guide()
 
-st.markdown('<div class="foot">TRỢ LÝ GỢI MỞ TOÁN 9 • HỌC SINH TỰ TƯ DUY, GIÁO VIÊN GIỮ VAI TRÒ CHỦ ĐẠO<br/>Bản thử nghiệm sư phạm · Nội dung cần được giáo viên kiểm duyệt trước khi sử dụng chính thức.</div>', unsafe_allow_html=True)
+if selected != "Trang chủ":
+    st.markdown('<div class="foot">TRỢ LÝ GỢI MỞ TOÁN 9 • HỌC SINH TỰ TƯ DUY, GIÁO VIÊN GIỮ VAI TRÒ CHỦ ĐẠO<br/>Bản thử nghiệm sư phạm · Nội dung cần được giáo viên kiểm duyệt trước khi sử dụng chính thức.</div>', unsafe_allow_html=True)
 

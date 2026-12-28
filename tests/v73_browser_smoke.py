@@ -16,6 +16,15 @@ with sync_playwright() as p:
         page.goto(URL, wait_until="domcontentloaded")
         expect(page.get_by_role("button", name="Bắt đầu học ngay")).to_be_visible(timeout=45000)
         expect(page.locator(".v73-stats")).to_be_visible()
+        expect(page.locator(".st-key-v74_home .v73-phase-desc")).to_have_text([
+            "Em chưa biết bắt đầu từ đâu.", "Em muốn kiểm tra cách giải của mình.",
+            "Em muốn tự hoàn thiện lời giải."])
+        expect(page.locator(".v73-stats")).to_contain_text("3 cách hỗ trợ học tập")
+        expect(page.locator(".foot, .v73-small-note")).to_have_count(0)
+        if width == 1440:
+            sidebar = page.get_by_test_id("stSidebar")
+            expect(sidebar.get_by_text("Phiên bản 7.6.2", exact=True)).to_be_visible()
+            expect(sidebar.get_by_text("Mã bản triển khai:", exact=False)).not_to_be_visible()
         page.evaluate("document.fonts.ready")
         assert page.locator(".v73-hero-art").evaluate("(e) => e.complete && e.naturalWidth > 0")
         assert page.locator(".v73-topic-art").evaluate("(e) => e.complete && e.naturalWidth > 0")
