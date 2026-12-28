@@ -20,7 +20,7 @@ from ui_v74 import apply_inner_theme, page_header, panel_title, stage_strip, tut
 from math_tasks import TASKS
 from circle_curriculum import TOPIC_NAME, LESSONS, EXERCISES, guess_lesson, lesson_exercises
 from interlesson_router_v56 import detect_linked_lessons
-from circle_tutor import ask_tutor, next_self_practice
+from tutor_runtime import ask_tutor, next_self_practice
 from release_info import deployed_revision
 from telemetry_v55 import event_from_turn, upload_event, VIEW_URL
 from research_data_v59 import make_event, append_event
