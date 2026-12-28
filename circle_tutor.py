@@ -1192,6 +1192,15 @@ def v60_annulus_review(step: str, spec: dict) -> str | None:
 def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
               messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
               learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
+    from tutor_continuity import guard_response
+    result = _ask_tutor(problem, student_step, lesson_id, messages, turn, use_ai,
+                        chosen_exercise, learner_model, style, phase)
+    return guard_response(problem, student_step, messages, result)
+
+
+def _ask_tutor(problem: str, student_step: str, lesson_id: str|None,
+              messages:list[dict], turn:int, use_ai:bool, chosen_exercise:dict|None=None,
+              learner_model:dict|None=None, style:str="Gợi mở vừa sức", phase:str="S1") -> tuple[str,str,dict]:
     """Giữ nguyên chữ ký V5.0, bổ sung hồ sơ tạm + 3 mức gợi mở.
 
     Nguồn AI thất bại vẫn có phản hồi có ngữ cảnh. KHÔNG auto-chấm bài tự nhập.
@@ -1853,6 +1862,12 @@ def ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         if v62.get("part"):
             plan["v62_active_part"]=v62["part"]
         return v62["reply"],"Kiểm chứng và gợi mở theo dữ kiện · V6.2",meta
+
+    from tutor_continuity import reflection_progress
+    progress = reflection_progress(problem, student_step, messages)
+    if progress:
+        meta.update(lesson="b13", diagnostic="Kiểm chứng bước đối xứng của học sinh")
+        return progress, "Kiểm chứng từng bước · đối xứng", meta
 
     # If Gemini is unavailable or produces a rejected response, the B14
     # fallback must remain about the student's CURRENT mathematical step.
