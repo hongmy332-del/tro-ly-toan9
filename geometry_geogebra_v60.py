@@ -218,6 +218,15 @@ def construction_options(problem, existing=None):
     """Use established constructions before new fully matched variants."""
     options = _construction_options_existing(problem, existing)
     if options:
+        # The legacy numeric pair uses fixed labels O/P. Replace only that
+        # generic result when a complete explicit-named pair has been parsed;
+        # the other established constructions are preserved byte-for-byte.
+        if len(options)==1 and next(iter(options.values())).get("kind")=="two_circles":
+            from geometry_chapter_v_relations import relation_options
+            from geometry_sgk_chapter_v import strip_empty_image_description
+            named=relation_options(strip_empty_image_description(problem))
+            if len(named)==1 and next(iter(named.values())).get("chapter_geometry")=="circle_pair":
+                return named
         return options
     from geometry_natural_v763 import natural_options
     return natural_options(problem)
@@ -227,7 +236,11 @@ def commands(spec):
     k = spec["kind"]
     if k == "structured":
         from geometry_plan_v61 import structured_commands
-        return structured_commands(spec)
+        result = structured_commands(spec)
+        if (spec.get("sgk_case") or spec.get("chapter_geometry")):
+            from geometry_sgk_chapter_v import arc_commands
+            result += arc_commands(spec)
+        return result
     R = float(spec["R"])
     if not math.isfinite(R) or not 0 < R <= 10000:
         raise ValueError("radius")
@@ -292,6 +305,13 @@ def drawing_bounds(spec):
             pts.extend([(x-radius,y-radius),(x+radius,y+radius)])
         for a,b in spec.get("display_lines",[])+spec.get("display_segments",[]):
             pts.extend((a,b))
+        if (spec.get("sgk_case") or spec.get("chapter_geometry")):
+            from geometry_sgk_chapter_v import arc_points
+            for entry in spec.get("sgk_arcs",[]):
+                pts.extend(arc_points(entry))
+        if spec.get("chapter_geometry")=="concentric":
+            # Reserve space for the ordered radius key, without adding fake objects.
+            pts.extend((x+R*.35,y) for _,x,y in spec["annotations"])
         return [min(p[0] for p in pts),max(p[0] for p in pts),min(p[1] for p in pts),max(p[1] for p in pts)]
     if spec["kind"] in ("tangent","double_tangent","double_tangent_param"):
         xmax = float(spec["d"])
@@ -448,6 +468,12 @@ def measurement_layout_geometry(spec):
     if k=="structured":
         lines.extend(spec.get("display_lines",[]))
     angle_markers=[]; sweep_markers=[]; sector_polygons=[]; arc_highlights=[]; annulus_rings=[]
+    if k=="structured" and (spec.get("sgk_case") or spec.get("chapter_geometry")):
+        from geometry_sgk_chapter_v import arc_points
+        for entry in spec.get("sgk_arcs",[]):
+            poly=arc_points(entry)
+            lines.extend(zip(poly,poly[1:]))
+        sector_polygons.extend(spec.get("sgk_polygons",[]))
     if k=="structured":
         sectors=spec.get("sector_highlights",[])
         for a,o,b,deg in spec.get("central_angles",[]):
@@ -588,7 +614,13 @@ def measurement_layout_geometry(spec):
                             break
             measurements.append({"text":m[1],"anchor":anchor,
                 "description":description,"attachment":attachment,"arc_attachment":arc_attachment})
-    return {"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    layout={"points":list(pts.values()),"named_points":pts,"lines":lines,"measurements":measurements,"right_markers":right_markers,"equal_markers":equal_markers,"angle_markers":angle_markers,"sweep_markers":sweep_markers,"annulus_rings":annulus_rings,"sector_polygons":sector_polygons,"arc_highlights":arc_highlights}
+    if k=="structured" and (spec.get("sgk_case") or spec.get("chapter_geometry")):
+        aliases=spec.get("sgk_label_aliases",{})
+        if any(k not in pts or not re.fullmatch(r"[A-Z]′?" if not spec.get("chapter_geometry") else r"[A-Z]′?|[A-Z] = [A-Z]",v) for k,v in aliases.items()):
+            raise ValueError("invalid SGK point label")
+        layout["point_aliases"]=aliases
+    return layout
 
 
 def render_geogebra(spec):
@@ -657,7 +689,7 @@ function placeMeasurements(view){
  if(kind==='structured'){
    const pointNames=Object.entries(layoutData.named_points);
    const nameElements=pointNames.map(([name])=>{
-     const span=document.createElement("span");span.className="point-name";span.textContent=name;
+     const span=document.createElement("span");span.className="point-name";span.textContent=layoutData.point_aliases?.[name]??name;
      span.style.visibility="hidden";overlay.appendChild(span);return span;
    });
    const nameItems=pointNames.map(([name,p],i)=>({
@@ -720,7 +752,46 @@ function placeMeasurements(view){
 // script or applet fails. Reuse the same geometry and label-placement code;
 // never render a guessed or unreviewed plan as a success.
 const localFallback=document.getElementById("local-fallback");
+// GeoGebra may shrink a minimum-size logical graphics view to fit its host.
+// Project once in logical units, then map the entire annotation layer to
+// the visible canvas in CSS pixels (never the HiDPI backing-store size).
+let stopTracking=()=>{};
+function resetOverlay(){
+ stopTracking();stopTracking=()=>{};
+ for(const prop of ['width','height','transform','transform-origin'])overlay.style.removeProperty(prop);
+}
+function trackGraphics(view){
+ resetOverlay();
+ const host=document.getElementById('ggb'),stage=document.getElementById('stage');
+ const {w,h}=view;
+ function align(){
+   const frame=stage.getBoundingClientRect();
+   const boxes=Array.from(host.querySelectorAll('canvas'),el=>el.getBoundingClientRect())
+     .filter(r=>r.width>40 && r.height>40 && Math.abs(r.width*h/(r.height*w)-1)<.025)
+     .sort((a,b)=>b.width*b.height-a.width*a.height);
+   const box=boxes[0]||host.getBoundingClientRect();
+   if(!frame.width||!box.width||!box.height)return;
+   const sx=box.width/w,sy=box.height/h;
+   if(!boxes.length && Math.abs(sx/sy-1)>.025)return;
+   overlay.style.width=w+'px';overlay.style.height=h+'px';
+   overlay.style.transformOrigin='0 0';
+   overlay.style.transform='translate('+(box.left-frame.left)+'px,'+(box.top-frame.top)+'px) scale('+sx+','+sy+')';
+ }
+ align();
+ let pending=0;
+ const schedule=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;align();});};
+ const resize=new ResizeObserver(schedule);
+ resize.observe(host);resize.observe(stage);
+ const changes=new MutationObserver(schedule);
+ changes.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','width','height']});
+ window.addEventListener('resize',schedule);
+ stopTracking=()=>{
+   changes.disconnect();resize.disconnect();cancelAnimationFrame(pending);
+   window.removeEventListener('resize',schedule);
+ };
+}
 function showLocalFallback(message){
+ resetOverlay();
  status.hidden=false;status.textContent=message;
  if(kind!=='structured')return;
  const stage=document.getElementById('stage'), ggb=document.getElementById('ggb');
@@ -830,7 +901,12 @@ appletOnLoad:function(api){
    try{
     localFallback.hidden=true;document.getElementById('ggb').style.display='';
     document.getElementById('stage').style.visibility='visible';
+    resetOverlay();
     chooseFitLayout(padding=>placeMeasurements(fitDrawing(api,padding)),kind==='structured');
+    if(kind==='structured'){
+      const v=viewport(api);
+      trackGraphics({w:Number(v.width),h:Number(v.height)});
+    }
     clearTimeout(timer);fit.disabled=false;fit.onclick=()=>tryFit(0);
     status.hidden=annotationsOK&&!layoutData.illustrative_dimensions;
     status.textContent=annotationsOK?"Hình minh họa (kích thước chưa cho không phải số đo thực).":"Một số nét hỗ trợ chưa hiển thị."
