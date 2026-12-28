@@ -140,7 +140,7 @@ def construct(n,params=None):
     if n==9:
         R=4.;B=polar(R,235);C=polar(R,305);A=polar(R,90)
         s=base(n,dict(O=O,A=A,B=B,C=C),[("O",R)],R,illustrative=False)
-        seg(s,("A","B"),("A","C"),("B","C"));measure(s,R,"O","A");angle(s,"B","O","C",70)
+        seg(s,("A","B"),("A","C"),("B","C"),("O","B"),("O","C"));measure(s,R,"O","A");angle(s,"B","O","C",70)
         s["equal_segments"]=[[("A","B"),("A","C")]];return s
     if n==10:
         R,g=p.get("R",4.),p.get("g",36.)

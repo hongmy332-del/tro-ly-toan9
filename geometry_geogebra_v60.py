@@ -752,7 +752,46 @@ function placeMeasurements(view){
 // script or applet fails. Reuse the same geometry and label-placement code;
 // never render a guessed or unreviewed plan as a success.
 const localFallback=document.getElementById("local-fallback");
+// GeoGebra may shrink a minimum-size logical graphics view to fit its host.
+// Project once in logical units, then map the entire annotation layer to
+// the visible canvas in CSS pixels (never the HiDPI backing-store size).
+let stopTracking=()=>{};
+function resetOverlay(){
+ stopTracking();stopTracking=()=>{};
+ for(const prop of ['width','height','transform','transform-origin'])overlay.style.removeProperty(prop);
+}
+function trackGraphics(view){
+ resetOverlay();
+ const host=document.getElementById('ggb'),stage=document.getElementById('stage');
+ const {w,h}=view;
+ function align(){
+   const frame=stage.getBoundingClientRect();
+   const boxes=Array.from(host.querySelectorAll('canvas'),el=>el.getBoundingClientRect())
+     .filter(r=>r.width>40 && r.height>40 && Math.abs(r.width*h/(r.height*w)-1)<.025)
+     .sort((a,b)=>b.width*b.height-a.width*a.height);
+   const box=boxes[0]||host.getBoundingClientRect();
+   if(!frame.width||!box.width||!box.height)return;
+   const sx=box.width/w,sy=box.height/h;
+   if(!boxes.length && Math.abs(sx/sy-1)>.025)return;
+   overlay.style.width=w+'px';overlay.style.height=h+'px';
+   overlay.style.transformOrigin='0 0';
+   overlay.style.transform='translate('+(box.left-frame.left)+'px,'+(box.top-frame.top)+'px) scale('+sx+','+sy+')';
+ }
+ align();
+ let pending=0;
+ const schedule=()=>{if(!pending)pending=requestAnimationFrame(()=>{pending=0;align();});};
+ const resize=new ResizeObserver(schedule);
+ resize.observe(host);resize.observe(stage);
+ const changes=new MutationObserver(schedule);
+ changes.observe(host,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','width','height']});
+ window.addEventListener('resize',schedule);
+ stopTracking=()=>{
+   changes.disconnect();resize.disconnect();cancelAnimationFrame(pending);
+   window.removeEventListener('resize',schedule);
+ };
+}
 function showLocalFallback(message){
+ resetOverlay();
  status.hidden=false;status.textContent=message;
  if(kind!=='structured')return;
  const stage=document.getElementById('stage'), ggb=document.getElementById('ggb');
@@ -862,7 +901,12 @@ appletOnLoad:function(api){
    try{
     localFallback.hidden=true;document.getElementById('ggb').style.display='';
     document.getElementById('stage').style.visibility='visible';
+    resetOverlay();
     chooseFitLayout(padding=>placeMeasurements(fitDrawing(api,padding)),kind==='structured');
+    if(kind==='structured'){
+      const v=viewport(api);
+      trackGraphics({w:Number(v.width),h:Number(v.height)});
+    }
     clearTimeout(timer);fit.disabled=false;fit.onclick=()=>tryFit(0);
     status.hidden=annotationsOK&&!layoutData.illustrative_dimensions;
     status.textContent=annotationsOK?"Hình minh họa (kích thước chưa cho không phải số đo thực).":"Một số nét hỗ trợ chưa hiển thị."
