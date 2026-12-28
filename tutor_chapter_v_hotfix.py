@@ -187,11 +187,53 @@ def exercise_hint(problem, step, messages, original):
     e=exercise(problem)
     if not e or not re.search(r"\b(?:chua hieu|chua biet|khong biet|khong hieu|bi tac|goi y|goi mo)\b",_diagram_text(step)):
         return original
-    history=[_diagram_text(m.get("text","")) for m in messages if m.get("role")=="assistant"][-12:]
+    history = [_diagram_text(m.get("text", "")) for m in messages
+               if m.get("role") == "assistant"][-12:]
+    # Compare the actual question sent, not the teacher's entire multi-part hint.
     for hint in e["hints"][:2]:
-        if _diagram_text(hint) not in history and not any(_diagram_text(hint) in h for h in history):
-            # The approved teacher hints sometimes contain two questions;
-            # keep only the first actionable question per turn.
-            return hint.split("?",1)[0]+"?" if "?" in hint else hint
-    # No unvalidated conclusion and no cycling through the same question.
-    return "Mình đã gợi hai bước theo đúng đề. Em có thể viết riêng dữ kiện hoặc phép tính em còn vướng; mình sẽ kiểm tra bước đó, không bắt em làm lại từ đầu."
+        for part in re.split(r"(?<=\?)\s+", hint.strip()):
+            if part and not any(_diagram_text(part) in h for h in history):
+                return part
+    # Use a smaller step before asking the learner to write independently.
+    if e["id"] in _SMALL_STEP:
+        prompt = _SMALL_STEP[e["id"]]
+        if _diagram_text(prompt) not in history:
+            return prompt
+    return scaffold_pause(history)
+
+
+_SMALL_STEP = {
+    "13-01": "Em đi từ O đến M được 3 cm. Để tới đường tròn trên cùng tia, em còn phải đi thêm không?",
+    "13-03": "Tưởng tượng một đường kính được chia tại tâm. Mỗi phần dài bao nhiêu?",
+    "13-04": "Trên tia OA, em đánh dấu điểm cách O đúng 3 cm. A nằm trước hay sau điểm ấy?",
+    "13-05": "O là trung điểm của AB. Em so sánh OB với OA được không?",
+    "13-06": "Khi gấp hình theo d, tâm O có đổi chỗ không?",
+    "13-07": "Tô phần bên trong đường tròn. P có nằm trong phần em tô không?",
+    "14-03": "Trong hai tam giác vuông đó, cạnh nào là cạnh chung?",
+    "14-04": "Trong tam giác vuông OHA, cạnh nào là bán kính và cũng là cạnh huyền?",
+    "14-05": "Nếu dây đi qua O, nó gồm mấy đoạn dài bằng bán kính?",
+    "14-06": "Thử dịch dây về phía tâm. Dây ở vị trí nào thì dài nhất?",
+    "14-07": "Nối O với M và N. Hai tam giác OMK và ONK có những cặp cạnh nào bằng nhau?",
+    "14-08": "Ghép hai cung MN lại được một vòng. Tổng số đo của chúng bằng bao nhiêu độ?",
+    "15-06": "Trước hết em viết tỉ số giữa độ dài cung 2π và chu vi đường tròn được không?",
+    "16-04": "Hạ đường vuông góc từ O xuống d. Chân đường vuông góc trùng với điểm nào?",
+    "16-05": "Nếu gấp hình theo OM thì hai tiếp điểm nào sẽ trùng nhau?",
+    "16-07": "Gọi H là tiếp điểm trên t. Đoạn OH có vai trò gì trong đường tròn?",
+    "16-08": "Thử cho a đi qua tâm. Khi đó khoảng cách từ tâm đến a bằng bao nhiêu?",
+    "17-06": "Một điểm chung sẽ phải cách cùng một tâm những khoảng nào?",
+    "17-07": "Ở mốc d bằng tổng hai bán kính, hai đường tròn có mấy điểm chung?",
+    "17-08": "Thử hai đường tròn đồng tâm khác bán kính. Chúng có thỏa bất đẳng thức đã cho không?",
+}
+
+
+def scaffold_pause(history):
+    """Leave the session open without asking the same question again."""
+    for prompt in (
+        "Em đang vướng ở cách đọc đề hay ở bước áp dụng tính chất? Chỉ cần chọn một ý.",
+        "Em có thể chép lại đúng một cụm từ hoặc ký hiệu em chưa hiểu để mình giải thích.",
+        "Thử viết một dòng bắt đầu bằng “Theo đề, em biết…” rồi dừng ở chỗ em còn phân vân.",
+        "Em có thể gửi phần nháp đang làm, kể cả khi chưa chắc đúng.",
+    ):
+        if _diagram_text(prompt) not in history:
+            return prompt
+    return "Mình tạm dừng gợi ý ở đây. Khi sẵn sàng, em gửi bước đang vướng để học tiếp nhé."

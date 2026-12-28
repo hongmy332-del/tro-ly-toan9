@@ -15,7 +15,7 @@ def _math_text(text: str) -> str:
     import unicodedata
     text = unicodedata.normalize("NFD", (text or "").lower().replace("đ", "d"))
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    return " ".join(text.replace("²", "^2").replace("−", "-").split())
+    return " ".join(text.replace("⟂", "⊥").replace("²", "^2").replace("−", "-").split())
 
 
 def _is_approved_de2(problem: str) -> bool:
@@ -90,7 +90,7 @@ def _geometry_error(text: str) -> str:
                 return f"Em hãy kiểm tra lại góc vuông tại tiếp điểm {contact.upper()} nhé."
     for match in re.finditer(rf"\b({_SEG})\s*(?:vuong goc(?: voi)?|⊥)\s*({_SEG})\b", text):
         a, b = _CANON[match[1]], _CANON[match[2]]
-        if {a, b} in ({"ix","qy"}, {"iy","qx"}):
+        if "iq" in (a, b) or {a, b} in ({"ix","qy"}, {"iy","qx"}):
             return "Em hãy kiểm tra bán kính đi qua đúng tiếp điểm của tiếp tuyến nhé."
     return ""
 
@@ -102,6 +102,21 @@ _EXPR = re.compile(rf"\s*=\s*({_TERM}(?:\s*[+-]\s*{_TERM})?)(?!\d|[.,]\d)")
 def _calculation(text: str) -> tuple[set[str], str]:
     """Check explicit Pythagore equations, not the mere name of the theorem."""
     proof = set()
+    # A sum of the two squared legs is equivalent to the subtraction below.
+    # Do not count a prefix of a longer equation, a mixed pair or a negation.
+    for start in re.finditer(r"\b(?:iq|qi)\s*\^\s*2\s*=\s*", text):
+        if re.match(r"(?:100|10\s*\^\s*2)(?=$|[.,;!](?!\d)|\s+[a-z])", text[start.end():]):
+            continue  # restatement of a given
+        total = re.match(
+            rf"({_SEG})\s*\^\s*2\s*\+\s*({_SEG})\s*\^\s*2"
+            r"(?=$|[.,;!](?!\d)|\s+(?:nen|suy ra|vi|theo|do do|vay|va)\b)",
+            text[start.end():])
+        if total and not re.search(r"\b(?:khong|chang)\b", text[:start.start()]):
+            legs = {_CANON[total[1]], _CANON[total[2]]}
+            if legs in ({"ix", "qx"}, {"iy", "qy"}):
+                proof.add("qx" if "qx" in legs else "qy")
+                continue
+        return set(), "Em hãy kiểm tra lại hệ thức Pythagore với cạnh huyền IQ nhé."
     for start in re.finditer(rf"\b({_TARGET})\s*\^\s*2\s*(?==)", text):
         target = _CANON[start[1]]
         contact = target[1]
@@ -206,6 +221,9 @@ def assess_approved_de2(problem: str, student_step: str,
     if not _is_approved_de2(problem):
         return None
     current = student_step or ""
+    help_only = bool(re.fullmatch(
+        r"(?:em )?(?:(?:chua|khong) (?:hieu|biet)(?: bat dau(?: tu dau)?| lam| lam tiep)?|"
+        r"bi tac|goi y(?: tiep)?(?: cho em)?)", normalize(current)))
     turns = _student_texts(messages)
     if not turns or turns[-1].strip() != current.strip():
         turns.append(current)
@@ -250,9 +268,11 @@ def assess_approved_de2(problem: str, student_step: str,
         or bool(_CLAIM.search(_math_text(current))) or calc or equality
         or bool(_RESTART.search(_math_text(current)))
     )
-    if issue and is_relevant:
+    if help_only and qx and qy and calc and equality:
+        return "Em muốn mình giải thích phần Pythagore hay tính chất hai tiếp tuyến?", False
+    if issue and is_relevant and not help_only:
         return issue, False
-    if not is_relevant:
+    if not is_relevant and not help_only:
         return None
 
     if qx and qy and calc and equality:
@@ -271,47 +291,61 @@ def assess_approved_de2(problem: str, student_step: str,
             True,
         )
 
+    history = []
+    for message in messages or []:
+        if not isinstance(message, dict):
+            continue
+        body = message.get("text") or message.get("content") or ""
+        if message.get("role") == "assistant":
+            history.append(_math_text(body))
+        elif _RESTART.search(_math_text(body)):
+            history.clear()
+
+    def guide(*prompts):
+        for prompt in prompts:
+            if _math_text(prompt) not in history:
+                return prompt, False
+        from tutor_chapter_v_hotfix import scaffold_pause
+        from geometry_diagram_v57 import _diagram_text
+        return scaffold_pause([_diagram_text(h) for h in history]), False
+
+    contact = "Y" if calculations == {"qy"} or (not calc and qy and not qx) else "X"
+    side = "Q" + contact
+    other = "QY" if side == "QX" else "QX"
     if not calc:
-        if "vuong goc" in n:
-            return (
-                "Đúng về quan hệ hình học: IX vuông góc QX tại X, "
-                "IY vuông góc QY tại Y vì đề đã cho hai tiếp tuyến. "
-                "Không cần chứng minh lại chúng là tiếp tuyến. "
-                "Trong tam giác IQX vuông tại X, em tính QX bằng Pythagore như thế nào?",
-                False,
-            )
-        return (
-            "Em đang đi đúng hướng. Đề đã cho QX và QY là hai tiếp tuyến, "
-            "nên không cần chứng minh lại. Em hãy viết phép tính QX "
-            "từ IQ = 10 cm và IX = 6 cm theo định lý Pythagore?",
-            False,
+        first = (
+            "Đề đã cho QX và QY là hai tiếp tuyến, nên không cần chứng minh lại. "
+            f"Em hãy viết phép tính {side} từ IQ = 10 cm và I{contact} = 6 cm theo định lý Pythagore?"
         )
-    # The learner may calculate QY first. A verified Y calculation must
-    # not be described as a verified calculation of QX or sent back to X.
-    if "qy" in calculations and "qx" not in calculations:
-        if not qy:
-            return "Em đã nêu cách dùng Pythagore. Em hãy ghi rõ kết quả độ dài QY kèm đơn vị?", False
-        if not equality:
-            return "Phần tính QY đã có căn cứ. Vì đề cho hai tiếp tuyến xuất phát từ Q, em áp dụng tính chất nào để giải thích QX = QY?", False
-        if not qx:
-            return "Em đã có QY và tính chất QX = QY. Em hãy ghi kết quả cuối cùng cho QX kèm đơn vị?", False
-    if not qx:
-        return (
-            "Em đã nêu cách dùng Pythagore. Em hãy ghi rõ kết quả độ dài "
-            "QX bằng bao nhiêu xăng-ti-mét?",
-            False,
+        if "vuong goc" in n or "⊥" in _math_text(current):
+            first = (
+                "IX vuông góc QX tại X, IY vuông góc QY tại Y vì đề đã cho hai tiếp tuyến. "
+                "Không cần chứng minh lại chúng là tiếp tuyến. "
+                f"Trong tam giác IQ{contact} vuông tại {contact}, em tính {side} bằng Pythagore như thế nào?"
+            )
+        elif qx or qy:
+            first = f"Độ dài {side} em nêu đúng. " + first
+        return guide(
+            first,
+            f"Trong tam giác IQ{contact} vuông tại {contact}, cạnh nào đối diện góc vuông?",
+            f"IQ là cạnh huyền. Theo Pythagore, IQ² bằng tổng bình phương hai cạnh nào?",
+            f"Để tìm {side}², em cần trừ bình phương cạnh nào khỏi 10²?",
+            f"Em thử tính riêng 10² − 6² trước khi tìm độ dài {side} nhé.",
+        )
+    if side.lower() not in declared:
+        return guide(
+            f"Em đã nêu cách dùng Pythagore. Em hãy ghi rõ kết quả độ dài {side} kèm đơn vị?",
+            f"Em lấy căn bậc hai số học của 10² − 6² được bao nhiêu?",
+            f"Vì {side} là độ dài, em chọn nghiệm dương hay âm?",
         )
     if not equality:
-        return (
-            "Phần tính QX đã có căn cứ. Vì đề cho QX và QY là hai "
-            "tiếp tuyến xuất phát từ cùng điểm Q, em áp dụng tính chất "
-            "nào để giải thích QX = QY?",
-            False,
+        return guide(
+            f"Phần tính {side} đã có căn cứ. Vì đề cho hai tiếp tuyến xuất phát từ cùng điểm Q, "
+            "em áp dụng tính chất nào để giải thích QX = QY?",
+            "Hai đoạn từ Q đến hai tiếp điểm có độ dài như thế nào so với nhau?",
+            "Em thử điền căn cứ vào câu “QX = QY vì…” bằng lời của mình.",
         )
-    if not qy:
-        return (
-            "Em đã có QX và tính chất QX = QY. Em hãy ghi kết quả "
-            "cuối cùng cho QY kèm đơn vị?",
-            False,
-        )
-    return None
+    return guide(
+        f"Em đã có {side} và tính chất QX = QY. Em hãy ghi kết quả cuối cùng cho {other} kèm đơn vị?",
+        f"Thay độ dài {side} vừa tính vào đẳng thức {other} = {side}, em được gì?",
+    )

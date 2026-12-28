@@ -189,7 +189,7 @@ def verified_geometry_hint(problem,step,messages,state,model=None):
     checked=compare_claim(task,claim)
     identify,reason,write=prompts(task)
     n=_diagram_text(step)
-    history=[_diagram_text(m.get("text","")) for m in messages[-12:] if m.get("role")=="assistant"]
+    history=[_diagram_text(m.get("text","")) for m in messages if m.get("role")=="assistant"][-12:]
     if task["switched"]:history=[]
     result_verified=checked is True
     from tutor_chapter_v_hotfix import bounded_evidence, method_hint
@@ -230,6 +230,21 @@ def verified_geometry_hint(problem,step,messages,state,model=None):
         alternate=method_hint(task)
         if any(_diagram_text(alternate)==h for h in history):
             alternate="Mình chưa đủ căn cứ xác nhận toàn bộ lời giải. Em viết riêng phép tính hoặc lập luận còn thiếu để mình kiểm tra; không cần làm lại bước trước."
+        if _diagram_text(alternate) in history:
+            from tutor_chapter_v_hotfix import scaffold_pause
+            options = []
+            if checked is True:
+                options = [
+                    "Mình đã ghi nhận đáp số đúng. Em hãy bổ sung một dòng bắt đầu bằng “Vì…”.",
+                    "Em thử giải thích cho một bạn cùng lớp cách đi từ dữ kiện đến đáp số ấy nhé.",
+                ]
+            elif stage == "writing":
+                options = [
+                    "Em thử viết riêng dòng đầu tiên bằng lời của mình. Chưa cần viết kết luận.",
+                    "Nếu khó bắt đầu, em thử điền hai chỗ trống trong câu “Từ …, em suy ra …”.",
+                ]
+            alternate = next((p for p in options if _diagram_text(p) not in history),
+                             scaffold_pause(history))
         reply=alternate
     if claim is not None and stage!="writing" and not task["switched"]:stage="concluded"
     return dict(lesson=task["lesson"],part=task["part"],reply=reply,
