@@ -31,6 +31,42 @@ class SGKGeometry(unittest.TestCase):
     def perp(self,p,a,b,c):self.near(dot(v(p[b],p[a]),v(p[b],p[c])),0)
     def col(self,p,a,b,c):self.near(cross(v(p[a],p[b]),v(p[a],p[c])),0)
 
+    def test_teacher_accepted_diagrams(self):
+        """Protect the verified output through the application router, not just construct()."""
+        for n, names, edges, marks in (
+            (3, "OABCD", ("AB","BC","CD","DA"), ("d",)),
+            (9, "OABC", ("AB","AC","BC","OB","OC"), ("4 cm","70°")),
+            (40, "OPABEFIK", ("OP","OI","PK"), ("d",)),
+        ):
+            with self.subTest(exercise=n):
+                result=options(n)
+                self.assertEqual(len(result),1)
+                spec=next(iter(result.values()))
+                self.assertEqual(spec["sgk_case"],n)
+                self.assertEqual(set(spec["points"]),set(names))
+                self.assertCountEqual(spec["annotation_names"],marks)
+                payload=commands(spec)
+                for a,b in edges:
+                    self.assertTrue(any(cmd.endswith((f"=Segment({a},{b})",f"=Segment({b},{a})"))
+                                        for cmd in payload), (n,a,b))
+                self.assertEqual(sum("=Circle(" in c for c in payload),2 if n==40 else 1)
+                if n in (3,40):
+                    self.assertEqual(sum("=Line(" in c for c in payload),1)
+                    (start,end),=spec["display_lines"]
+                    pts=spec["points"]
+                    for point in ([pts["O"],center(pts["A"],pts["B"])] if n==3
+                                  else [pts[k] for k in "EIAKF"]):
+                        self.near(cross(v(start,end),v(start,point)),0)
+                if n==9:
+                    self.assertEqual(spec["central_angles"],[("B","O","C",70)])
+                    self.assertEqual(spec["equal_segments"],[[("A","B"),("A","C")]])
+                    self.assertEqual(spec["measurement_attachments"][0],
+                                     (spec["points"]["O"],spec["points"]["A"]))
+                if n==40:
+                    self.assertEqual(measurement_layout_geometry(spec)["point_aliases"],{"P":"O′"})
+                    self.assertEqual(spec["equal_segments"],
+                                     [[("E","I"),("I","A")],[("A","K"),("K","F")]])
+
     def test_numbered_set_and_renderer(self):
         count=0
         for n in range(1,41):

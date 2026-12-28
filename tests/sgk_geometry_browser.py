@@ -132,18 +132,29 @@ def uploaded_edition_views(browser):
     assert count==104,count
 
 def student_flow(browser,url):
-    for n,width in [(3,1440),(6,1440),(19,390),(23,1440),(40,390)]:
+    for n,width in [(3,1440),(6,1440),(9,390),(19,390),(23,1440),(40,390),(40,1440)]:
         page=browser.new_page(viewport={"width":width,"height":900})
         try:
             page.route("https://www.geogebra.org/**",lambda route:route.abort())
             page.goto(url,wait_until="domcontentloaded")
             page.get_by_role("button",name="Bắt đầu học ngay").click(timeout=45000)
-            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill((USER_SYMMETRY_CASE + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + OCR_VISIBLE_REGION + "]") if n == 3 else CASES[n])
+            problem=CASES[n]
+            if n==3:
+                problem=USER_SYMMETRY_CASE + " [Mô tả hình vẽ đã được học sinh đối chiếu: " + OCR_VISIBLE_REGION + "]"
+            elif n==40 and width==1440:
+                problem=problem.split(" Chứng")[0] + " (H.5.46)."
+            page.get_by_role("textbox",name="Nhập nguyên văn đề toán em chưa biết làm").fill(problem)
             page.get_by_role("button",name="🚀 Bắt đầu trao đổi với gia sư").click(timeout=15000)
             page.get_by_text("Bật GeoGebra (tải từ geogebra.org)",exact=True).click(timeout=20000)
             iframe=page.locator('iframe[srcdoc*="GGBApplet"][srcdoc*="local-fallback"]')
             expect(iframe).to_have_count(1,timeout=15000)
             expect(iframe.content_frame.locator("#local-fallback svg")).to_be_visible(timeout=20000)
+            required={3:list("OABCD"),9:list("OABC"),40:["O","O′","A","B","E","F","I","K"]}
+            if n in required:
+                labels=iframe.content_frame.locator("#measurements .point-name")
+                expected=required[n]
+                expect(labels).to_have_count(len(expected))
+                assert sorted(labels.all_text_contents())==sorted(expected)
             assert page.get_by_test_id("stException").count()==0
             assert page.evaluate("document.body.scrollWidth <= innerWidth + 2")
             print(f"SGK student journey {n} at {width}: PASS",flush=True)
