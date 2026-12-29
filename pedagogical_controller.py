@@ -62,6 +62,17 @@ _FINISH_REQUEST = (
 )
 
 
+def review_claim(student_step: str) -> bool:
+    """A learner reporting completion requests review, never an unconditional stop."""
+    return bool(re.fullmatch(
+        r"(?:vay |the |nhu vay )?(?:(?:em|toi|minh|con|chau) )?(?:da )?"
+        r"(?:(?:lam |giai |viet )?xong (?:ca |het |toan bo )?bai|"
+        r"(?:lam |giai )?bai xong|hoan (?:thanh|tat) (?:ca |toan bo )?bai)"
+        r"(?: nay| hoc| tap| giai)?(?: roi)?(?: a)?[.! ]*",
+        _norm(student_step),
+    ))
+
+
 def finish_requested(student_step: str) -> bool:
     """Detect the student's explicit request to end tutoring; not a correctness check."""
     current = _norm(student_step)
@@ -70,7 +81,7 @@ def finish_requested(student_step: str) -> bool:
         current,
     ):
         return False
-    return _has(current, _FINISH_REQUEST)
+    return review_claim(student_step) or _has(current, _FINISH_REQUEST)
 
 
 
@@ -81,6 +92,8 @@ def finish_conditioned_on_correctness(student_step: str) -> bool:
     repair the mistake and submit a new proof. Plain 'stop tutoring' without
     this correctness condition remains an unconditional stop request.
     """
+    if review_claim(student_step):
+        return True
     if not finish_requested(student_step):
         return False
     current = _norm(student_step)
