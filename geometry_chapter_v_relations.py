@@ -149,10 +149,10 @@ def areas(n):
         o,rr,a,b,dd=m.groups();R=positive(rr);d=positive(dd)
         if d>180:return None
         s=sector("central_angle",o,a,b,R,d);measure(s,R,o,polar(R,220));return one(s)
-    m=matches(n,r"(?:ve|tinh do dai) cung tron ("+N+r")° cua duong tron ban kinh ("+N+r") cm")
+    m=matches(n,r"(?:ve|tinh do dai) cung (?:tron )?("+N+r")° cua duong tron ban kinh ("+N+r") cm")
     if m:
         d,R=map(positive,m.groups());s=sector("arc_measure","o","a","b",R,d);measure(s,R,"o",polar(R,220));return one(s)
-    m=matches(n,r"(?:tinh dien tich|ve) hinh vanh khuyen (?:nam )?giua hai duong tron dong tam (?:co )?ban kinh (?:la )?("+N+r") (cm|m|dm) va ("+N+r") \2")
+    m=matches(n,r"(?:tinh dien tich (?:cua )?|ve )hinh vanh khuyen (?:nam )?giua hai duong tron dong tam (?:co )?ban kinh (?:la )?("+N+r") (cm|m|dm) va ("+N+r") \2")
     if m:
         r,R=sorted([positive(m[1]),positive(m[3])]);unit=m[2]
         if R<=r:return None
@@ -352,6 +352,47 @@ def source_variants(n):
     """Equivalent complete formulations of the supported relations.
     Never remove arbitrary trailing constraints, figure descriptions or goals.
     """
+    m = matches(n, r"trong mat phang toa do ([a-z])xy, cho cac diem (.+?)\. "
+                r"ve hinh va cho biet trong cac diem da cho, diem nao nam tren, "
+                r"diem nao nam trong, diem nao nam ngoai duong tron \(\1;\s*("+N+r")\)")
+    if m:
+        return f"trong he toa do {m[1]}xy, ve {m[2]} va duong tron ({m[1]};{m[3]})"
+    m = matches(n, r"xet day ([a-z])([a-z]) tuy y khong di qua tam cua duong tron "
+                r"\(([a-z]);\s*r\)(?: \(h\.\s*5\.7\))?\. dua vao quan he giua cac canh "
+                r"cua tam giac \1\3\2, chung minh \1\2 < 2r")
+    if m:
+        a,b,o = m.groups()
+        return f"cho duong tron ({o}; r). ve day {a}{b} khong di qua {o}. noi {o}{a}, {o}{b}"
+    m = matches(n, r"tinh so do cua cac cung co cac dau mut la hai trong cac diem "
+                r"([a-z]), ([a-z]), ([a-z]) trong hinh 5\.11, biet rang "
+                r"\1\2\3 la tam giac vuong can tai dinh \1")
+    if m:
+        a,b,c = m.groups()
+        return f"cho tam giac {a}{b}{c} vuong can tai {a} noi tiep duong tron (o)"
+    m = matches(n, r"ta goi hinh gioi han boi mot cung nho cua mot duong tron va day cang "
+                r"cung do la hinh vien phan\. lap cong thuc tinh dien tich hinh vien phan "
+                r"ung voi cung ("+N+r")°, biet ban kinh cua duong tron la r")
+    if m and val(m[1]) < 180:
+        return f"ve hinh vien phan cua duong tron (o; r) voi cung {m[1]}°"
+    m = matches(n, r"cho duong thang ([a-z]) va diem ([a-z]) cach \1 mot khoang bang ("+N+r") cm\. "
+                r"khong ve hinh, hay du doan xem moi duong tron sau cat, tiep xuc hay khong cat "
+                r"duong thang \1\. tai sao\? a\) \(\2; ("+N+r") cm\); b\) \(\2; ("+N+r") cm\); c\) \(\2; ("+N+r") cm\)")
+    if m:
+        a,o,d,x,y,z = m.groups()
+        return f"cho duong thang {a} cach {o} {d} cm. ve lan luot cac duong tron ({o}; {x} cm), ({o}; {y} cm), ({o}; {z} cm)"
+    m = matches(n, r"cho diem ([a-z]) o ben ngoai mot duong tron tam ([a-z])\. hay dung thuoc va compa "
+                r"thuc hien cac buoc ve hinh nhu sau: (?:[-–] )?ve duong tron duong kinh \1\2 "
+                r"cat duong tron \(\2\) tai ([a-z]) va ([a-z]); (?:[-–] )?ve va chung to cac duong thang "
+                r"\1\3 va \1\4 la hai tiep tuyen cua \(\2\)")
+    if m:
+        t,o,a,b = m.groups()
+        return f"cho duong tron ({o}). {t} o ngoai ({o}). ve duong tron duong kinh {t}{o} cat ({o}) tai {a}, {b}. noi {t}{a}, {t}{b}"
+    m = matches(n, r"cho goc ([a-z])([a-z])([a-z]) va diem ([a-z]) thuoc tia \2\1\. "
+                r"hay ve duong tron tam ([a-z]) tiep xuc voi ca hai canh cua goc \1\2\3 "
+                r"sao cho \4 la mot trong hai tiep diem")
+    if m:
+        x,t,y,a,o = m.groups()
+        return f"cho goc {x}{t}{y}, {a} thuoc tia {t}{x}. dung duong tron tam {o} tiep xuc hai canh goc, tiep diem tren {t}{x} la {a}"
     m=matches(n,r"cho tam giac ([a-z])([a-z])([a-z]) vuong tai \1\. chung minh(?: rang)? diem \1 thuoc duong tron duong kinh \2\3")
     if m:
         a,b,c=m.groups();return f"cho tam giac {a}{b}{c} vuong tai {a}. ve {b}{c} va duong tron duong kinh {b}{c}"
@@ -361,7 +402,7 @@ def source_variants(n):
     m=matches(n,r"cho duong tron tam ([a-z]) va hai diem ([a-z]), ?([a-z]) thuoc \(\1\)\. goi ([a-z]) la duong trung truc cua doan \2\3\. chung minh(?: rang)? \4 la mot truc doi xung cua \(\1\)")
     if m:
         o,a,b,d=m.groups();return f"cho duong tron ({o}). hai diem {a}, {b} thuoc ({o}). ve duong trung truc {d} cua doan {a}{b}"
-    m=matches(n,r"cho ([a-z]) va ([a-z]) la hai diem tren duong tron \(([a-z]);\s*("+N+r") cm\) sao cho goc \1\3\2 = ("+N+r")°\. tinh so do va do dai cac cung co hai mut \1, ?\2")
+    m=matches(n,r"cho ([a-z]) va ([a-z]) la hai diem tren duong tron \(([a-z]);\s*("+N+r") cm\) sao cho (?:goc )?\1\3\2 = ("+N+r")°\. tinh so do va do dai cac cung co hai mut \1, ?\2")
     if m:
         a,b,o,r,d=m.groups();return f"cho duong tron ({o}; {r} cm). {a} va {b} thuoc ({o}). goc {a}{o}{b} = {d}°. tinh do dai hai cung {a}{b}"
     m=matches(n,r"tinh dien tich (?:cua )?hinh quat tron ban kinh ("+N+r") cm (?:va co )?do dai cung (?:tuong ung voi no )?bang ("+N+r")π cm")
@@ -370,10 +411,19 @@ def source_variants(n):
     if m:return f"cho hinh vuong canh {m[1]} cm, tam {m[2]}. ve duong tron ({m[2]}; {m[3]} cm)"
     m=matches(n,r"cho duong thang ([a-z]) va diem ([a-z]) khong thuoc \1\. hay ve duong tron tam \2 tiep xuc voi \1")
     if m:return f"cho duong thang {m[1]} va diem {m[2]} ngoai {m[1]}. ve duong tron tam {m[2]} tiep xuc {m[1]}"
-    m=matches(n,r"cho hai diem ([a-z]'?) va ([a-z]'?) sao cho \1\2 = ("+N+r") cm\. hay giai thich tai sao hai duong tron \(\1;\s*("+N+r") cm\) va \(\2;\s*("+N+r") cm\) (?:cat nhau|tiep xuc voi nhau)(?:\. chung tiep xuc trong hay tiep xuc ngoai)?")
+    m=matches(n,r"cho hai diem ([a-z]'?) va ([a-z]'?) sao cho \1\2 = ("+N+r") cm\. (?:hay )?giai thich tai sao hai duong tron \(\1;\s*("+N+r") cm\) va \(\2;\s*("+N+r") cm\) (cat nhau|tiep xuc voi nhau)(?:\. chung tiep xuc trong hay tiep xuc ngoai)?")
     if m:
-        o,p,d,R,r=m.groups();return f"cho {o}{p} = {d} cm. ve hai duong tron ({o}; {R} cm), ({p}; {r} cm)"
-    m=matches(n,r"(?:cho )?tu giac ([a-z])([a-z])([a-z])([a-z]) co (?:goc )?\2\1\3\s*=\s*(?:goc )?\2\4\3\s*=\s*90°\. chung minh(?: rang)? bon diem \1, ?\2, ?\3, ?\4 cung nam tren mot duong tron va \1\4\s*<\s*\2\3")
+        o,p,d,R,r,relation = m.groups()
+        # Do not draw a tangent pair when the supplied dimensions contradict it.
+        distance, large, small = (float(x.replace(",", ".")) for x in (d,R,r))
+        low, high = abs(large-small), large+small
+        tangent = any(math.isclose(distance, bound, rel_tol=1e-12) for bound in (low, high))
+        if relation == "cat nhau" and (tangent or not low < distance < high):
+            return n
+        if relation != "cat nhau" and not tangent:
+            return n
+        return f"cho {o}{p} = {d} cm. ve hai duong tron ({o}; {R} cm), ({p}; {r} cm)"
+    m=matches(n,r"(?:cho )?tu giac (?:loi )?([a-z])([a-z])([a-z])([a-z]) co (?:goc )?\2\1\3\s*=\s*(?:goc )?\2\4\3\s*=\s*90°\. chung minh(?: rang)? bon diem \1, ?\2, ?\3, ?\4 cung nam tren mot duong tron va \1\4\s*<\s*\2\3")
     if m:
         a,b,c,d=m.groups();return f"cho tu giac {a}{b}{c}{d} co goc {b}{a}{c} va {b}{d}{c} deu bang 90°. ve {b}{c}"
     m=matches(n,r"cho duong tron duong kinh ([a-z])([a-z])\. chung minh(?: rang)? voi (?:moi )?diem ([a-z]) bat ki \(khac \1 va \2\) nam tren duong tron, ta deu co \1\2\s*<\s*\3\1\s*\+\s*\3\2\s*<\s*2\1\2")
@@ -397,7 +447,7 @@ def source_variants(n):
     m=matches(n,r"xac dinh vi tri tuong doi cua hai duong tron \(([a-z]'?);\s*("+N+r") cm\) va \(([a-z]'?);\s*("+N+r") cm\), biet rang \1\3 > ("+N+r") cm")
     if m:
         o,R,p,r,d=m.groups();return f"ve hai duong tron ({o}; {R} cm), ({p}; {r} cm) voi {o}{p} > {d} cm"
-    m=matches(n,r"cho hai diem ([a-z]'?) va ([a-z]'?) sao cho \1\2 = ("+N+r") cm\. xac dinh vi tri tuong doi cua hai duong tron \(\1;\s*("+N+r") cm\) va \(\2; r\), biet rang 0 < r < ("+N+r") cm")
+    m=matches(n,r"cho hai diem ([a-z]'?) va ([a-z]'?) sao cho \1\2 = ("+N+r") cm\. xac dinh vi tri tuong doi cua hai duong tron \(\1;\s*("+N+r") cm\) va \(\2; r\), biet rang (?:0 < )?r < ("+N+r") cm")
     if m:
         o,p,d,R,r=m.groups();return f"cho {o}{p} = {d} cm. ve hai duong tron ({o}; {R} cm), ({p}; r) voi 0 < r < {r} cm"
     return n

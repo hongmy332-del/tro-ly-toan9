@@ -331,6 +331,35 @@ def _numeric(problem):
             if all(0<x<=10000 for x in vals):return case,dict(zip(names,vals))
     return None
 
+def textbook_text(text):
+    """Fold equivalent typesetting without dropping givens or proof goals."""
+    text = " ".join(unicodedata.normalize("NFC", text).split())
+    text = text.replace("º", "°").replace("′", "'").replace("’", "'")
+    text = re.sub(r"\^\s*\{?\\circ\}?", "°", text)
+    text = re.sub(r"\\(?:angle|widehat)\s*\{?([A-Z]{3})\}?", r"∠\1", text)
+    text = re.sub(r"\\(?:text|mathrm)\{([^{}]+)\}", r"\1", text)
+    text = re.sub(r"\\(?:d?frac)\{([A-Za-z0-9']+)\}\{([A-Za-z0-9']+)\}", r"\1/\2", text)
+    text = re.sub(r"\\sqrt\{(\d+)\}", r"√\1", text)
+    for token, symbol in ((r"\(", ""), (r"\)", ""), (r"\ ", " "), (r"\pi", "π"),
+                          (r"\alpha", "α"), (r"\perp", "⊥"), ("{,}", ",")):
+        text = text.replace(token, symbol)
+    text = re.sub(r"(?<=\d)\s+°", "°", text)
+    text = re.sub(r"(?<=\d)\s*π", "π", text)
+    text = re.sub(r"\bbất kỳ\b", "bất kì", text, flags=re.I)
+    text = re.sub(r"^(?:ví dụ|luyện tập|vận dụng|thực hành|hđ|hoạt động|thử thách nhỏ)"
+                  r"\s*\d{0,2}(?:\s*trang\s*\d{2,3})?\s*[.:)]?\s+", "", text, flags=re.I)
+    return " ".join(text.split())
+
+
+def activity_options(problem):
+    from geometry_sgk_fingerprints import ACTIVITIES
+    from geometry_chapter_v_relations import relation_options
+    if re.match(r"^(?:bài\s*)?5\.\d", problem.strip(), re.I):
+        return {}
+    prompt = ACTIVITIES.get(fingerprint(problem))
+    return relation_options(prompt) if prompt else {}
+
+
 def sgk_options(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:return {}
     from geometry_sgk_fingerprints import FINGERPRINTS

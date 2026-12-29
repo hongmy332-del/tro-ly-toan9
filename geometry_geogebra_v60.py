@@ -223,8 +223,11 @@ def construction_options(problem, existing=None):
         # the other established constructions are preserved byte-for-byte.
         if len(options)==1 and next(iter(options.values())).get("kind")=="two_circles":
             from geometry_chapter_v_relations import relation_options
-            from geometry_sgk_chapter_v import strip_empty_image_description
-            named=relation_options(strip_empty_image_description(problem))
+            from geometry_sgk_chapter_v import strip_empty_image_description, textbook_text
+            cleaned = strip_empty_image_description(problem)
+            named = relation_options(cleaned)
+            if not named and isinstance(cleaned, str) and len(cleaned) <= 6000:
+                named = relation_options(textbook_text(cleaned))
             if len(named)==1 and next(iter(named.values())).get("chapter_geometry")=="circle_pair":
                 return named
         return options
