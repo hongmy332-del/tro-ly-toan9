@@ -1176,7 +1176,15 @@ def circle_topic_tutor():
                 # V6 research: opt-in external renderer; legacy drawing remains available.
                 from geometry_geogebra_v60 import construction_options, render_geogebra, render_manual_geogebra
                 from geometry_extended_v61 import geometry_for_part
+                # A warm Streamlit worker may still have the pre-update
+                # relation parser. Only refresh that module on a missed match.
                 ggb_options = construction_options(geometry_problem, diagram)
+                if not ggb_options:
+                    import geometry_chapter_v_relations as relations
+                    if not hasattr(relations, "altitude_circle"):
+                        from importlib import reload
+                        reload(relations)
+                        ggb_options = construction_options(geometry_problem, diagram)
                 natural_static_spec = next((spec for spec in ggb_options.values()
                                             if spec.get("natural_family")), None)
                 with st.expander("📐 GeoGebra – hình học thử nghiệm", expanded=True):
