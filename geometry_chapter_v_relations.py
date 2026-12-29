@@ -402,11 +402,56 @@ def source_variants(n):
         o,p,d,R,r=m.groups();return f"cho {o}{p} = {d} cm. ve hai duong tron ({o}; {R} cm), ({p}; r) voi 0 < r < {r} cm"
     return n
 
+def altitude_circle(n):
+    """Two named altitudes in an acute isosceles triangle, with a diameter
+    through the base vertices. Bind the angle in the last part to the apex.
+    """
+    n = re.sub(r"^(?:vi du|bai tap|bai)\s*\d+\s*[.:)]?\s+", "", n)
+    n = n.replace(r"\(", "").replace(r"\)", "").replace("$", "")
+    n = re.sub(r"\\(?:widehat|angle|hat)\s*\{?([a-z]{3})\}?", r"goc \1", n)
+    n = re.sub(r"\s*\^\s*\{?\\circ\}?", "°", n)
+    n = re.sub(r"(?<!\d)[.,;:]|[.,;:](?!\d)", " ", n)
+    n = re.sub(r"\(([abc])\)", r"\1)", n) if "(a)" in n and "(b)" in n and "(c)" in n else n
+    n = " ".join(n.split())
+    m = re.fullmatch(
+        r"(?:cho )?tam giac (?:nhon )?(?P<a>[a-z])(?P<b>[a-z])(?P<c>[a-z]) "
+        r"(?:nhon )?can tai (?P=a) (?:tu (?P=b) va (?P=c) )?"
+        r"(?:ke |ve |ha )?(?:lan luot )?(?:hai |cac )?duong cao "
+        r"(?P=b)(?P<h>[a-z]) (?:va )?(?P=c)(?P<k>[a-z]) "
+        r"(?:cua tam giac (?P=a)(?P=b)(?P=c) )?"
+        r"a\)? (?:hay )?chung minh (?:rang )?duong tron (?:tam )?\(?(?P<o>[a-z])\)? "
+        r"(?:co )?duong kinh (?P=b)(?P=c) di qua (?:hai diem |cac diem )?"
+        r"(?:(?P=k) (?:va )?(?P=h)|(?P=h) (?:va )?(?P=k)) "
+        r"b\)? (?:hay )?chung minh (?:rang )?(?:hai )?cung nho "
+        r"(?P=b)(?P=h) va (?:cung nho )?(?P=c)(?P=k) bang nhau "
+        r"c\)? (?:hay )?tinh so do (?:cua )?cung nho (?:(?P=k)(?P=h)|(?P=h)(?P=k)) "
+        r"(?:neu|biet|khi) (?:goc )?(?P=b)(?P=a)(?P=c)\s*(?:=|bang)\s*"
+        r"(?P<angle>"+N+r")\s*(?:°|do)", n)
+    if not m:
+        return None
+    a,b,c,h,k,o = m.group("a","b","c","h","k","o")
+    distinct(a,b,c,h,k,o)
+    d = positive(m["angle"])
+    if d >= 90:
+        return None
+    A = (0.,4/math.tan(math.radians(d/2)))
+    if not math.isfinite(A[1]) or A[1] > 10000:
+        return None
+    B,C = (-4.,0.),(4.,0.)
+    H,K = foot(B,A,C),foot(C,A,B)
+    s = base("altitudes_base_diameter", {o:Z,a:A,b:B,c:C,h:H,k:K}, [(o,4)], center=o)
+    seg(s,a+b,b+c,c+a,b+h,c+k,o+h,o+k)
+    right(s,b,h,c)
+    right(s,c,k,b)
+    label(s,f"{d:g}°",(0.,A[1]*.76))
+    return one(s)
+
+
 def relation_options(problem):
     if not isinstance(problem,str) or not 1<=len(problem)<=6000:return {}
     n=source_variants(canonical(problem))
     try:
-        for fn in (basic,areas,lines_tangents,circle_pairs,symbolic_figures):
+        for fn in (basic,areas,lines_tangents,circle_pairs,symbolic_figures,altitude_circle):
             out=fn(n)
             if out:return out
     except (ValueError,ArithmeticError,StopIteration):return {}
