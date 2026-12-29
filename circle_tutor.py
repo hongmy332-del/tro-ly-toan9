@@ -21,7 +21,7 @@ from geometry_evidence import geometry_insight, geometry_next_prompt
 from pedagogical_controller import (
     analyze_pedagogical_state,
     pedagogy_instruction,
-    finish_requested,
+    finish_requested, review_claim,
     finish_conditioned_on_correctness,
 )
 from lesson_completion import verify_lesson_completion, b14_midpoint_guidance, p1_dialogue
@@ -618,6 +618,12 @@ def _ai_reply_validation_reason(value: Any, stage: str = "exploring") -> str | N
         return "reply_too_short"
     if len(v) > 500:
         return "reply_too_long"
+    # A model's praise cannot certify a lesson or close a session.
+    if re.search(r"\b(?:hoan thanh|hoan tat|giai xong|lam xong|da xong)\b"
+                 r".{0,65}\b(?:bai|cac y|ca ba y|tat ca|moi yeu cau)\b"
+                 r"|\b(?:bai (?:toan|hoc)|cac y) .{0,45}(?:da xong|da hoan thanh|deu dung)\b",
+                 normalize(v)):
+        return "unverified_completion"
     if v.count("?") > 1:
         return "too_many_questions"
     # Preserve one concrete hint but reject common Markdown variants of
@@ -1333,6 +1339,19 @@ def _ask_tutor(problem: str, student_step: str, lesson_id: str|None,
           'support_level':f"Gợi mở mức {plan['hint_level']}/3",'api_error':False,
           'lesson_completed':False,'session_closed':False}
     
+    from altitude_review import review
+    assessment = review(problem, student_step, messages)
+    if assessment is not None:
+        reply, complete = assessment
+        plan.update(lesson_completed=complete, session_closed=complete)
+        meta.update(lesson_completed=complete, session_closed=complete,
+                    math_checked=complete, diagnostic="Đối chiếu từng ý qua các lượt học sinh")
+        if complete:
+            pedagogy_state.update(stage="concluded", stage_label="T2 – Kiểm chứng kết luận",
+                                   conclusion_verified=True)
+            meta["support_level"] = "Hoàn thành bài học · đã kiểm chứng"
+        return reply, "Đối chiếu lời giải từng ý", meta
+
     # Approved DOT01 DE2: exact given tangents + verified length work.
     # This gate must precede generic B16 fallback and Gemini. It does not
     # change any other B16 exercise or any geometry renderer.
@@ -1613,10 +1632,25 @@ def _ask_tutor(problem: str, student_step: str, lesson_id: str|None,
     # Never turn a student's claim of success into an unverified grade.
     if finish_requested(student_step):
         conditional = finish_conditioned_on_correctness(student_step)
-        if lesson_id == "b17" and pedagogy_state.get("stage") == "writing":
-            ending_reply, completed = _completion_b17(problem, student_step, messages)
-        elif pedagogy_state.get("stage") == "writing":
-            checked_lesson = verify_lesson_completion(lesson_id, problem, student_step, messages)
+        claim = review_claim(student_step)
+        if lesson_id == "b17" and (claim or pedagogy_state.get("stage") == "writing"):
+            request = "Kiểm tra toàn bộ lời giải" if claim else student_step
+            ending_reply, completed = _completion_b17(problem, request, messages)
+        elif claim or pedagogy_state.get("stage") == "writing":
+            evidence = student_step
+            if claim and lesson_id in ("b13", "b14"):
+                from tutor_continuity import _history
+                students, _ = _history(messages)
+                # A standalone declaration contains no mathematical evidence.
+                # Recheck the latest submission, never an older superseded answer.
+                while students and review_claim(students[-1]):
+                    students.pop()
+                if (students and "?" not in students[-1]
+                        and not re.search(r"\b[abc][.)]", problem, re.I)
+                        and not re.search(r"\b(?:neu|gia su|chua chac|khong chac)\b",
+                                          normalize(students[-1]))):
+                    evidence = students[-1]
+            checked_lesson = verify_lesson_completion(lesson_id, problem, evidence, messages)
             if checked_lesson is not None:
                 ending_reply, completed = checked_lesson
             else:
@@ -1635,6 +1669,10 @@ def _ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         session_closed = completed or not conditional
         if not completed and session_closed:
             ending_reply += " Mình sẽ dừng hướng dẫn theo yêu cầu của em."
+        elif not completed and claim:
+            if ending_reply.startswith("Mình ghi nhận yêu cầu kết thúc"):
+                ending_reply = ("Mình đã nhận được thông báo em làm xong. Mình chưa thể tự xác nhận "
+                                "đầy đủ lời giải này. Em có thể nhờ giáo viên đối chiếu các bước đã gửi.")
         elif not completed:
             ending_reply += " Em có thể sửa bước chưa đúng rồi gửi lại; mình vẫn tiếp tục hỗ trợ."
         meta["lesson_completed"] = completed
@@ -1644,7 +1682,7 @@ def _ask_tutor(problem: str, student_step: str, lesson_id: str|None,
         if completed:
             pedagogy_state["conclusion_verified"] = True
             meta["support_level"] = "Hoàn thành bài học · đã kiểm chứng"
-            meta["diagnostic"] = "Hoàn thành bài B17 sau khi đối chiếu các bước"
+            meta["diagnostic"] = "Hoàn thành bài học sau khi đối chiếu các bước"
         else:
             meta["diagnostic"] = "Chưa đủ căn cứ xác nhận hoàn thành bài học"
         return ending_reply, "Đánh giá kết thúc bài học", meta
