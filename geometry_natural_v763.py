@@ -173,7 +173,24 @@ def natural_options(problem):
     if options:
         return options
     from geometry_general_fallback import general_options
-    return general_options(cleaned)
+    options = general_options(cleaned)
+    if options or not isinstance(cleaned, str) or not 1 <= len(cleaned) <= 6000:
+        return options
+    from geometry_sgk_chapter_v import activity_options, textbook_text
+    normalized = textbook_text(cleaned)
+    # These two symbolic families have no numbered template.
+    numbered = re.fullmatch(r"(?:bài\s*)?5\.(21|22)\s*[.:)]?\s+(.+)", normalized, re.I)
+    if numbered:
+        parser = _isosceles if numbered[1] == "21" else _bisector
+        spec = parser(_fold(numbered[2]))
+        if spec:
+            return spec
+    if normalized != cleaned:
+        options = (_natural_options_existing(normalized) or sgk_options(normalized)
+                   or general_options(normalized))
+        if options:
+            return options
+    return activity_options(cleaned) or activity_options(normalized)
 
 def render_natural_static(spec):
     """A local, self-contained SVG for the two new symbolic constructions."""

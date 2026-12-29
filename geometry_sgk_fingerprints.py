@@ -1,6 +1,9 @@
 # SHA-256 of full, normalized statements (not textbook text).
 # Source: Toán 9 KNTT Tập 1, bản mẫu, bài 5.1–5.40; bounded local fixtures.
 FINGERPRINTS = {
+    # Plain text equivalents of fraction and alpha notation.
+    'de66093f78d58427a6f90803343cbcd885ccbbf3399a301e5b34c91a21e10cee': 5,
+    'fc30def07ef7bf6b1ed28e37823385e160b83bcfe5dec2f566c796922627c121': 6,
     '2fc44b2bae3a0be5d3effaa531c1a5b00a45c4cf53e3464e8a8a40eb7580b35d': 1,
     '74c6c17114f64ac0282df7aa07a38d7158ad22e472f22e4191faed0039afb0dd': 1,
     '9217c34626a19fbd1c1e206422e1d14d70ea19997e58e45d1270c5cb395be0e6': 2,
@@ -86,4 +89,26 @@ FINGERPRINTS = {
     'bd950c0aab992e27fab8393ec9380b31115740c7d439b1b005751d1a4f1f2d69': 40,
     'e4d9abccc9d618c75b2bf08ac5127c6960e946626fcacf4a384bf51e6a929754': 40,
     'f20deaa4c063848656fcee4fadff0ae23a2b201e84e177f475d7dab67a7994cd': 40,
+}
+
+# Reviewed long activities. Keys cover every clause, not a figure number.
+ACTIVITIES = {
+    # B15 TH p94
+    "90e55b3fb32c1523f5ce213c46a004f70fbc2bcd24be061157b9835a15737c81":
+        'Vẽ hình quạt tròn ứng với 40% diện tích hình tròn.',
+    # B15 LT2 p94
+    "f98e4b14d3cb5b8e878bf0594688374cbca4662ec201b4529c52f32a2cb38ad7":
+        'Vẽ hình quạt tròn bán kính 4 cm có góc ở tâm 144°.',
+    # B15 VDung2 p94
+    "f00826512528b3669ecfeee889ddd13e273b1e05276021bb2d207aaf02aefe95":
+        'Vẽ năm đường tròn đồng tâm bán kính 5 cm, 10 cm, 15 cm, 20 cm, 30 cm.',
+    # B16 HD1 p99
+    "64aa27debba96e35cddb34e284d12915b1e665ca09208c48747d89f0f070b362":
+        'Cho đường thẳng a, H là chân đường vuông góc từ O xuống a. A thuộc tia OH. Vẽ ba trường hợp OH nhỏ hơn, bằng, lớn hơn OA.',
+    # LTC2 VD1 p108
+    "d6792ac554d24014899af36f28866ebd9bedb374060b390625c31b43c44d976a":
+        "Hai đường tròn (O), (O') cắt nhau tại A và B. M đối xứng A qua O, N đối xứng A qua O'. Nối M, B, N.",
+    # LTC2 VD2 p108
+    "7a85c4698c8e663a9ed15b4c84325d609b81c986754fac6f3b06bbbe55471925":
+        "Hai đường tròn (O), (O') nằm ngoài nhau, không bằng nhau. d là tiếp tuyến chung ngoài tại A và B, cắt OO' tại P.",
 }

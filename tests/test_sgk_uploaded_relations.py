@@ -142,3 +142,56 @@ class UploadedRelations(unittest.TestCase):
             self.near(math.dist(center,p[a]),R);self.near(math.dist(center,p[b]),R)
             nextcenter=arcs[(j+1)%4][0];self.near(cross(diff(p[b],center),diff(p[b],nextcenter)),0)
         self.assertEqual(len([c for c in commands(s) if "=CircularArc" in c]),4);self.assertTrue(render_geogebra(s))
+
+
+class TextbookInputRegression(unittest.TestCase):
+    def test_chapter_with_headers_and_image_note(self):
+        import unicodedata
+        from sgk_geometry_fixtures import CASES
+
+        for key, text in {**CASES, **P}.items():
+            if key == 24:
+                continue
+            with self.subTest(key=key):
+                header = f"Bài 5.{key}. " if isinstance(key, int) else "Ví dụ 1. "
+                body = text.replace("°", "º").replace("'", "′").replace(" ", "\n")
+                variant = unicodedata.normalize("NFD", header + body) + EMPTY_IMAGE_NOTE
+                actual = list(route(variant).values())
+                expected = list(route(text).values())
+                self.assertTrue(actual)
+                if key == 11:
+                    # Both supported annulus renderers must keep the two radii.
+                    self.assertEqual(actual[0].get("annulus") or
+                                     [actual[0]["R"], actual[0]["r"]], [6, 4])
+                else:
+                    self.assertEqual(list(map(commands, actual)), list(map(commands, expected)))
+
+    def test_edited_measurements_and_conflicts(self):
+        prompt = r"Luyện tập 1. Tính độ dài cung \(52^{\circ}\) của đường tròn bán kính 7 cm."
+        s = next(iter(route(prompt + EMPTY_IMAGE_NOTE).values()))
+        self.assertEqual(s["R"], 7)
+        self.assertEqual(s["central_angles"][0][-1], 52)
+        self.assertFalse(route(prompt + " Nhưng bán kính bằng 3 cm."))
+        self.assertFalse(route("Ví dụ 2."))
+        self.assertFalse(route("Luyện tập 2 trang 94."))
+        self.assertFalse(route("Cho đường tròn (O). M là điểm chưa xác định."))
+
+    def test_page_reference_requires_context(self):
+        text = "Tính diện tích của hình quạt tròn đã vẽ trong Thực hành trên nếu bán kính của nó bằng 4 cm."
+        self.assertFalse(route(text))
+        self.assertEqual(route("Luyện tập 2 trang 94. " + text), route(P["B15 LT2 p94"]))
+        self.assertFalse(route("Luyện tập 2 trang 94. " + text.replace("4 cm", "9 cm")))
+
+    def test_reviewed_activities_keep_their_construction(self):
+        from geometry_sgk_fingerprints import ACTIVITIES
+        for prompt in ACTIVITIES.values():
+            with self.subTest(text=prompt):
+                self.assertTrue(relation_options(prompt))
+                self.assertEqual(relation_options(prompt), route(prompt))
+
+    def test_named_pair_and_changed_dimensions(self):
+        text = ("Cho hai điểm O và O′ sao cho OO′ = 5 cm. Giải thích tại sao hai đường tròn "
+                "(O; 3 cm) và (O′; 2 cm) tiếp xúc với nhau. Chúng tiếp xúc trong hay tiếp xúc ngoài?")
+        spec = next(iter(route("Ví dụ 2. " + text + EMPTY_IMAGE_NOTE).values()))
+        self.assertIn("O′", spec["sgk_label_aliases"].values())
+        self.assertFalse(relation_options(text.replace("5 cm", "7 cm")))
