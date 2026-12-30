@@ -65,10 +65,11 @@ _FINISH_REQUEST = (
 def review_claim(student_step: str) -> bool:
     """A learner reporting completion requests review, never an unconditional stop."""
     return bool(re.fullmatch(
-        r"(?:vay |the |nhu vay )?(?:(?:em|toi|minh|con|chau) )?(?:da )?"
+        r"(?:(?:vay|the|nhu vay) (?:la )?)?(?:(?:em|toi|minh|con|chau) )?(?:da )?"
         r"(?:(?:lam |giai |viet )?xong (?:ca |het |toan bo )?bai|"
-        r"(?:lam |giai )?bai xong|hoan (?:thanh|tat) (?:ca |toan bo )?bai)"
-        r"(?: nay| hoc| tap| giai)?(?: roi)?(?: a)?[.! ]*",
+        r"(?:lam |giai )?bai xong|hoan (?:thanh|tat) (?:xong )?"
+        r"(?:(?:ca |toan bo )?bai|(?:ca )?(?:ba|3) y(?: a, ?b,? (?:va )?c)?))"
+        r"(?: toan| hoc| tap| giai)?(?: nay)?(?: roi)?(?: a)?[.! ]*",
         _norm(student_step),
     ))
 

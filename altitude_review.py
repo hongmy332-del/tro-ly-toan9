@@ -17,6 +17,8 @@ def _notation(text):
     n = re.sub(r"\b(?:bang|la)\b", "=", n)
     n = re.sub(r"(?<=\d)\s*(?:do\b|°)", "", n)
     n = re.sub(r"(?<=[=+-])\s*cung +", "", n)
+    # A spaced full stop denotes multiplication. Preserve decimals like 2.50.
+    n = re.sub(r"(?<=\d)(?:\s+\.\s*|\.\s+|\s*[·⋅×*x]\s*)(?=\d)", "*", n)
     return " ".join(re.sub(r"\s*([=⊥+×*−-])\s*", r"\1", n).replace("−", "-").split())
 
 
@@ -103,6 +105,11 @@ def review(problem, step, messages):
                 x = float(value.replace(",", "."))
                 measures[pair] = math.isclose(x, expected_arcs[pair])
         arc = rf"(?:{h}{k}|{k}{h}|{k}{o}{h}|{h}{o}{k})"
+        # This problem asks for just one numerical arc. Bind only a
+        # standalone unnamed answer, never a different explicitly named arc.
+        shorthand = re.fullmatch(r"(?:c[.)] *)?cung=([0-9.,=*\-]+)", n)
+        if shorthand:
+            n = k+h+"="+shorthand[1]
         for m in re.finditer(rf"\b{arc}(?:=| co=)([a-z0-9.,=*×-]+)", n):
             expr = m[1].replace("×","*")
             num = r"\d+(?:[.,]\d+)?"
@@ -120,6 +127,10 @@ def review(problem, step, messages):
                     calculation = measures.get(k+c) and measures.get(h+c)
                 elif formula in ("180-"+b+k+"-"+h+c,"180-"+b+o+k+"-"+h+o+c):
                     calculation = measures.get(b+k) and measures.get(h+c)
+                elif re.fullmatch(r"2[*]"+num, formula):
+                    calculation = math.isclose(float(formula[2:]),target/2)
+                elif re.fullmatch(num+r"[*]2", formula):
+                    calculation = math.isclose(float(formula[:-2]),target/2)
                 elif re.fullmatch(num+"-"+num, formula):
                     x,y = map(float,formula.split("-"))
                     calculation = math.isclose(x,180-d) and math.isclose(y,d)
@@ -152,6 +163,8 @@ def review(problem, step, messages):
          "Ý c cần có phép tính kèm kết quả. Em có thể lấy số đo cung lớn hơn trừ đi phần cung đã biết."),
     )[missing]
     prefix = "Chưa thể xác nhận hoàn thành. " if finish_requested(step) else ""
+    if parts[2] and missing < 2:
+        prefix += f"Phép tính cung nhỏ {k.upper()}{h.upper()} bằng {target:g}° là đúng. "
     for hint in hints:
         if not any(hint in r for r in replies):
             return prefix + hint, False

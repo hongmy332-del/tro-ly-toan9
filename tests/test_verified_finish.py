@@ -9,6 +9,8 @@ A = "BH ⊥ AC và CK ⊥ AB nên H và K thuộc đường tròn đường kín
 B = "Do tam giác ABC cân tại A nên hai dây BH=CK, suy ra hai cung nhỏ BH và CK bằng nhau."
 C = "Số đo cung nhỏ KH = 180° - 2 × 40° = 100°."
 DONE = "vậy tôi đã xong bài rồi"
+SHORT = "số đo cung nhỏ = 2. 50=100"
+CLAIM = "vậy là tôi đã hoàn thành xong bài toán"
 PRAISE = "Em đã hoàn thành xuất sắc các ý a, b và c của bài toán đường tròn này rồi đấy!"
 
 
@@ -37,6 +39,22 @@ class VerifiedFinish(unittest.TestCase):
         for s in ("Em chưa xong bài", "Em xong ý a", "Tôi không muốn kết thúc"):
             self.assertFalse(finish_requested(s))
         self.assertTrue(turn("Dừng hướng dẫn")[2]["session_closed"])
+
+    def test_inscribed_angle_review(self):
+        for claim in (CLAIM, "Em đã hoàn thành cả ba ý a, b, c rồi."):
+            self.assertTrue(finish_requested(claim))
+            self.assertTrue(finish_conditioned_on_correctness(claim))
+            self.check(True,A,B,SHORT,claim)
+            self.assertIn("Ý a", self.check(False,SHORT,claim))
+        for step in (SHORT,"cung KH=2 × 50°=100°","HK = 50 · 2 = 100"):
+            self.check(True,A,B,step)
+        self.check(True,A,B,"KH=2 x 40=80",problem=PROBLEM.replace("40°","50°"))
+        for step in ("cung HC=2. 50=100","KH=2.50=100","cung=2*45=100",
+                     "KH=2*50=105","cung=2*50=100?"):
+            self.check(False,A,B,step,CLAIM)
+        self.check(False,A,B,SHORT,"số đo cung nhỏ = 2. 45=90",CLAIM)
+        self.assertFalse(finish_requested("Em chưa hoàn thành xong bài toán"))
+        self.assertFalse(finish_requested("Em đã hoàn thành ý a"))
 
     def test_model_cannot_grade(self):
         self.assertIsNone(_validate_ai_reply(PRAISE,DONE,"concluded"))
@@ -72,6 +90,12 @@ class VerifiedFinish(unittest.TestCase):
 
 class CompletionScreen(unittest.TestCase):
     def test_student_journey(self):
+        self.journey((A, B, "Cung KH = 90°", DONE, C))
+
+    def test_inscribed_angle_screen(self):
+        self.journey((A, B, SHORT))
+
+    def journey(self, steps):
         from test_v75_student_flow import StudentJourneyV75
         journey = StudentJourneyV75()
         self.addCleanup(journey.doCleanups)
@@ -80,12 +104,12 @@ class CompletionScreen(unittest.TestCase):
         app.button(key="goto_circle_tutor").click().run()
         app.text_area(key="topic_problem").set_value(PROBLEM)
         next(b for b in app.button if "Bắt đầu trao đổi" in b.label).click().run()
-        for text in (A, B, "Cung KH = 90°", DONE, C):
+        for text in steps:
             app.chat_input[0].set_value(text).run()
             journey.healthy()
             state = app.session_state.circle_chat
-            self.assertEqual(state["lesson_completed"], text == C)
-            self.assertEqual(state["session_closed"], text == C)
+            self.assertEqual(state["lesson_completed"], text == steps[-1])
+            self.assertEqual(state["session_closed"], text == steps[-1])
         self.assertTrue(any("Bài học đã hoàn thành" in msg.value for msg in app.success))
         self.assertTrue(app.chat_input[0].disabled)
         self.assertTrue(any("Đổi đề" in b.label for b in app.button))
